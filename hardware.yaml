@@ -1,0 +1,227 @@
+# mcHF/UHSDR — STM32F407VG (LQFP100) Hardware Pin & Peripheral Map
+# Fork constraints applied:
+#   * Parallel-LCD FSMC path is DEAD CODE and not preserved.
+#   * RTC (LSE 32.768 kHz) is optional hardware.
+#   * BUTTON_M1 and BUTTON_F3 are FIXED at PD14 and PD15 (differs from upstream mcHF).
+# All #define locations refer to hardware/board_configs/UHSDR_UI_mchf_config.h (UICFG).
+# All MX_*_Init references refer to basesw/mcHF/Src/*.c (CubeMX generated).
+
+hse: {source: PH0/PH1 crystal, hz: 16000000}   # per stm32f4xx_hal_conf.h:106 (NOT 25 MHz)
+lse: {source: PC14/PC15 crystal, hz: 32768, optional: true}
+mco2: {pin: PC9, source: PLLI2SCLK, divider: 5, purpose: codec MCLK}
+
+gpio:
+  PA0:  {signal: ENC_THREE_CH1, mode: AF_PP, af: TIM5_CH1, peripheral: TIM5, pull: up, notes: "encoder 3 A"}
+  PA1:  {signal: ENC_THREE_CH2, mode: AF_PP, af: TIM5_CH2, peripheral: TIM5, pull: up, notes: "encoder 3 B"}
+  PA2:  {signal: ADC3_FWD, mode: analog, peripheral: ADC3_IN2, notes: "forward RF power sense"}
+  PA3:  {signal: ADC2_RET, mode: analog, peripheral: ADC2_IN3, notes: "reflected RF power sense"}
+  PA4:  {signal: TP_IRQ, mode: input, pull: up, notes: "touch IRQ; DAC0 alias never configured"}
+  PA5:  {signal: PA_BIAS, mode: analog, peripheral: DAC_CHANNEL_2, notes: "PA bias voltage — do NOT reuse as GPIO"}
+  PA6:  {signal: ADC1_PWR, mode: analog, peripheral: ADC1_IN6, notes: "supply/PA voltage sense"}
+  PA7:  {signal: BAND0, mode: output_pp, notes: "band relay bit 0"}
+  PA8:  {signal: BAND1, mode: output_pp, notes: "band relay bit 1"}
+  PA9:  {signal: TP_CS, mode: output_pp, notes: "touch SPI2 chip-select; USART1_TX code is #if 0'd"}
+  PA10: {signal: BAND2, mode: output_pp, notes: "band relay latch pulse (active-low pulse)"}
+  PA11: {signal: USB_OTG_FS_DM, mode: AF_PP, af: OTG_FS, peripheral: USB_OTG_FS, notes: "USB Device D-"}
+  PA12: {signal: USB_OTG_FS_DP, mode: AF_PP, af: OTG_FS, peripheral: USB_OTG_FS, notes: "USB Device D+"}
+  PA13: {signal: SWDIO, mode: SYS, notes: "SWD — reserved"}
+  PA14: {signal: SWCLK, mode: SYS, notes: "SWD — reserved"}
+  PA15: {signal: CODEC_I2S_WS, mode: AF_PP, af: SPI3_I2S3, peripheral: I2S3_WS}
+
+  PB0:  {signal: BUTTON_BNDM, mode: input, pull: up}
+  PB1:  {signal: TXRX_CNTR, mode: output_pp, pull: down, notes: "★ SOLE TX/RX control output"}
+  PB2:  {signal: BUTTON_BNDP, mode: input, pull: up}
+  PB3:  {signal: BUTTON_M2, mode: input, pull: up}
+  PB4:  {signal: ENC_ONE_CH1, mode: AF_PP, af: TIM3_CH1, peripheral: TIM3, pull: up, notes: "encoder 1 A (AF gain)"}
+  PB5:  {signal: ENC_ONE_CH2, mode: AF_PP, af: TIM3_CH2, peripheral: TIM3, pull: up}
+  PB6:  {signal: I2C1_SCL, mode: AF_OD, af: I2C1, peripheral: I2C1, pull: up, notes: "LO bus (Si570/Si5351A/MCP)"}
+  PB7:  {signal: I2C1_SDA, mode: AF_OD, af: I2C1, peripheral: I2C1, pull: up}
+  PB8:  {signal: BUTTON_G2, mode: input, pull: up}
+  PB9:  {signal: GREEN_LED, mode: output_pp, pull: up}
+  PB10: {signal: I2C2_SCL, mode: AF_OD, af: I2C2, peripheral: I2C2, pull: up, notes: "codec (WM8731) + serial EEPROM bus"}
+  PB11: {signal: I2C2_SDA, mode: AF_OD, af: I2C2, peripheral: I2C2, pull: up}
+  PB12: {signal: RED_LED, mode: output_pp, pull: up}
+  PB13: {signal: LCD_SCK, mode: AF_PP, af: SPI2, peripheral: SPI2_SCK, notes: "shared: LCD + touch"}
+  PB14: {signal: USB_OTG_HS_DM, mode: AF_PP, af: OTG_HS_FS, peripheral: USB_OTG_HS, notes: "USB Host D- (FS PHY on HS controller)"}
+  PB15: {signal: USB_OTG_HS_DP, mode: AF_PP, af: OTG_HS_FS, peripheral: USB_OTG_HS, notes: "USB Host D+"}
+
+  PC0:  {signal: BUTTON_G4, mode: input, pull: up}
+  PC1:  {signal: BUTTON_M3, mode: input, pull: up}
+  PC2:  {signal: LCD_MISO, mode: AF_PP, af: SPI2, peripheral: SPI2_MISO}
+  PC3:  {signal: LCD_MOSI, mode: AF_PP, af: SPI2, peripheral: SPI2_MOSI}
+  PC4:  {signal: BUTTON_STEPM, mode: input, pull: up}
+  PC5:  {signal: BUTTON_STEPP, mode: input, pull: up}
+  PC6:  {signal: FREQ_ENC_CH1, mode: AF_PP, af: TIM8_CH1, peripheral: TIM8, pull: up, notes: "★ main VFO tuning A"}
+  PC7:  {signal: FREQ_ENC_CH2, mode: AF_PP, af: TIM8_CH2, peripheral: TIM8, pull: up, notes: "★ main VFO tuning B"}
+  PC8:  {signal: POWER_DOWN, mode: output_pp, notes: "main regulator hold; switched to input+PU on Board_Powerdown()"}
+  PC9:  {signal: CODEC_CLOCK, mode: AF_PP, af: MCO2, peripheral: RCC_MCO2, notes: "PLLI2SCLK / 5 → codec MCLK"}
+  PC10: {signal: CODEC_I2S_SCK, mode: AF_PP, af: SPI3_I2S3, peripheral: I2S3_CK}
+  PC11: {signal: CODEC_I2S_SDI, mode: AF_PP, af: I2S3ext, peripheral: I2S3_ext_SD, notes: "codec → MCU RX (full-duplex extension)"}
+  PC12: {signal: CODEC_I2S_SDO, mode: AF_PP, af: SPI3_I2S3, peripheral: I2S3_SD, notes: "MCU → codec TX"}
+  PC13: {signal: BUTTON_PWR, mode: input, pull: up, exti: falling, nvic_priority: 14, notes: "power button; EXTI15_10"}
+  PC14:
+    optional: true
+    default_when_rtc_absent: {signal: unused, notes: "leave floating or GPIO input"}
+    when_rtc_present:        {signal: OSC32_IN,  peripheral: RCC_LSE}
+    fork_note: |
+      Do NOT reuse PC14 for BUTTON_M1 as upstream mcHF does. In this fork, M1 is fixed at PD14.
+  PC15:
+    optional: true
+    default_when_rtc_absent: {signal: unused}
+    when_rtc_present:        {signal: OSC32_OUT, peripheral: RCC_LSE}
+    fork_note: |
+      Do NOT reuse PC15 for BUTTON_F3 as upstream mcHF does. In this fork, F3 is fixed at PD15.
+
+  PD0:  {signal: LCD_D2, mode: unused, notes: "legacy parallel-LCD name; FSMC dead code"}
+  PD1:  {signal: LCD_D3, mode: unused, notes: "legacy parallel-LCD name"}
+  PD2:  {signal: LCD_BACKLIGHT, mode: output_pp, notes: "backlight enable"}
+  PD3:  {signal: LCD_RESET, mode: output_pp, notes: "LCD hardware reset (ui_lcd_hy28.c:856-862)"}
+  PD4:  {signal: LCD_RD, mode: unused, notes: "legacy parallel-LCD name"}
+  PD5:  {signal: LCD_WR, mode: unused, notes: "legacy parallel-LCD name"}
+  PD6:  {signal: BUTTON_F1, mode: input, pull: up}
+  PD7:  {signal: LCD_CSA, mode: output_pp, notes: "★ LCD SPI2 chip-select (bit-banged, not FSMC_NE1)"}
+  PD8:  {signal: LCD_D15, mode: unused, notes: "legacy parallel-LCD name"}
+  PD9:  {signal: LCD_D16, mode: unused, notes: "legacy parallel-LCD name"}
+  PD10: {signal: LCD_D17, mode: unused, notes: "legacy parallel-LCD name"}
+  PD11: {signal: LCD_RS, mode: output_pp, notes: "★ LCD Data/Command select (bit-banged)"}
+  PD12: {signal: ENC_TWO_CH1, mode: AF_PP, af: TIM4_CH1, peripheral: TIM4, pull: up, notes: "encoder 2 A (RF gain)"}
+  PD13: {signal: ENC_TWO_CH2, mode: AF_PP, af: TIM4_CH2, peripheral: TIM4, pull: up}
+  PD14:
+    signal: BUTTON_M1
+    mode: input
+    pull: up
+    fork_constraint: "★ FIXED here regardless of RTC option. Upstream mcHF only uses PD14 for M1 in RTC mode."
+    upstream_alternate_name: LCD_D0 / MARKER (unused for LCD; debug pin)
+    migration_note: |
+      Ensure UICFG maps BUTTON_M1_PIO/BUTTON_M1 to PD14 unconditionally, and remove any
+      Keypad_SetLayoutRTC_MCHF() swap that would toggle M1 back to PC14.
+  PD15:
+    signal: BUTTON_F3
+    mode: input
+    pull: up
+    fork_constraint: "★ FIXED here regardless of RTC option."
+    upstream_alternate_name: LCD_D1 (unused)
+    migration_note: |
+      Same as PD14: unconditional mapping in UICFG; remove RTC-mode swap logic.
+
+  PE0:  {signal: PADDLE_DAH, mode: input, pull: up, exti: falling, nvic_priority: 14, notes: "CW paddle DAH; EXTI0"}
+  PE1:  {signal: PADDLE_DIT, mode: input, pull: up, exti: falling, nvic_priority: 14, notes: "CW paddle DIT; EXTI1"}
+  PE2:  {signal: BUTTON_F2, mode: input, pull: up}
+  PE3:  {signal: BUTTON_F4, mode: input, pull: up}
+  PE4:  {signal: BUTTON_G3, mode: input, pull: up}
+  PE5:  {signal: BUTTON_F5, mode: input, pull: up}
+  PE6:  {signal: BUTTON_G1, mode: input, pull: up}
+  PE7:  {signal: LCD_D4,  mode: unused, notes: "legacy parallel-LCD name"}
+  PE8:  {signal: LCD_D5,  mode: unused}
+  PE9:  {signal: LCD_D6,  mode: unused}
+  PE10: {signal: LCD_D7,  mode: unused, notes: "conditional debug toggle only under EXEC_PROFILING (not default)"}
+  PE11: {signal: LCD_D10, mode: unused}
+  PE12: {signal: LCD_D11, mode: unused}
+  PE13: {signal: LCD_D12, mode: unused}
+  PE14: {signal: LCD_D13, mode: unused}
+  PE15: {signal: LCD_D14, mode: unused}
+
+  PH0:  {signal: OSC_IN, notes: "16 MHz HSE crystal — silicon function, no GPIO_Init"}
+  PH1:  {signal: OSC_OUT, notes: "same"}
+
+peripheral_summary:
+  SPI2:
+    role: ST7789V LCD + XPT2046 touch (shared bus, software CS on PA9 & PD7)
+    mode: master, CPOL=high, CPHA=2Edge (Mode 3), NSS soft, prescaler=/4, MSB first, 8-bit
+    dma: {tx: {stream: DMA1_Stream4, channel: 0, handle: hdma_spi2_tx}}
+    irq_priority: 14
+    init: basesw/mcHF/Src/spi.c:59-78
+  SPI3_I2S3:
+    role: WM8731 audio codec, full-duplex via I2S3ext
+    mode: master TX, Philips std, 16-bit, 48 kHz, PLLI2S clock
+    dma:
+      tx: {stream: DMA1_Stream5, channel: 0, handle: hdma_spi3_tx, priority: high}
+      rx: {stream: DMA1_Stream2, channel: 2, handle: hdma_i2s3_ext_rx, priority: high}
+    irq_priorities: {DMA1_Stream2: 2, DMA1_Stream5: 14}
+    init: basesw/mcHF/Src/i2s.c:60-158
+  I2C1:
+    role: LO synth bus (Si570 / Si5351A / MCP)
+    speed_hz: 100000
+    runtime_adjustable: "ts.i2c_speed[0]"
+    init: basesw/mcHF/Src/i2c.c:58-75
+  I2C2:
+    role: codec control + serial EEPROM
+    speed_hz: 100000
+    init: basesw/mcHF/Src/i2c.c:77-94
+  TIM3: {role: rotary encoder 1 (AF gain),  mode: encoder TI1+TI2 falling}
+  TIM4: {role: rotary encoder 2 (RF gain),  mode: encoder}
+  TIM5: {role: rotary encoder 3 (aux),      mode: encoder}
+  TIM8: {role: main VFO tuning encoder,     mode: encoder}
+  ADC1: {role: supply/PA voltage,   channel: IN6 (PA6), mode: "12-bit, continuous, SW trig, clk/8", access: polled}
+  ADC2: {role: reflected power,     channel: IN3 (PA3), mode: same}
+  ADC3: {role: forward power,       channel: IN2 (PA2), mode: same}
+  DAC_CH2: {role: PA bias, pin: PA5, mode: "12-bit, buffered, no HW trigger"}
+  DAC_CH1: {role: unused, note: "PA4 aliased 'DAC0' name only; channel never HAL_DAC_ConfigChannel'd"}
+  USB_OTG_FS: {role: USB Device (Audio + CDC composite), pins: [PA11, PA12], irq_priority: 1}
+  USB_OTG_HS: {role: USB Host (MSC / HID), phy: embedded FS, pins: [PB14, PB15], irq_priority: 14}
+  RTC:
+    role: calendar + ppm calibration
+    clock_source: LSE 32.768 kHz on PC14/PC15
+    optional: true
+    detection: hardware/uhsdr_rtc.c::Rtc_isEnabled
+  FSMC:
+    role: LEGACY parallel LCD
+    status: DEAD CODE
+    init_function: MX_FSMC_Init (in basesw/mcHF/Src/fsmc.c)
+    call_site: "commented out in basesw/mcHF/Src/main.c:136 — do NOT restore"
+  GPIO_EXTI:
+    lines: [PE0, PE1, PC13]
+    trigger: falling with pull-up
+    irq_priority: 14
+
+dma_allocation:
+  DMA1_Stream2_Ch2:
+    peripheral: I2S3ext (codec RX)
+    direction: peripheral_to_memory
+    priority: high
+    buffer: "dma.iq_buf.in[] (drivers/audio/codec/uhsdr_hw_i2s.c:33-60)"
+    irq: 2
+    isr: basesw/mcHF/Src/stm32f4xx_it.c:378
+  DMA1_Stream4_Ch0:
+    peripheral: SPI2 TX (LCD/touch)
+    direction: memory_to_peripheral
+    priority: low
+    buffer: hdma_spi2_tx
+    irq: 14
+    isr: basesw/mcHF/Src/stm32f4xx_it.c:392
+  DMA1_Stream5_Ch0:
+    peripheral: SPI3/I2S3 TX (codec)
+    direction: memory_to_peripheral
+    priority: high
+    buffer: "dma.audio_buf.out[]"
+    irq: 14
+    isr: basesw/mcHF/Src/stm32f4xx_it.c:406
+
+nvic:
+  order_from_highest_to_lowest:
+    - {irq: MemManage / BusFault / UsageFault / SVCall / SysTick, priority: 0}
+    - {irq: OTG_FS_IRQn, priority: 1, purpose: USB device (audio + CAT)}
+    - {irq: DMA1_Stream2_IRQn, priority: 2, purpose: codec RX audio (triggers top-level DSP)}
+    - {irq: EXTI0_IRQn, priority: 14, purpose: PADDLE_DAH}
+    - {irq: EXTI1_IRQn, priority: 14, purpose: PADDLE_DIT}
+    - {irq: EXTI15_10_IRQn, priority: 14, purpose: POWER button (PC13)}
+    - {irq: DMA1_Stream4_IRQn, priority: 14, purpose: SPI2 TX (LCD)}
+    - {irq: DMA1_Stream5_IRQn, priority: 14, purpose: codec TX audio}
+    - {irq: OTG_HS_IRQn, priority: 14, purpose: USB host}
+    - {irq: PendSV_IRQn, priority: 15, purpose: UiDriver_TaskHandler_HighPrioTasks (deferred UI/PTT)}
+
+memory_map:
+  bootloader: {origin: 0x08000000, length_kb: 32}
+  reserved_between_bl_and_app: {origin: 0x08008000, length_kb: 32, notes: "MCHF_FLASHRESERVED=64 total (bl + reserved), see flash_if.h:41-58"}
+  application: {origin: 0x08010000, length_kb: 960, linker: linker/arm-gcc-link_f4_flash1024k.ld}
+  sram_main: {origin: 0x20000000, length_kb: 128}
+  sram_ccm:  {origin: 0x10000000, length_kb: 64}
+
+fork_constraints_summary:
+  - "Parallel LCD (FSMC + LCD_D0..D17/RD/WR) is legacy dead code, kept only for name compatibility."
+  - "RTC (LSE crystal on PC14/PC15) is optional; firmware must run identically without it."
+  - "BUTTON_M1 = PD14 and BUTTON_F3 = PD15 unconditionally; do not swap based on Rtc_isEnabled()."
+  - "PB1 is the only TX/RX control output."
+  - "PA5 (DAC ch2) drives PA bias — never reconfigure as GPIO."
+  - "PA9 is touch CS, not UART (USART1 debug is #if 0'd out)."
+  - "PA13/PA14 are SWD; MCHF_BOARD_0P5 alternate mapping is disabled in this fork."

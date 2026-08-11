@@ -68,26 +68,26 @@ typedef enum
 } Tcxo_Mode_t;
 
 
-inline Tcxo_Mode_t RadioManagement_TcxoGetMode()
+static inline Tcxo_Mode_t RadioManagement_TcxoGetMode()
 {
     return (df.temp_enabled & TCXO_MODE_MASK);
 }
-inline void RadioManagement_TcxoSetMode(Tcxo_Mode_t mode)
+static inline void RadioManagement_TcxoSetMode(Tcxo_Mode_t mode)
 {
     df.temp_enabled = (df.temp_enabled & ~TCXO_MODE_MASK) | (mode & TCXO_MODE_MASK) ;
 }
 
-inline bool RadioManagement_TcxoIsEnabled()
+static inline bool RadioManagement_TcxoIsEnabled()
 {
     return (RadioManagement_TcxoGetMode())!= TCXO_OFF;
 }
 
-inline void RadioManagement_TcxoSetUnit(uint8_t unit)
+static inline void RadioManagement_TcxoSetUnit(uint8_t unit)
 {
     df.temp_enabled = (df.temp_enabled & ~TCXO_UNIT_MASK) | (unit & TCXO_UNIT_MASK);
 }
 
-inline bool RadioManagement_TcxoIsFahrenheit()
+static inline bool RadioManagement_TcxoIsFahrenheit()
 {
     return (df.temp_enabled & TCXO_UNIT_MASK) == TCXO_UNIT_F;
 }
@@ -182,6 +182,17 @@ typedef struct BandInfo
     uint32_t band_mode;
     bool    rx_only;
 } BandInfo;
+
+#define RADIO_BAND_SELECT_MIN_FREQ  1800000U
+#define RADIO_BAND_SELECT_WRAP_FREQ 32000000U
+
+static inline bool RadioManagement_IsBandSelectable(const BandInfo* band)
+{
+    return band != 0
+            && band->tune >= RADIO_BAND_SELECT_MIN_FREQ
+            && band->tune < RADIO_BAND_SELECT_WRAP_FREQ
+            && band->size <= (RADIO_BAND_SELECT_WRAP_FREQ - band->tune);
+}
 
 /**
  *
@@ -315,12 +326,12 @@ extern const cw_mode_map_entry_t cw_mode_map[];
 // SWR/Power meter
 extern SWRMeter                    swrm;
 
-inline bool RadioManagement_IsTxDisabled()
+static inline bool RadioManagement_IsTxDisabled()
 {
     return (ts.tx_disable > 0);
 }
 
-inline bool RadioManagement_IsTxDisabledBy(uint8_t whom)
+static inline bool RadioManagement_IsTxDisabledBy(uint8_t whom)
 {
     return ((ts.tx_disable & (whom)) > 0);
 }
@@ -374,32 +385,32 @@ void RadioManagement_Request_TxOff(void);
 bool RadioManagement_SwitchTxRx_Possible(void);
 bool RadioManagement_IsTxAtZeroIF(uint8_t dmod_mode, uint8_t digital_mode);
 
-inline void RadioManagement_ToggleVfoMem()
+static inline void RadioManagement_ToggleVfoMem()
 {
     ts.vfo_mem_flag = ! ts.vfo_mem_flag;
 }
 
-inline bool is_demod_rtty()
+static inline bool is_demod_rtty()
 {
 	return ts.dmod_mode == DEMOD_DIGI && ts.digital_mode == DigitalMode_RTTY;
 }
 
-inline bool is_demod_psk()
+static inline bool is_demod_psk()
 {
 	return ts.dmod_mode == DEMOD_DIGI && ts.digital_mode == DigitalMode_BPSK;
 }
 
-inline void RadioManagement_TxRxSwitching_Disable()
+static inline void RadioManagement_TxRxSwitching_Disable()
 {
     ts.txrx_switching_enabled = false;
 }
 
-inline void RadioManagement_TxRxSwitching_Enable()
+static inline void RadioManagement_TxRxSwitching_Enable()
 {
     ts.txrx_switching_enabled = true;
 }
 
-inline bool RadioManagement_TxRxSwitching_IsEnabled()
+static inline bool RadioManagement_TxRxSwitching_IsEnabled()
 {
     return ts.txrx_switching_enabled;
 }

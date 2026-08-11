@@ -59,6 +59,7 @@
 	#define arm_bitreversal_32 _arm_bitreversal_32
 #elif defined (__GNUC__)    // GCC
     #define THUMB .thumb
+    #define THUMB_FUNC .thumb_func
     #define CODESECT .section .text
     #define EXPORT .global
     #define PROC :
@@ -85,6 +86,7 @@
 #if defined(ARM_MATH_CM0) || defined(ARM_MATH_CM0PLUS)
 
 arm_bitreversal_32 PROC
+	THUMB_FUNC
 	ADDS     r3,r1,#1
 	PUSH     {r4-r6}
 	ADDS     r1,r2,#0
@@ -109,6 +111,7 @@ arm_bitreversal_32_0 LABEL
 	BX       lr
 	ENDP
 
+	THUMB_FUNC
 arm_bitreversal_16 PROC
 	ADDS     r3,r1,#1
 	PUSH     {r4-r6}
@@ -134,6 +137,7 @@ arm_bitreversal_16_0 LABEL
 
 #else
 
+	THUMB_FUNC
 arm_bitreversal_32 PROC
 	ADDS     r3,r1,#1
 	CMP      r3,#1
@@ -174,6 +178,7 @@ arm_bitreversal_32_0 LABEL       ;/* loop unrolled by 2 */
 	BX       lr
 	ENDP
 
+	THUMB_FUNC
 arm_bitreversal_16 PROC
 	ADDS     r3,r1,#1
 	CMP      r3,#1

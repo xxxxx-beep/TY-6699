@@ -895,6 +895,23 @@ void UiConfiguration_LoadEepromValues(bool load_freq_mode_defaults, bool load_ee
         bandinfo_idx = BAND_INFO_SET_DEFAULT; // reset to default
     }
     bandInfo = bandInfos[bandinfo_idx].bands;
+
+    if (band_mem_idx >= MAX_BANDS || !band_enabled[band_mem_idx])
+    {
+        band_mem_idx = BAND_MODE_160;
+
+        if (!band_enabled[band_mem_idx])
+        {
+            for (uint8_t idx = 0; idx < MAX_BANDS; idx++)
+            {
+                if (band_enabled[idx])
+                {
+                    band_mem_idx = idx;
+                    break;
+                }
+            }
+        }
+    }
     ts.band = RadioManagement_GetBandInfo(band_mem_idx);
 
 

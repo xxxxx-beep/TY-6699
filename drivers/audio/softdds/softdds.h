@@ -34,7 +34,7 @@ typedef struct
 /**
  * Execute a single step in the sinus generation
  */
-inline uint32_t softdds_nextSampleIndex(soft_dds_t* dds)
+static inline uint32_t softdds_nextSampleIndex(soft_dds_t* dds)
 {
     uint32_t retval = (dds->acc >> SOFTDDS_ACC_SHIFT)%DDS_TBL_SIZE;
 
@@ -49,7 +49,7 @@ inline uint32_t softdds_nextSampleIndex(soft_dds_t* dds)
  * Get the index which represents a -90 degree shift compared to
  * k, i.e. get  k = sin(a) => cos(a)
  */
-inline uint32_t softdds_phase_shift90(uint32_t k)
+static inline uint32_t softdds_phase_shift90(uint32_t k)
 {
     // make sure that
     // index wraps around properly
@@ -60,7 +60,7 @@ inline uint32_t softdds_phase_shift90(uint32_t k)
 /**
  * Execute a single step in the sinus generation and return actual sample value
  */
-inline int16_t softdds_nextSample(soft_dds_t* dds)
+static inline int16_t softdds_nextSample(soft_dds_t* dds)
 {
 	return DDS_TABLE[softdds_nextSampleIndex(dds)];
 }

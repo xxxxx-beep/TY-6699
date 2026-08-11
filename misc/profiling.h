@@ -45,7 +45,7 @@ typedef struct {
 extern EventProfile_t eventProfile;
 
 #define PROFILE_EVENTS
-inline void profileEvent(const ProfiledEventNames pe) {
+static inline void profileEvent(const ProfiledEventNames pe) {
 #ifdef PROFILE_EVENTS
     if (pe<EventProfileMax) {
         eventProfile.event[pe].count++;

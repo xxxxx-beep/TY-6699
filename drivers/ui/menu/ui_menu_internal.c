@@ -57,29 +57,29 @@ bool UiMenu_IsEnabled(const MenuDescriptor *entry)
 }
 
 
-inline bool UiMenu_IsGroup(const MenuDescriptor *entry)
+static inline bool UiMenu_IsGroup(const MenuDescriptor *entry)
 {
     return entry==NULL?false:entry->kind == MENU_GROUP;
 }
-inline bool UiMenu_IsItem(const MenuDescriptor *entry)
+static inline bool UiMenu_IsItem(const MenuDescriptor *entry)
 {
     return entry==NULL?false:entry->kind == MENU_ITEM;
 }
-inline bool UiMenu_IsInfo(const MenuDescriptor *entry)
+static inline bool UiMenu_IsInfo(const MenuDescriptor *entry)
 {
     return entry==NULL?false:entry->kind == MENU_INFO;
 }
 
 
-inline bool UiMenu_SlotIsEmpty(MenuDisplaySlot* slot)
+static inline bool UiMenu_SlotIsEmpty(MenuDisplaySlot* slot)
 {
     return slot==NULL?false:slot->entryItem == NULL;
 }
-inline bool UiMenu_GroupIsUnfolded(const MenuDescriptor *group)
+static inline bool UiMenu_GroupIsUnfolded(const MenuDescriptor *group)
 {
     return group==NULL?false:groups[group->number].state->unfolded;
 }
-inline uint16_t UiMenu_MenuGroupMemberCount(const MenuGroupDescriptor* gd)
+static inline uint16_t UiMenu_MenuGroupMemberCount(const MenuGroupDescriptor* gd)
 {
     uint16_t retval = 0;
     if (gd != NULL)
@@ -97,7 +97,7 @@ inline uint16_t UiMenu_MenuGroupMemberCount(const MenuGroupDescriptor* gd)
     return retval;
 }
 
-inline void UiMenu_GroupFold(const MenuDescriptor* entry, bool fold)
+static inline void UiMenu_GroupFold(const MenuDescriptor* entry, bool fold)
 {
     if (UiMenu_IsGroup(entry))
     {
@@ -105,7 +105,7 @@ inline void UiMenu_GroupFold(const MenuDescriptor* entry, bool fold)
     }
 }
 
-inline const MenuDescriptor* UiMenu_GroupGetLast(const MenuGroupDescriptor *group)
+static inline const MenuDescriptor* UiMenu_GroupGetLast(const MenuGroupDescriptor *group)
 {
     const MenuDescriptor* retval = NULL;
     uint16_t count = UiMenu_MenuGroupMemberCount(group);
@@ -116,7 +116,7 @@ inline const MenuDescriptor* UiMenu_GroupGetLast(const MenuGroupDescriptor *grou
     return retval;
 }
 
-inline const MenuDescriptor* UiMenu_GroupGetFirst(const MenuGroupDescriptor *group)
+static inline const MenuDescriptor* UiMenu_GroupGetFirst(const MenuGroupDescriptor *group)
 {
     const MenuDescriptor* retval = NULL;
     uint16_t count = UiMenu_MenuGroupMemberCount(group);
@@ -199,7 +199,7 @@ const MenuDescriptor* UiMenu_GetParentForEntry(const MenuDescriptor* me)
 /*
  * @returns true if this is the last ACTIVE entry in the menu group
  */
-inline bool UiMenu_IsLastActiveItemInMenuGroup(const MenuDescriptor* here)
+static inline bool UiMenu_IsLastActiveItemInMenuGroup(const MenuDescriptor* here)
 {
     const MenuGroupDescriptor* gd = UiMenu_GetParentGroupForEntry(here);
     const MenuDescriptor* lastActive = UiMenu_GroupGetLast(gd);
@@ -210,7 +210,7 @@ inline bool UiMenu_IsLastActiveItemInMenuGroup(const MenuDescriptor* here)
     }
     return lastActive == here;
 }
-inline bool UiMenu_IsFirstInMenuGroup(const MenuDescriptor* here)
+static inline bool UiMenu_IsFirstInMenuGroup(const MenuDescriptor* here)
 {
     const MenuGroupDescriptor* gd = UiMenu_GetParentGroupForEntry(here);
     return UiMenu_GroupGetFirst(gd) == here;

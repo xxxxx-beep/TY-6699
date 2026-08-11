@@ -1,0 +1,25 @@
+{
+  "version": 2,
+  "configurePresets": [
+    {
+      "name": "f4-debug",
+      "displayName": "STM32F407VG 1MB Debug",
+      "description": "Build the STM32F407VG application, bootloader, and merged image with Ninja.",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "CMAKE_TOOLCHAIN_FILE": "${sourceDir}/cmake/arm-none-eabi-gcc.cmake"
+      }
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "f4-debug",
+      "configurePreset": "f4-debug",
+      "targets": [
+        "mchf-bl-fw"
+      ]
+    }
+  ]
+}

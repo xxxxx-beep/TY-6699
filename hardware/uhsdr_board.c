@@ -55,52 +55,6 @@ static void Board_Led_Init(void)
     HAL_GPIO_Init(RED_LED_PIO, &GPIO_InitStructure);
 }
 
-#if 0
-// DO NOT ENABLE UNLESS ALL TOUCHSCREEN SETUP CODE IS DISABLED
-// TOUCHSCREEN AND USART SHARE PA9 Pin
-static void mchf_board_debug_init(void)
-{
-#ifdef DEBUG_BUILD
-    // disabled the USART since it is used by the touch screen code
-    // as well which renders it unusable
-    #error "Debug Build No Longer Supported, needs alternative way of communication"
-    USART_InitTypeDef USART_InitStructure;
-    GPIO_InitTypeDef GPIO_InitStructure;
-
-    USART_InitStructure.USART_BaudRate = 921600;//230400;
-    USART_InitStructure.USART_WordLength = USART_WordLength_8b;
-    USART_InitStructure.USART_StopBits = USART_StopBits_1;
-    USART_InitStructure.USART_Parity = USART_Parity_No;
-    USART_InitStructure.USART_HardwareFlowControl = USART_HardwareFlowControl_None;
-    USART_InitStructure.USART_Mode = USART_Mode_Tx;
-
-    // Enable UART clock
-    RCC_APB2PeriphClockCmd(RCC_APB2Periph_USART1, ENABLE);
-
-    // Connect PXx to USARTx_Tx
-    GPIO_PinAFConfig(DEBUG_PRINT_PIO, DEBUG_PRINT_SOURCE, GPIO_AF_USART1);
-
-    // Configure USART Tx as alternate function
-    GPIO_InitStructure.GPIO_OType 	= GPIO_OType_PP;
-    GPIO_InitStructure.GPIO_PuPd 	= GPIO_PuPd_UP;
-    GPIO_InitStructure.GPIO_Mode 	= GPIO_Mode_AF;
-
-    GPIO_InitStructure.GPIO_Pin 	= DEBUG_PRINT;
-    GPIO_InitStructure.GPIO_Speed 	= GPIO_Speed_50MHz;
-    GPIO_Init(DEBUG_PRINT_PIO, &GPIO_InitStructure);
-
-    // USART configuration
-    USART_Init(USART1, &USART_InitStructure);
-
-    // Enable USART
-    USART_Cmd(USART1, ENABLE);
-
-    // Wait tx ready
-    while (USART_GetFlagStatus(DEBUG_COM, USART_FLAG_TC) == RESET);
-#endif
-
-}
-#endif
 
 
 static void Board_TxRxCntrPin_Init(void)

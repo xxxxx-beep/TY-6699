@@ -1424,7 +1424,14 @@ void RadioManagement_HandlePttOnOff()
         {
             if(ts.txrx_mode == TRX_MODE_RX && (RadioManagement_IsTxDisabled() == false || ts.dmod_mode == DEMOD_CW || ts.cw_text_entry)) // FIXME cw_text_entry situation is not correctly processed
             {
-                RadioManagement_SwitchTxRx(TRX_MODE_TX,false);
+                if(df.tune_old == df.tune_new)
+                {
+                    RadioManagement_SwitchTxRx(TRX_MODE_TX,false);
+                }
+                else
+                {
+                    return;
+                }
             }
 
             // if we have a ptt request, all stop requests are cancelled

@@ -573,7 +573,7 @@ static const RegisterValueSetInfo_t ili9486_regs =
 
 #ifdef USE_GFX_ST7789V
 
-#define ST7789V_MADCTL  (0xA0)  // MY|MV|RGB -> landscape 320x240 Mirror (bit3 RGB set: R5G6B5, no R/B swap)
+#define ST7789V_MADCTL  (0x60)  // MY|MV|RGB -> landscape 320x240 Mirror (bit3 RGB set: R5G6B5, no R/B swap)
 
 static const RegisterValue_t st7789v[] =
 {
@@ -1247,13 +1247,13 @@ static inline void UiLcdHy28_BulkPixel_BufferInit()
 }
 
 
-inline void UiLcdHy28_BulkPixel_BufferFlush()
+void UiLcdHy28_BulkPixel_BufferFlush()
 {
     UiLcdHy28_BulkWrite(pixelbuffer[pixelbufidx],pixelcount);
     UiLcdHy28_BulkPixel_BufferInit();
 }
 
-inline void UiLcdHy28_BulkPixel_Put(uint16_t pixel)
+void UiLcdHy28_BulkPixel_Put(uint16_t pixel)
 {
     pixelbuffer[pixelbufidx][pixelcount++] = pixel;
     if (pixelcount == PIXELBUFFERSIZE)
@@ -1265,7 +1265,7 @@ inline void UiLcdHy28_BulkPixel_Put(uint16_t pixel)
 // TODO: Not most efficient way, we could use remaining buffer size to judge
 // if it will fit without flush and fill accordingly.
 
-inline void UiLcdHy28_BulkPixel_PutBuffer(uint16_t* pixel_buffer, uint32_t len)
+void UiLcdHy28_BulkPixel_PutBuffer(uint16_t* pixel_buffer, uint32_t len)
 {
     // We bypass the buffering if in parallel mode
     // since as for now, it will not benefit from it.
@@ -1284,13 +1284,13 @@ inline void UiLcdHy28_BulkPixel_PutBuffer(uint16_t* pixel_buffer, uint32_t len)
     }
 }
 
-inline void UiLcdHy28_BulkPixel_OpenWrite(ushort x, ushort width, ushort y, ushort height)
+void UiLcdHy28_BulkPixel_OpenWrite(ushort x, ushort width, ushort y, ushort height)
 {
     UiLcdHy28_OpenBulkWrite(x, width,y,height);
     UiLcdHy28_BulkPixel_BufferInit();
 }
 
-inline void UiLcdHy28_BulkPixel_CloseWrite()
+void UiLcdHy28_BulkPixel_CloseWrite()
 {
     UiLcdHy28_BulkPixel_BufferFlush();
     UiLcdHy28_CloseBulkWrite();

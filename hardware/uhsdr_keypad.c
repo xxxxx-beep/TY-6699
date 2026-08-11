@@ -153,7 +153,7 @@ uint32_t keyStates; // hw scan keys
 
 #ifdef UI_BRD_MCHF
 // this function invoked only on the UI_MCHF_BRD with RTC as they have different buttons layout
-inline void Keypad_SetLayoutRTC_MCHF()
+void Keypad_SetLayoutRTC_MCHF()
 {
     hwKeys.map = &bm_set_rtc[0];
 }
@@ -239,7 +239,7 @@ void Keypad_Scan()
     }
 }
 
-inline const char* Keypad_GetLabelOfButton( uint32_t id_button )
+const char* Keypad_GetLabelOfButton( uint32_t id_button )
 {
     assert( id_button < sizeof( buttons ) / sizeof( UhsdrButtonLogical_t ));
     return buttons[ id_button ].label;

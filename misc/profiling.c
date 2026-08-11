@@ -17,15 +17,14 @@
 #include "profiling.h"
 
 /*
- * In order to read the counters here, you'll need to connect
- * using a real-time debugger, pause execution and read values.
- * Not a big deal with ST-Link and Eclipse or gdb.
+ * In order to read the counters here, connect using a real-time debugger,
+ * pause execution and read the values.
  */
 EventProfile_t eventProfile;
 
 #if 0
-// the code below is only used to ease profiling with eclipse
-// you just need hover over a variable to get the value
+// The code below eases profiling with a debugger.
+// Hover over a variable to inspect its value.
 void dummy() {
 
     eventProfile.event[0].duration;

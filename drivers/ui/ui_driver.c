@@ -2329,7 +2329,10 @@ void UiDriver_InitBandSet()
     for(int i = 0; i < MAX_BANDS; i++)
     {
         const BandInfo* bi = RadioManagement_GetBandInfo(i);
-        band_enabled[i] = ((bi->tune >= min_osc) && ((bi->size + bi->tune) <= max_osc));
+        band_enabled[i] = RadioManagement_IsBandSelectable(bi)
+                && (bi->tune >= min_osc)
+                && (bi->tune <= max_osc)
+                && (bi->size <= (max_osc - bi->tune));
     }
 
     switch (ts.rf_board)
@@ -2369,7 +2372,7 @@ void UiDriver_InitBandSet()
 	{
   		for(int i = 0; i < MAX_BANDS; i++)
   		{
-      		band_enabled[i] = true;
+			band_enabled[i] = RadioManagement_IsBandSelectable(RadioManagement_GetBandInfo(i));
   		}
 	}
 }
@@ -3266,6 +3269,10 @@ static void UiDriver_ChangeToNextDemodMode(bool select_alternative_mode)
  */
 void UiDriver_SelectBandMemory(uint16_t vfo_sel, uint8_t new_band_index)
 {
+		if(vfo_sel >= VFO_MAX || new_band_index >= MAX_BANDS || !band_enabled[new_band_index])
+		{
+			return;
+		}
 
 		// TODO: There is a strong similarity to code in UiDriverProcessFunctionKeyClick around line 2053
 		df.tune_new = vfo[vfo_sel].band[new_band_index].dial_value;	// Load value from VFO
@@ -3335,9 +3342,7 @@ static void UiDriver_ChangeBand(bool is_up)
 		for (int idx  = 1; idx <= MAX_BANDS; idx++)
 		{
 		    uint32_t test_idx = (curr_band_index + ((is_up == true) ? idx : (MAX_BANDS-idx)))% MAX_BANDS;
-#ifndef USE_MEMORY_MODE
 		    if (band_enabled[test_idx])
-#endif
 		    {
 		        new_band_index = test_idx;
 		        break; // we found the first enabled band following the current one
@@ -3458,20 +3463,39 @@ static bool UiDriver_CheckFrequencyEncoder()
 
 
 		// Finally convert to frequency incr/decr
+		const uint32_t frequency_delta = df.tuning_step * enc_multiplier;
+		bool frequency_limited = false;
 
 		if(pot_diff>0)
 		{
-			df.tune_new += (df.tuning_step * enc_multiplier);
+			if(df.tune_new >= RADIO_BAND_SELECT_WRAP_FREQ
+					|| frequency_delta >= (RADIO_BAND_SELECT_WRAP_FREQ - df.tune_new))
+			{
+				df.tune_new = RADIO_BAND_SELECT_WRAP_FREQ;
+				frequency_limited = true;
+			}
+			else
+			{
+				df.tune_new += frequency_delta;
+			}
 			//itoa(enc_speed,num,6);
 			//UiSpectrumClearDisplay();			// clear display under spectrum scope
 			//UiLcdHy28_PrintText(110,156,num,Cyan,Black,0);
 		}
 		else
 		{
-			df.tune_new -= (df.tuning_step * enc_multiplier);
+			if(df.tune_new > RADIO_BAND_SELECT_WRAP_FREQ)
+			{
+				df.tune_new = RADIO_BAND_SELECT_WRAP_FREQ;
+				frequency_limited = true;
+			}
+			else
+			{
+				df.tune_new = frequency_delta >= df.tune_new ? 0 : df.tune_new - frequency_delta;
+			}
 		}
 
-		if (enc_multiplier != 1)
+		if (enc_multiplier != 1 && !frequency_limited)
 		{
 			df.tune_new = enc_multiplier*df.tuning_step * div((df.tune_new),enc_multiplier*df.tuning_step).quot;    // keep last digit to zero
 		}
@@ -6000,23 +6024,23 @@ void UiDriver_StartUpScreenInit()
 	UiLcdHy28_LcdClear(Black);
 	uint16_t nextY = ts.Layout->StartUpScreen_START.y;
 	snprintf(tx,100,"%s",DEVICE_STRING);
-	nextY = UiLcdHy28_PrintTextCentered(ts.Layout->StartUpScreen_START.x, nextY, 320, tx, Cyan, Black, 1);
+	nextY = UiLcdHy28_PrintTextCentered(ts.Layout->StartUpScreen_START.x, nextY+85, 320, tx, Cyan, Black, 1);
 
 #ifdef TRX_HW_LIC
-	snprintf(tx,100,"Hardware License: %s",TRX_HW_LIC);
-	nextY = UiLcdHy28_PrintTextCentered(ts.Layout->StartUpScreen_START.x, nextY + 3, 320, tx, White,Black, 0);
+	//snprintf(tx,100,"Welcome %s",TRX_HW_LIC);
+	//nextY = UiLcdHy28_PrintTextCentered(ts.Layout->StartUpScreen_START.x, nextY + 3, 320, tx, White,Black, 0);
 #endif
 #ifdef TRX_HW_CREATOR
-	nextY = UiLcdHy28_PrintTextCentered(ts.Layout->StartUpScreen_START.x, nextY, 320, TRX_HW_CREATOR, White,Black, 0);
+	//nextY = UiLcdHy28_PrintTextCentered(ts.Layout->StartUpScreen_START.x, nextY, 320, TRX_HW_CREATOR, White,Black, 0);
 #endif
 
-	snprintf(tx,100,"%s%s","UHSDR Vers. ",UiMenu_GetSystemInfo(&clr,INFO_FW_VERSION));
+	snprintf(tx,100,"RS-918Plus");
 	nextY = UiLcdHy28_PrintTextCentered(ts.Layout->StartUpScreen_START.x, nextY + 8, 320, tx, Yellow, Black, 1);
 
-	nextY = UiLcdHy28_PrintTextCentered(ts.Layout->StartUpScreen_START.x, nextY + 3, 320, "Firmware License: " UHSDR_LICENCE "\n" UHSDR_REPO, White, Black, 0);
+	nextY = UiLcdHy28_PrintTextCentered(ts.Layout->StartUpScreen_START.x, nextY + 3, 320, "" UHSDR_LICENCE "\n" UHSDR_REPO, White, Black, 0);
 
 	// show important error status
-	startUpScreen_nextLineY = nextY + 8; // reset y coord to first line of error messages
+	startUpScreen_nextLineY = nextY + 10; // reset y coord to first line of error messages
 
 	UiLcdHy28_BacklightEnable(true);
 

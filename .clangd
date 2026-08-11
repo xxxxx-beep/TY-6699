@@ -1,30 +1,3 @@
 CompileFlags:
-  Add:
-    - -isystemc:\program files (x86)\gnu arm embedded toolchain\10
-      2021.10\arm-none-eabi\include\c++\10.3.1
-    - -isystemc:\program files (x86)\gnu arm embedded toolchain\10
-      2021.10\arm-none-eabi\include\c++\10.3.1\arm-none-eabi\thumb\v7e-m+fp\hard
-    - -isystemc:\program files (x86)\gnu arm embedded toolchain\10
-      2021.10\arm-none-eabi\include\c++\10.3.1\backward
-    - -isystemc:\program files (x86)\gnu arm embedded toolchain\10
-      2021.10\lib\gcc\arm-none-eabi\10.3.1\include
-    - -isystemc:\program files (x86)\gnu arm embedded toolchain\10
-      2021.10\lib\gcc\arm-none-eabi\10.3.1\include-fixed
-    - -isystemc:\program files (x86)\gnu arm embedded toolchain\10
-      2021.10\arm-none-eabi\include
-    - -isystemc:\program files (x86)\gnu tools arm embedded\8
-      2019-q3-update\arm-none-eabi\include\c++\8.3.1
-    - -isystemc:\program files (x86)\gnu tools arm embedded\8
-      2019-q3-update\arm-none-eabi\include\c++\8.3.1\arm-none-eabi\thumb\v7e-m+fp\hard
-    - -isystemc:\program files (x86)\gnu tools arm embedded\8
-      2019-q3-update\arm-none-eabi\include\c++\8.3.1\backward
-    - -isystemc:\program files (x86)\gnu tools arm embedded\8
-      2019-q3-update\lib\gcc\arm-none-eabi\8.3.1\include
-    - -isystemc:\program files (x86)\gnu tools arm embedded\8
-      2019-q3-update\lib\gcc\arm-none-eabi\8.3.1\include-fixed
-    - -isystemc:\program files (x86)\gnu tools arm embedded\8
-      2019-q3-update\arm-none-eabi\include
-  Remove: []
-  CompilationDatabase: ./build/DebugMCHF
-  Compiler: c:\Program Files (x86)\GNU Tools ARM Embedded\8
-    2019-q3-update\bin\arm-none-eabi-gcc.exe
+  CompilationDatabase: build
+  Compiler: arm-none-eabi-gcc

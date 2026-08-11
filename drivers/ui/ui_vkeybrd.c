@@ -381,7 +381,7 @@ static void UiVk_BndSelVKeyCallBackShort(uint8_t KeyNum, uint32_t param)
 	}
 	else
 	{
-		if(band_enabled[param])
+		if(param < MAX_BANDS && band_enabled[param])
 		{
 			UiDriver_SelectBandMemory(get_active_vfo(), param);
 		}
@@ -391,7 +391,7 @@ static void UiVk_BndSelVKeyCallBackShort(uint8_t KeyNum, uint32_t param)
 static uint8_t UiVk_BndSelVKeyInitTypeDraw(uint8_t KeyNum, uint32_t param)
 {
 	uint8_t Keystate=Vbtn_State_Normal;
-	if((!band_enabled[param]) && (param!=255))
+	if(param != 255 && (param >= MAX_BANDS || !band_enabled[param]))
 	{
 		Keystate=Vbtn_State_Disabled;
 	}

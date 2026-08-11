@@ -23,7 +23,7 @@ AFTERLAST WARNING: BINDS EVEN TIGHTER TO WRITING DISCIPLINE IN C SYNTAX ! ! !
 
 import subprocess
 
-# this points from HERE to the 'mchf-eclipse' directory of our project
+# this points from here to the project root
 MCHF_BASEDIR = r"../../../"
 MCHF_VERSIONFILE = MCHF_BASEDIR + r'src/uhsdr_version.h'
 

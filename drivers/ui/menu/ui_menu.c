@@ -225,7 +225,7 @@ bool __attribute__ ((noinline)) UiDriverMenuItemChangeInt(int var, MenuProcessin
     return old_val != *val_ptr;
 }
 
-inline bool UiDriverMenuItemChangeInt32(int var, MenuProcessingMode_t mode, volatile int32_t* val_ptr,int val_min,int val_max, int val_default, uint32_t increment)
+static inline bool UiDriverMenuItemChangeInt32(int var, MenuProcessingMode_t mode, volatile int32_t* val_ptr,int val_min,int val_max, int val_default, uint32_t increment)
 {
     return UiDriverMenuItemChangeInt(var, mode, (int*)val_ptr,val_min,val_max, val_default, increment);
 }

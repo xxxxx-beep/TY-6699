@@ -616,7 +616,7 @@ static bool RttyDecoder_waitForStartBit(float32_t sample) {
 	case 2:
 		wait_for_half = rttyDecoderData.oneBitSampleCount/2;
 		wait_for_start_state ++;
-        /* fall through */ // this is for the compiler, the following comment is for Eclipse
+        /* fall through */
 		/* no break */
 	case 3:
 		wait_for_half--;

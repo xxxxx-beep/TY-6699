@@ -136,7 +136,7 @@ static uint8_t MCP9801_ReadExternalTempSensor(int32_t *temp)
 #define TCXO_TBL_SIZE 100
 const short tcxo_table_20m[TCXO_TBL_SIZE] =
 {
-    -165    //   0 C
+    -165,   //   0 C
     -162,   //   1 C
     -160,   //   2 C
     -157,   //   3 C

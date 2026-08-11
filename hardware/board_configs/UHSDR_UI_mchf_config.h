@@ -28,16 +28,16 @@
 #define __UHSDR_DMAMEM
 
 #ifndef TRX_NAME
-    #define TRX_NAME "mcHF QRP"
+    #define TRX_NAME "HF SDR "
 #endif // TRX_NAME
 
 #ifndef TRX_ID
-    #define TRX_ID "mchf"
+    #define TRX_ID ""
 #endif // TRX_ID
 
 #ifndef TRX_HW_LIC
-    #define TRX_HW_LIC "CC BY-NC-SA 3.0"
-    #define TRX_HW_CREATOR "K. Atanassov, M0NKA, www.m0nka.co.uk"
+    #define TRX_HW_LIC ""
+    #define TRX_HW_CREATOR ""
 #endif
 
 #define SI570_I2C               (&hi2c1)

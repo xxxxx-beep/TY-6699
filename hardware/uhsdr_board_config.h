@@ -64,7 +64,7 @@
 #endif
 
 #if !defined(DEVICE_STRING)
-    #define DEVICE_STRING TRX_NAME " Transceiver"
+    #define DEVICE_STRING TRX_NAME "Transceiver"
 #endif
 
 /***
