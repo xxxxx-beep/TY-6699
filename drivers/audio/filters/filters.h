@@ -11,18 +11,23 @@
 #define IQ_RX_NUM_TAPS_HI      199
 #define IQ_RX_NUM_TAPS_LO       31
 
-//#define IQ_RX_NUM_TAPS_HI      121
-//#define IQ_RX_NUM_TAPS_MAX     121
+//#define IQ_RX_NUM_TAPS_HI      121   // 高阶抽头数（旧配置，121 抽头）
+//#define IQ_RX_NUM_TAPS_MAX     121   // 最大抽头数（旧配置，121 抽头）
 #define IQ_RX_NUM_TAPS_MAX     199
-//#define IQ_RX_NUM_TAPS_HI      499
-//#define IQ_RX_NUM_TAPS_MAX     499
+//#define IQ_RX_NUM_TAPS_HI      499   // 高阶抽头数（旧配置，499 抽头）
+//#define IQ_RX_NUM_TAPS_MAX     499   // 最大抽头数（旧配置，499 抽头）
 
 #define FIR_TX_FREEDV_INTERPOLATE_NUM_TAPS 30
 
+/**
+ * @brief IQ 滤波器描述符
+ *
+ * 包含 I/Q 两路滤波器系数指针及抽头数量。
+ */
 typedef struct {
-    const float32_t* i;
-    const float32_t* q;
-    const int num_taps;
+    const float32_t* i;      /**< I 路滤波器系数指针 */
+    const float32_t* q;      /**< Q 路滤波器系数指针 */
+    const int num_taps;      /**< 滤波器抽头数 */
 } IQ_FilterDescriptor;
 
 extern const arm_fir_decimate_instance_f32 FirRxDecimate;
@@ -50,7 +55,7 @@ extern const float i_rx_4k5_coeffs[IQ_RX_NUM_TAPS];
 extern const float i_rx_5k_coeffs[IQ_RX_NUM_TAPS];
 extern const float i_rx_6k_coeffs[IQ_RX_NUM_TAPS];
 extern const float i_rx_7k5_coeffs[IQ_RX_NUM_TAPS];
-//extern const float i_rx_coeffs[IQ_NUM_TAPS];
+//extern const float i_rx_coeffs[IQ_NUM_TAPS];   // I 路接收系数（旧定义，已废弃）
 extern const float i_rx_wow_coeffs[IQ_RX_NUM_TAPS_HI];
 extern const float i_rx_new_coeffs[IQ_RX_NUM_TAPS_HI];
 extern const float i_rx_FREEDV_700D_coeffs[IQ_RX_NUM_TAPS];
@@ -60,7 +65,7 @@ extern const float q_rx_FREEDV_700D_F4_coeffs[IQ_RX_NUM_TAPS_LO];
 
 extern const float q_rx_new_coeffs[IQ_RX_NUM_TAPS_HI];
 extern const float q_rx_wow_coeffs[IQ_RX_NUM_TAPS_HI];
-//extern const float q_rx_coeffs[IQ_NUM_TAPS];
+//extern const float q_rx_coeffs[IQ_NUM_TAPS];   // Q 路接收系数（旧定义，已废弃）
 extern const float q_rx_10k_coeffs[IQ_RX_NUM_TAPS];
 extern const float q_rx_3k6_coeffs[IQ_RX_NUM_TAPS];
 extern const float q_rx_4k5_coeffs[IQ_RX_NUM_TAPS];
@@ -71,7 +76,7 @@ extern const float q_rx_7k5_coeffs[IQ_RX_NUM_TAPS];
 
 extern const arm_iir_lattice_instance_f32 IIR_1k4_LPF;
 extern const arm_iir_lattice_instance_f32 IIR_1k4_BPF;
-//extern const arm_iir_lattice_instance_f32 IIR_1k4_SSTV;
+//extern const arm_iir_lattice_instance_f32 IIR_1k4_SSTV;   // 1.4kHz SSTV 滤波器（已禁用）
 extern const arm_iir_lattice_instance_f32 IIR_1k6_LPF;
 extern const arm_iir_lattice_instance_f32 IIR_1k6_BPF;
 extern const arm_iir_lattice_instance_f32 IIR_1k8_1k425;

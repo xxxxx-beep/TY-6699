@@ -1,47 +1,39 @@
 /**
   ******************************************************************************
   * @file           : usbd_cdc_if.c
-  * @brief          :
+ * @brief          : USB CDC 接口层实现文件。
   ******************************************************************************
   *
-  * Copyright (c) 2017 STMicroelectronics International N.V. 
-  * All rights reserved.
-  *
-  * Redistribution and use in source and binary forms, with or without 
-  * modification, are permitted, provided that the following conditions are met:
-  *
-  * 1. Redistribution of source code must retain the above copyright notice, 
-  *    this list of conditions and the following disclaimer.
-  * 2. Redistributions in binary form must reproduce the above copyright notice,
-  *    this list of conditions and the following disclaimer in the documentation
-  *    and/or other materials provided with the distribution.
-  * 3. Neither the name of STMicroelectronics nor the names of other 
-  *    contributors to this software may be used to endorse or promote products 
-  *    derived from this software without specific written permission.
-  * 4. This software, including modifications and/or derivative works of this 
-  *    software, must execute solely and exclusively on microcontroller or
-  *    microprocessor devices manufactured by or for STMicroelectronics.
-  * 5. Redistribution and use of this software other than as permitted under 
-  *    this license is void and will automatically terminate your rights under 
-  *    this license. 
-  *
-  * THIS SOFTWARE IS PROVIDED BY STMICROELECTRONICS AND CONTRIBUTORS "AS IS" 
-  * AND ANY EXPRESS, IMPLIED OR STATUTORY WARRANTIES, INCLUDING, BUT NOT 
-  * LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY, FITNESS FOR A 
-  * PARTICULAR PURPOSE AND NON-INFRINGEMENT OF THIRD PARTY INTELLECTUAL PROPERTY
-  * RIGHTS ARE DISCLAIMED TO THE FULLEST EXTENT PERMITTED BY LAW. IN NO EVENT 
-  * SHALL STMICROELECTRONICS OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT,
-  * INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
-  * LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, 
-  * OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF 
-  * LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING 
-  * NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE,
-  * EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ * 版权所有 (c) 2017 STMicroelectronics International N.V.
+ * 保留所有权利。
+ *
+ * 在满足以下条件的前提下，允许以源代码和二进制形式再分发和使用（无论是否修改）：
+ *
+ * 1. 源代码的再分发必须保留上述版权声明、
+ *    本条件列表及以下免责声明。
+ * 2. 二进制形式的再分发必须在随分发提供的文档
+ *    和/或其他材料中复制上述版权声明、
+ *    本条件列表及以下免责声明。
+ * 3. 未经书面特别许可，不得使用 STMicroelectronics 的名称或本软件其他
+ *    贡献者的名称来认可或推广由本软件衍生的产品。
+ * 4. 本软件（包括其修改和/或衍生作品）必须且仅能在由 STMicroelectronics
+ *    制造或为其制造的微控制器或微处理器设备上运行。
+ * 5. 超出本许可证允许范围的任何再分发和使用均属无效，
+ *    并将自动终止您在本许可证下的权利。
+ *
+ * 本软件由 STMICROELECTRONICS 及贡献者按"原样"提供，
+ * 在法律允许的最大范围内，明示或暗示或法定的任何担保
+ * （包括但不限于对适销性、特定用途适用性及不侵犯第三方知识产权的
+ * 暗示担保）均被否认。在任何情况下，STMICROELECTRONICS 或贡献者
+ * 均不对任何直接、间接、附带、特殊、惩戒性或后果性损害承担责任
+ * （包括但不限于替代商品或服务的采购；使用、数据或利润的损失；
+ * 或业务中断），无论责任理论为何（合同、严格责任或侵权，
+ * 包括过失或其他情形），即使已被告知存在此类损害的可能性。
   *
   ******************************************************************************
 */
 
-/* Includes ------------------------------------------------------------------*/
+/* 头文件 ------------------------------------------------------------------*/
 #include "usbd_cdc_if.h"
 #include "cat_driver.h"
 #include "usb_device.h"
@@ -56,7 +48,7 @@
   */
 
 /** @defgroup USBD_CDC 
-  * @brief usbd core module
+ * @brief USB 设备核心模块
   * @{
   */ 
 
@@ -73,8 +65,8 @@
   * @{
   */ 
 /* USER CODE BEGIN PRIVATE_DEFINES */
-/* Define size for the receive and transmit buffer over CDC */
-/* It's up to user to redefine and/or remove those define */
+/* Define the sizes of the CDC receive and transmit buffers. */
+/* These macros may be redefined or removed as needed. */
 #define APP_RX_DATA_SIZE  64
 #define APP_TX_DATA_SIZE  2048
 /* USER CODE END PRIVATE_DEFINES */
@@ -96,12 +88,12 @@
   */
 
 
-/* Create buffer for reception and transmission           */
-/* It's up to user to redefine and/or remove those define */
-/* Received Data over USB are stored in this buffer       */
+/* Create the receive and transmit buffers. */
+/* These macros may be redefined or removed as needed. */
+/* Buffer holding data received through USB. */
 uint8_t UserRxBufferFS[APP_RX_DATA_SIZE];
 
-/* Send Data over USB CDC are stored in this buffer       */
+/* Buffer holding data transmitted through USB CDC. */
 uint8_t UserTxBufferFS   [APP_TX_DATA_SIZE];
 
 uint32_t CDC_Tx_PtrIn  = 0;
@@ -120,11 +112,11 @@ typedef struct
 
 static CdvVcp_LineCoding_t CDC_Linecoding =
 {
-        // 9600 8n1
+        // 9600 baud, 8 data bits, no parity
         .speed = 9600,
         .stop  = 0, // 1 stop bit
         .bits  = 8, // 8 data bits
-        .parity = 0, // parity none
+        .parity = 0, // No parity
 };
 
 /* USER CODE BEGIN PRIVATE_VARIABLES */
@@ -148,11 +140,42 @@ static CdvVcp_LineCoding_t CDC_Linecoding =
 /** @defgroup USBD_CDC_Private_FunctionPrototypes
   * @{
   */
+/**
+ * @brief  在 FS USB IP 上初始化 CDC 媒体底层。
+ * @return 操作结果：所有操作正常时为 USBD_OK，否则为 USBD_FAIL
+ */
 static int8_t CDC_Init_FS     (void);
+/**
+ * @brief  反初始化 CDC 媒体底层。
+ * @return 操作结果：所有操作正常时为 USBD_OK，否则为 USBD_FAIL
+ */
 static int8_t CDC_DeInit_FS   (void);
+/**
+ * @brief  处理 CDC 类请求。
+ * @param  cmd    命令码
+ * @param  pbuf   包含命令数据（请求参数）的缓冲区
+ * @param  length 要发送的数据量（字节）
+ * @return 操作结果：所有操作正常时为 USBD_OK，否则为 USBD_FAIL
+ */
 static int8_t CDC_Control_FS  (uint8_t cmd, uint8_t* pbuf, uint16_t length);
+/**
+ * @brief  处理通过 USB OUT 端点接收的数据并通过 CDC 接口转发。
+ * @param  pbuf 指向接收数据缓冲区的指针
+ * @param  Len  指向接收数据长度（字节）的指针
+ * @return 操作结果：所有操作正常时为 USBD_OK，否则为 USBD_FAIL
+ */
 static int8_t CDC_Receive_FS  (uint8_t* pbuf, uint32_t *Len);
+/**
+ * @brief  处理 USB 帧起始 (SOF) 事件，周期性触发 IN 管道数据发送。
+ * @param  pdev USB 设备句柄
+ * @return 操作结果：所有操作正常时为 USBD_OK，否则为 USBD_FAIL
+ */
 static int8_t  CDC_SOF (USBD_HandleTypeDef *pdev);
+/**
+ * @brief  处理 IN 端点数据发送完成事件。
+ * @param  pdev USB 设备句柄
+ * @return CDC 发送状态
+ */
 static int8_t  CDC_DataIn (USBD_HandleTypeDef *pdev);
 
 /* USER CODE BEGIN PRIVATE_FUNCTIONS_DECLARATION */
@@ -175,17 +198,17 @@ USBD_CDC_ItfTypeDef USBD_Interface_fops_FS =
 
 
 
-/* Private functions ---------------------------------------------------------*/
+/* 私有函数 ---------------------------------------------------------*/
 /**
-  * @brief  CDC_Init_FS
-  *         Initializes the CDC media low layer over the FS USB IP
-  * @param  None
-  * @retval Result of the operation: USBD_OK if all operations are OK else USBD_FAIL
-  */
+ * @brief  CDC_Init_FS
+ *         在 FS USB IP 上初始化 CDC 媒体底层
+ * @param  无
+ * @retval 操作结果：所有操作正常时为 USBD_OK，否则为 USBD_FAIL
+ */
 static int8_t CDC_Init_FS(void)
 { 
   /* USER CODE BEGIN 3 */ 
-  /* Set Application Buffers */
+  /* 设置应用缓冲区 */
   USBD_CDC_SetTxBuffer(&hUsbDeviceFS, UserTxBufferFS, 0);
   USBD_CDC_SetRxBuffer(&hUsbDeviceFS, UserRxBufferFS);
   return (USBD_OK);
@@ -193,11 +216,11 @@ static int8_t CDC_Init_FS(void)
 }
 
 /**
-  * @brief  CDC_DeInit_FS
-  *         DeInitializes the CDC media low layer
-  * @param  None
-  * @retval Result of the operation: USBD_OK if all operations are OK else USBD_FAIL
-  */
+ * @brief  CDC_DeInit_FS
+ *         反初始化 CDC 媒体底层
+ * @param  无
+ * @retval 操作结果：所有操作正常时为 USBD_OK，否则为 USBD_FAIL
+ */
 static int8_t CDC_DeInit_FS(void)
 {
   /* USER CODE BEGIN 4 */ 
@@ -206,13 +229,13 @@ static int8_t CDC_DeInit_FS(void)
 }
 
 /**
-  * @brief  CDC_Control_FS
-  *         Manage the CDC class requests
-  * @param  cmd: Command code            
-  * @param  pbuf: Buffer containing command data (request parameters)
-  * @param  length: Number of data to be sent (in bytes)
-  * @retval Result of the operation: USBD_OK if all operations are OK else USBD_FAIL
-  */
+ * @brief  CDC_Control_FS
+ *         处理 CDC 类请求
+ * @param  cmd    命令码
+ * @param  pbuf   包含命令数据（请求参数）的缓冲区
+ * @param  length 要发送的数据量（字节）
+ * @retval 操作结果：所有操作正常时为 USBD_OK，否则为 USBD_FAIL
+ */
 static int8_t CDC_Control_FS  (uint8_t cmd, uint8_t* pbuf, uint16_t length)
 { 
   /* USER CODE BEGIN 5 */
@@ -239,27 +262,26 @@ static int8_t CDC_Control_FS  (uint8_t cmd, uint8_t* pbuf, uint16_t length)
     break;
 
   /*******************************************************************************/
-  /* Line Coding Structure                                                       */
+  /* 线路编码 (Line Coding) 结构                                                */
   /*-----------------------------------------------------------------------------*/
-  /* Offset | Field       | Size | Value  | Description                          */
-  /* 0      | dwDTERate   |   4  | Number |Data terminal rate, in bits per second*/
-  /* 4      | bCharFormat |   1  | Number | Stop bits                            */
-  /*                                        0 - 1 Stop bit                       */
-  /*                                        1 - 1.5 Stop bits                    */
-  /*                                        2 - 2 Stop bits                      */
-  /* 5      | bParityType |  1   | Number | Parity                               */
-  /*                                        0 - None                             */
-  /*                                        1 - Odd                              */ 
-  /*                                        2 - Even                             */
-  /*                                        3 - Mark                             */
-  /*                                        4 - Space                            */
-  /* 6      | bDataBits  |   1   | Number Data bits (5, 6, 7, 8 or 16).          */
+  /* 偏移量 | 字段        | 大小 | 取值   | 说明                                 */
+  /* 0      | dwDTERate   |   4  | 数值   |数据终端速率，单位为比特每秒*/
+  /* 4      | bCharFormat |   1  | 数值   | 停止位                               */
+  /*                                        0 - 1 个停止位                       */
+  /*                                        1 - 1.5 个停止位                     */
+  /*                                        2 - 2 个停止位                       */
+  /* 5      | bParityType |  1   | 数值   | 校验位                               */
+  /*                                        0 - 无校验                           */
+  /*                                        1 - 奇校验                           */ 
+  /*                                        2 - 偶校验                           */
+  /*                                        3 - 标记 (Mark)                      */
+  /*                                        4 - 空号 (Space)                     */
+  /* 6      | bDataBits  |   1   | 数值 数据位（5、6、7、8 或 16）。             */
   /*******************************************************************************/
   case CDC_SET_LINE_CODING:
-      // just copy the requested line coding
-      // we ignore it for now but keep it to
-      // satisfy the host when it asks for the current
-      // line coding
+      // Copy only the requested line coding. It is not currently used,
+      //      but is retained so the host can query the current coding
+      //      and receive a valid response.
 	memcpy(&CDC_Linecoding,pbuf,sizeof(CDC_Linecoding));
     break;
   case CDC_GET_LINE_CODING:     
@@ -268,7 +290,7 @@ static int8_t CDC_Control_FS  (uint8_t cmd, uint8_t* pbuf, uint16_t length)
 
   case CDC_SET_CONTROL_LINE_STATE:
   {
-      // we get wValue here as buffer
+      // The received wValue is passed in the buffer.
       uint16_t wValue = *(uint16_t*)&(pbuf[0]);
       cdcvcp_ctrllines.dtr = (wValue & 0x01)?1:0;
       cdcvcp_ctrllines.rts = (wValue & 0x02)?1:0;
@@ -289,20 +311,20 @@ static int8_t CDC_Control_FS  (uint8_t cmd, uint8_t* pbuf, uint16_t length)
 }
 
 /**
-  * @brief  CDC_Receive_FS
-  *         Data received over USB OUT endpoint are sent over CDC interface 
-  *         through this function.
-  *           
-  *         @note
-  *         This function will block any OUT packet reception on USB endpoint 
-  *         untill exiting this function. If you exit this function before transfer
-  *         is complete on CDC interface (ie. using DMA controller) it will result 
-  *         in receiving more data while previous ones are still not sent.
-  *                 
-  * @param  Buf: Buffer of data to be received
-  * @param  Len: Number of data received (in bytes)
-  * @retval Result of the operation: USBD_OK if all operations are OK else USBD_FAIL
-  */
+ * @brief  CDC_Receive_FS
+ *         通过 USB OUT 端点接收的数据经此函数
+ *         通过 CDC 接口转发。
+ *
+ *         @note
+ *         在退出本函数之前，该函数会阻塞 USB 端点上
+ *         任何 OUT 数据包的接收。如果在 CDC 接口上的传输
+ *         完成之前退出本函数（例如使用 DMA 控制器），
+ *         将会导致在之前的数据尚未发送完毕时就接收到更多数据。
+ *
+ * @param  Buf 待接收数据的缓冲区
+ * @param  Len 接收到的数据长度（字节）
+ * @retval 操作结果：所有操作正常时为 USBD_OK，否则为 USBD_FAIL
+ */
 static int8_t CDC_Receive_FS (uint8_t* Buf, uint32_t *Len)
 {
   /* USER CODE BEGIN 6 */
@@ -318,16 +340,16 @@ static int8_t CDC_Receive_FS (uint8_t* Buf, uint32_t *Len)
 }
 
 /**
-  * @brief  CDC_Transmit_FS
-  *         Data send over USB IN endpoint are sent over CDC interface 
-  *         through this function.           
-  *         @note
-  *         
-  *                 
-  * @param  Buf: Buffer of data to be send
-  * @param  Len: Number of data to be send (in bytes)
-  * @retval Result of the operation: USBD_OK if all operations are OK else USBD_FAIL or USBD_BUSY
-  */
+ * @brief  CDC_Transmit_FS
+ *         经此函数将待发送数据通过 CDC 接口
+ *         从 USB IN 端点发送出去。
+ *         @note
+ *
+ *
+ * @param  Buf 待发送数据的缓冲区
+ * @param  Len 要发送的数据长度（字节）
+ * @retval 操作结果：所有操作正常时为 USBD_OK，否则为 USBD_FAIL 或 USBD_BUSY
+ */
 uint8_t CDC_Transmit_FS(uint8_t* Buf, uint16_t Len)
 {
   uint8_t result = USBD_OK;
@@ -340,7 +362,7 @@ uint8_t CDC_Transmit_FS(uint8_t* Buf, uint16_t Len)
 
       CDC_Tx_PtrIn++;
 
-      /* To avoid buffer overflow */
+      /* 避免缓冲区溢出 */
       if (CDC_Tx_PtrIn >= APP_TX_DATA_SIZE)
       {
           CDC_Tx_PtrIn = 0;
@@ -363,9 +385,13 @@ uint8_t CDC_Transmit_FS(uint8_t* Buf, uint16_t Len)
   * @}
   */ 
 
-/************************ (C) COPYRIGHT STMicroelectronics *****END OF FILE****/
+/************************ 意法半导体 (C) 版权所有 *****文件结束****/
 
 
+/**
+ * @brief  发起 CDC 数据发送，设置发送缓冲区并在 IN 端点上启动数据包发送。
+ * @param  pdev USB 设备句柄
+ */
 static void CDC_InitiateTransmit(USBD_HandleTypeDef *pdev)
 {
     uint16_t USB_Tx_ptr;
@@ -393,17 +419,17 @@ static void CDC_InitiateTransmit(USBD_HandleTypeDef *pdev)
     USBD_CDC_SetTxBuffer(pdev,
             &UserTxBufferFS[USB_Tx_ptr],
             USB_Tx_length);
-    /* Prepare the available data buffer to be sent on IN endpoint */
+    /* 准备将在 IN 端点上发送的可用数据缓冲区 */
     USBD_CDC_TransmitPacket(pdev);
 
 }
 
 /**
-  * @brief  Handle_USBAsynchXfer
-  *         Send data to USB
-  * @param  pdev: instance
-  * @retval None
-  */
+ * @brief  CDC_Handle_USBAsynchXfer
+ *         向 USB 发送数据
+ * @param  pdev 设备实例句柄
+ * @retval 无
+ */
 static void CDC_Handle_USBAsynchXfer (USBD_HandleTypeDef *pdev)
 {
 
@@ -422,7 +448,7 @@ static void CDC_Handle_USBAsynchXfer (USBD_HandleTypeDef *pdev)
         }
         else
         {
-            if(CDC_Tx_PtrOut > CDC_Tx_PtrIn) /* rollback */
+            if(CDC_Tx_PtrOut > CDC_Tx_PtrIn) /* 缓冲区回绕 */
             {
                 CDC_Tx_Length = APP_TX_DATA_SIZE - CDC_Tx_PtrOut;
 
@@ -437,6 +463,11 @@ static void CDC_Handle_USBAsynchXfer (USBD_HandleTypeDef *pdev)
     }
 }
 
+/**
+ * @brief  处理 IN 端点数据发送完成事件，若有剩余数据则继续发起发送。
+ * @param  pdev USB 设备句柄
+ * @return CDC 发送状态
+ */
 static int8_t  CDC_DataIn (USBD_HandleTypeDef *pdev)
 {
     if (CDC_Tx_State == 1)
@@ -454,16 +485,21 @@ static int8_t  CDC_DataIn (USBD_HandleTypeDef *pdev)
     return CDC_Tx_State;
 }
 
+/**
+ * @brief  处理 USB 帧起始 (SOF) 事件，周期性检查并发送待发数据。
+ * @param  pdev USB 设备句柄
+ * @return 操作结果：所有操作正常时为 USBD_OK，否则为 USBD_FAIL
+ */
 static int8_t  CDC_SOF (USBD_HandleTypeDef *pdev)
 {
     static uint32_t FrameCount = 0;
 
-    if (FrameCount++ == 2) // every second frame
+    if (FrameCount++ == 2) // Execute once every two frames
     {
-        /* Reset the frame counter */
+        /* 复位帧计数器 */
         FrameCount = 0;
 
-        /* Check the data to be sent through IN pipe */
+        /* 检查待通过 IN 管道发送的数据 */
         CDC_Handle_USBAsynchXfer(pdev);
     }
 

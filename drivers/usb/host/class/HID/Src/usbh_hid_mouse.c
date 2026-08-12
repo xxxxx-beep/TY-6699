@@ -4,28 +4,27 @@
   * @author  MCD Application Team
   * @version V3.2.2
   * @date    07-July-2015
-  * @brief   This file is the application layer for USB Host HID Mouse Handling.                  
+  * @brief   本文件是 USB 主机 HID 鼠标处理的应用层。
   ******************************************************************************
   * @attention
   *
   * <h2><center>&copy; COPYRIGHT 2015 STMicroelectronics</center></h2>
   *
-  * Licensed under MCD-ST Liberty SW License Agreement V2, (the "License");
-  * You may not use this file except in compliance with the License.
-  * You may obtain a copy of the License at:
+  * 根据 MCD-ST Liberty 软件许可协议 V2("许可")授权使用;
+  * 除非遵守本许可,否则您不得使用本文件。
+  * 您可以在以下地址获取本许可副本:
   *
   *        http://www.st.com/software_license_agreement_liberty_v2
   *
-  * Unless required by applicable law or agreed to in writing, software 
-  * distributed under the License is distributed on an "AS IS" BASIS, 
-  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-  * See the License for the specific language governing permissions and
-  * limitations under the License.
+  * 除非适用法律要求或经书面同意,根据本许可分发的软件
+  * 按"原样"分发,不附带任何明示或暗示的担保或条件。
+  * 有关本许可下的具体权限与限制,
+  * 请参见本许可。
   *
   ******************************************************************************
   */ 
 
-/* Includes ------------------------------------------------------------------*/
+/* 头文件包含 ------------------------------------------------------------------*/
 #include "usbh_hid_mouse.h"
 #include "usbh_hid_parser.h"
 
@@ -43,7 +42,7 @@
   */
   
 /** @defgroup USBH_HID_MOUSE 
-  * @brief    This file includes HID Layer Handlers for USB Host HID class.
+  * @brief    本文件包含 USB 主机 HID 类的 HID 层处理程序。
   * @{
   */ 
 
@@ -73,6 +72,12 @@
 /** @defgroup USBH_HID_MOUSE_Private_FunctionPrototypes
   * @{
   */ 
+/**
+ * @brief  USBH_HID_MouseDecode
+ *         解码鼠标数据。
+ * @param  phost: 主机句柄
+ * @return USBH 状态
+ */
 static USBH_StatusTypeDef USBH_HID_MouseDecode(USBH_HandleTypeDef *phost);
 
 /**
@@ -86,75 +91,75 @@ static USBH_StatusTypeDef USBH_HID_MouseDecode(USBH_HandleTypeDef *phost);
 HID_MOUSE_Info_TypeDef    mouse_info;
 uint32_t                  mouse_report_data[1];
 
-/* Structures defining how to access items in a HID mouse report */
-/* Access button 1 state. */
+/* 定义如何访问 HID 鼠标报告中各数据项的结构体 */
+/* 访问按键 1 的状态。 */
 static const HID_Report_ItemTypedef prop_b1={
-  (uint8_t *)mouse_report_data+0, /*data*/
-  1,     /*size*/
-  0,     /*shift*/
-  0,     /*count (only for array items)*/
-  0,     /*signed?*/
-  0,     /*min value read can return*/
-  1,     /*max value read can return*/
-  0,     /*min value device can report*/
-  1,     /*max value device can report*/
-  1      /*resolution*/
+  (uint8_t *)mouse_report_data+0, /*数据*/
+  1,     /*位宽*/
+  0,     /*位移*/
+  0,     /*数量(仅用于数组项)*/
+  0,     /*是否有符号?*/
+  0,     /*读取可返回的最小值*/
+  1,     /*读取可返回的最大值*/
+  0,     /*设备可报告的最小值*/
+  1,     /*设备可报告的最大值*/
+  1      /*分辨率*/
 };
 
-/* Access button 2 state. */
+/* 访问按键 2 的状态。 */
 static const HID_Report_ItemTypedef prop_b2={
-  (uint8_t *)mouse_report_data+0, /*data*/
-  1,     /*size*/
-  1,     /*shift*/
-  0,     /*count (only for array items)*/  
-  0,     /*signed?*/
-  0,     /*min value read can return*/
-  1,     /*max value read can return*/
-  0,     /*min value device can report*/
-  1,     /*max value device can report*/
-  1      /*resolution*/
+  (uint8_t *)mouse_report_data+0, /*数据*/
+  1,     /*位宽*/
+  1,     /*位移*/
+  0,     /*数量(仅用于数组项)*/  
+  0,     /*是否有符号?*/
+  0,     /*读取可返回的最小值*/
+  1,     /*读取可返回的最大值*/
+  0,     /*设备可报告的最小值*/
+  1,     /*设备可报告的最大值*/
+  1      /*分辨率*/
 };
 
-/* Access button 3 state. */   
+/* 访问按键 3 的状态。 */
 static const HID_Report_ItemTypedef prop_b3={
-  (uint8_t *)mouse_report_data+0, /*data*/
-  1,     /*size*/
-  2,     /*shift*/
-  0,     /*count (only for array items)*/
-  0,     /*signed?*/
-  0,     /*min value read can return*/
-  1,     /*max value read can return*/
-  0,     /*min vale device can report*/
-  1,     /*max value device can report*/
-  1      /*resolution*/
+  (uint8_t *)mouse_report_data+0, /*数据*/
+  1,     /*位宽*/
+  2,     /*位移*/
+  0,     /*数量(仅用于数组项)*/
+  0,     /*是否有符号?*/
+  0,     /*读取可返回的最小值*/
+  1,     /*读取可返回的最大值*/
+  0,     /*设备可报告的最小值*/
+  1,     /*设备可报告的最大值*/
+  1      /*分辨率*/
 };
 
-/* Access x coordinate change. */
+/* 访问 x 坐标变化量。 */
 static const HID_Report_ItemTypedef prop_x={
-  (uint8_t *)mouse_report_data+1, /*data*/
-  8,     /*size*/
-  0,     /*shift*/
-  0,     /*count (only for array items)*/  
-  1,     /*signed?*/
-  0,     /*min value read can return*/
-  0xFFFF,/*max value read can return*/
-  0,     /*min vale device can report*/
-  0xFFFF,/*max value device can report*/
-  1      /*resolution*/
+  (uint8_t *)mouse_report_data+1, /*数据*/
+  8,     /*位宽*/
+  0,     /*位移*/
+  0,     /*数量(仅用于数组项)*/  
+  1,     /*是否有符号?*/
+  0,     /*读取可返回的最小值*/
+  0xFFFF,/*读取可返回的最大值*/
+  0,     /*设备可报告的最小值*/
+  0xFFFF,/*设备可报告的最大值*/
+  1      /*分辨率*/
 };
 
-/* Access y coordinate change. */
+/* 访问 y 坐标变化量。 */
 static const HID_Report_ItemTypedef prop_y={
-  (uint8_t *)mouse_report_data+2, /*data*/
-  8,     /*size*/
-  0,     /*shift*/
-  0,     /*count (only for array items)*/  
-  1,     /*signed?*/
-  0,     /*min value read can return*/
-  0xFFFF,/*max value read can return*/
-  0,     /*min vale device can report*/
-  0xFFFF,/*max value device can report*/
-  1      /*resolution*/
+  (uint8_t *)mouse_report_data+2, /*数据*/
+  8,     /*位宽*/
+  0,     /*位移*/
+  0,     /*数量(仅用于数组项)*/  
+  1,     /*是否有符号?*/
+  0,     /*读取可返回的最小值*/
+  0xFFFF,/*读取可返回的最大值*/
+  0,     /*设备可报告的最小值*/
+  0xFFFF,/*设备可报告的最大值*/
+  1      /*分辨率*/
 };
 
 
@@ -168,10 +173,10 @@ static const HID_Report_ItemTypedef prop_y={
   */ 
 
 /**
-  * @brief  USBH_HID_MouseInit 
-  *         The function init the HID mouse.
-  * @param  phost: Host handle
-  * @retval USBH Status
+  * @brief  USBH_HID_MouseInit
+  *         初始化 HID 鼠标。
+  * @param  phost: 主机句柄
+  * @retval USBH 状态
   */
 USBH_StatusTypeDef USBH_HID_MouseInit(USBH_HandleTypeDef *phost)
 {
@@ -196,10 +201,10 @@ USBH_StatusTypeDef USBH_HID_MouseInit(USBH_HandleTypeDef *phost)
 }
 
 /**
-  * @brief  USBH_HID_GetMouseInfo 
-  *         The function return mouse information.
-  * @param  phost: Host handle
-  * @retval mouse information
+  * @brief  USBH_HID_GetMouseInfo
+  *         返回鼠标信息。
+  * @param  phost: 主机句柄
+  * @retval 鼠标信息结构体指针
   */
 HID_MOUSE_Info_TypeDef *USBH_HID_GetMouseInfo(USBH_HandleTypeDef *phost)
 {
@@ -214,10 +219,10 @@ HID_MOUSE_Info_TypeDef *USBH_HID_GetMouseInfo(USBH_HandleTypeDef *phost)
 }
 
 /**
-  * @brief  USBH_HID_MouseDecode 
-  *         The function decode mouse data.
-  * @param  phost: Host handle
-  * @retval USBH Status
+  * @brief  USBH_HID_MouseDecode
+  *         解码鼠标数据。
+  * @param  phost: 主机句柄
+  * @retval USBH 状态
   */
 static USBH_StatusTypeDef USBH_HID_MouseDecode(USBH_HandleTypeDef *phost)
 {
@@ -227,11 +232,11 @@ static USBH_StatusTypeDef USBH_HID_MouseDecode(USBH_HandleTypeDef *phost)
   {
     return USBH_FAIL;
   }
-  /*Fill report */
+  /*填充报告 */
   if(hid_fifo_read(&HID_Handle->fifo, &mouse_report_data, HID_Handle->length) ==  HID_Handle->length)
   {
     
-    /*Decode report */
+    /*解码报告 */
     mouse_info.x = (int16_t )HID_ReadItem((HID_Report_ItemTypedef *) &prop_x, 0);
     mouse_info.y = (int16_t )HID_ReadItem((HID_Report_ItemTypedef *) &prop_y, 0);
     

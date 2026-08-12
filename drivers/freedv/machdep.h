@@ -1,11 +1,10 @@
 /*---------------------------------------------------------------------------*\
 
-  FILE........: machdep.h
-  AUTHOR......: David Rowe
-  DATE CREATED: May 2 2013
+  文件名称: machdep.h
+  作    者: David Rowe
+  创建日期: 2013 年 5 月 2 日
 
-  Machine dependant functions, e.g. profiling that requires access to a clock
-  counter register.
+  与机器架构相关的函数，例如需要访问时钟计数寄存器的性能剖析功能。
 
 \*---------------------------------------------------------------------------*/
 
@@ -29,6 +28,7 @@
 #ifndef __MACHDEP__
 #define __MACHDEP__
 
+/* 使用 PROFILE 宏时才启用性能剖析相关宏定义 */
 #ifdef PROFILE
 #define PROFILE_VAR(...) unsigned int __VA_ARGS__
 #define PROFILE_SAMPLE(timestamp) timestamp = machdep_profile_sample()
@@ -43,10 +43,29 @@
 #define PROFILE_SAMPLE_AND_LOG2(prev_timestamp, label)
 #endif
 
+/**
+ * @brief 初始化机器相关的性能剖析模块（时钟计数器等）。
+ */
 void         machdep_profile_init(void);
+/**
+ * @brief 重置性能剖析模块，清空已记录的采样数据。
+ */
 void         machdep_profile_reset(void);
+/**
+ * @brief 读取当前性能剖析时间戳（时钟计数器值）。
+ * @return 当前时钟计数器的采样值
+ */
 unsigned int machdep_profile_sample(void);
+/**
+ * @brief 读取当前时间戳并记录与上一时刻之间的耗时。
+ * @param start  起始时间戳
+ * @param s      该段耗时的文字标签（用于日志输出）
+ * @return       当前时间戳（可作为下一段的起始）
+ */
 unsigned int machdep_profile_sample_and_log(unsigned int start, char s[]);
+/**
+ * @brief 打印所有已记录的性能剖析采样结果。
+ */
 void         machdep_profile_print_logged_samples(void);
 
 #endif

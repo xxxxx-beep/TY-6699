@@ -1,14 +1,14 @@
 /*  -*-  mode: c; tab-width: 4; indent-tabs-mode: t; c-basic-offset: 4; coding: utf-8  -*-  */
 /************************************************************************************
 **                                                                                 **
-**                               mcHF QRP Transceiver                              **
+**                               mcHF QRP 收发器                                  **
 **                             K Atanassov - M0NKA 2014                            **
 **                                                                                 **
 **---------------------------------------------------------------------------------**
 **                                                                                 **
-**  File name:                                                                     **
-**  Description:                                                                   **
-**  Last Modified:                                                                 **
+**  文件名:                                                                     **
+**  描述:                                                                       **
+**  最后修改:                                                                   **
 **  Licence:		GNU GPLv3                                                      **
 ************************************************************************************/
 
@@ -17,7 +17,7 @@
 
 #include <stdint.h>
 #include "arm_math.h"
-// defines float32_t
+// 定义 float32_t 类型
 
 #ifndef uchar
 typedef	unsigned char	uchar;
@@ -47,11 +47,17 @@ typedef	int				bool;
 #define false			0
 #endif
 
+/**
+ * @brief 同相/正交浮点采样对。
+ */
 typedef struct {
     float32_t i;
     float32_t q;
 } iq_float_t;
 
+/**
+ * @brief IQ 收发器状态索引。
+ */
 typedef enum {
     IQ_TRANS_OFF = 0,
     IQ_TRANS_ON,

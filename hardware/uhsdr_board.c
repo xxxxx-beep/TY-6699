@@ -1,15 +1,15 @@
 /*  -*-  mode: c; tab-width: 4; indent-tabs-mode: t; c-basic-offset: 4; coding: utf-8  -*-  */
 /************************************************************************************
 **                                                                                 **
-**                               mcHF QRP Transceiver                              **
+**                               mcHF QRP 收发器                                    **
 **                             K Atanassov - M0NKA 2014                            **
 **                                                                                 **
 **---------------------------------------------------------------------------------**
 **                                                                                 **
-**  File name:                                                                     **
-**  Description:                                                                   **
-**  Last Modified:                                                                 **
-**  Licence:		GNU GPLv3                                                      **
+**  文件名:                                                                         **
+**  描述:                                                                           **
+**  最后修改:                                                                       **
+**  许可证:		GNU GPLv3                                                      **
 ************************************************************************************/
 
 #include "uhsdr_board.h"
@@ -28,7 +28,7 @@
 
 #include "soft_tcxo.h"
 //
-// Eeprom items
+// Eeprom 项
 #include "uhsdr_flash.h"
 #include "adc.h"
 #include "dac.h"
@@ -36,10 +36,13 @@
 #include "uhsdr_keypad.h"
 #include "osc_si5351a.h"
 
-// Transceiver state public structure
+// 收发器状态公共结构
 __IO __MCHF_SPECIALMEM TransceiverState ts;
 
 
+/**
+ * @brief 初始化板载 LED  GPIO 引脚
+ */
 static void Board_Led_Init(void)
 {
     GPIO_InitTypeDef  GPIO_InitStructure;
@@ -57,6 +60,9 @@ static void Board_Led_Init(void)
 
 
 
+/**
+ * @brief 初始化 RX/TX 控制引脚
+ */
 static void Board_TxRxCntrPin_Init(void)
 {
     GPIO_InitTypeDef GPIO_InitStructure;
@@ -66,36 +72,43 @@ static void Board_TxRxCntrPin_Init(void)
     GPIO_InitStructure.Pull = GPIO_PULLDOWN;
     GPIO_InitStructure.Speed = GPIO_SPEED_FREQ_LOW;
 
-    // RX/TX control pin init
+    // RX/TX 控制引脚初始化
     GPIO_InitStructure.Pin = TXRX_CNTR;
     HAL_GPIO_Init(TXRX_CNTR_PIO, &GPIO_InitStructure);
 }
 
+/**
+ * @brief 初始化数模转换器（DAC）
+ */
 static void Board_Dac_Init(void)
 {
 
 #ifdef UI_BRD_OVI40
     HAL_DAC_Start(&hdac,DAC_CHANNEL_1);
     HAL_DAC_SetValue(&hdac,DAC_CHANNEL_1,DAC_ALIGN_8B_R,0);
-    // AUDIO PA volume zero
+    // 音频功放音量置零
 #endif
     HAL_DAC_Start(&hdac,DAC_CHANNEL_2);
     HAL_DAC_SetValue(&hdac,DAC_CHANNEL_2,DAC_ALIGN_8B_R,0);
 
 }
 
-
+/**
+ * @brief 初始化模数转换器（ADC）
+ */
 static void Board_Adc_Init(void)
 {
-    // ADC init for Input Voltage readings
+    // ADC 初始化，用于输入电压检测
     HAL_ADC_Start(&hadc1);
-    // ADC init for antenna forward power readings
+    // ADC 初始化，用于天线正向功率检测
     HAL_ADC_Start(&hadc2);
-    // ADC init for antenna return power readings
+    // ADC 初始化，用于天线反向功率检测
     HAL_ADC_Start(&hadc3);
 }
 
-
+/**
+ * @brief 初始化断电控制引脚
+ */
 static void Board_PowerDown_Init(void)
 {
     GPIO_InitTypeDef GPIO_InitStructure;
@@ -107,11 +120,11 @@ static void Board_PowerDown_Init(void)
     GPIO_InitStructure.Pin = POWER_DOWN;
     HAL_GPIO_Init(POWER_DOWN_PIO, &GPIO_InitStructure);
 
-    // Set initial state - low to enable main regulator
+    // 设置初始状态 — 低电平以启用主稳压器
     GPIO_ResetBits(POWER_DOWN_PIO,POWER_DOWN);
 }
 
-// Band control GPIOs setup
+// 频段控制 GPIO 设置
 //
 // -------------------------------------------
 // 	 BAND		BAND0		BAND1		BAND2
@@ -123,10 +136,13 @@ static void Board_PowerDown_Init(void)
 //
 // -------------------------------------------
 //
+/**
+ * @brief 初始化波段控制 GPIO 引脚
+ */
 static void Board_BandCntr_Init(void)
 {
 #ifdef UI_BRD_MCHF
-    // FIXME: USE HAL Init here as well, this handles also the multiple Ports case
+    // FIXME: 这里也应使用 HAL Init，这样可以处理多端口情况
     GPIO_InitTypeDef GPIO_InitStructure;
 
     GPIO_InitStructure.Mode 	= GPIO_MODE_OUTPUT_PP;
@@ -136,14 +152,17 @@ static void Board_BandCntr_Init(void)
     GPIO_InitStructure.Pin = BAND0|BAND1|BAND2;
     HAL_GPIO_Init(BAND0_PIO, &GPIO_InitStructure);
 #endif
-    // Set initial state - low (20m band)
+    // 设置初始状态 — 低电平（20米波段）
     GPIO_ResetBits(BAND0_PIO,BAND0);
     GPIO_ResetBits(BAND1_PIO,BAND1);
 
-    // Pulse the latch relays line, active low, so set high to disable
+    // 锁存继电器线脉冲驱动，低电平有效，故置高以禁用
     GPIO_SetBits(BAND2_PIO,BAND2);
 }
 
+/**
+ * @brief 初始化触摸屏 GPIO 引脚
+ */
 static void Board_Touchscreen_Init()
 {
     GPIO_InitTypeDef GPIO_InitStructure;
@@ -164,113 +183,117 @@ static void Board_Touchscreen_Init()
 }
 
 /**
- * Get us to a state where display and touch (and some other stuff) works, we have an idea about the
- * rf hardware connected to us and then let the application do their thing
+ * @brief 最小化板级初始化
+ *
+ * 使系统进入显示屏和触摸屏（以及其他一些功能）可用的状态，
+ * 检测连接的射频硬件类型，然后让应用程序开始运行。
  */
 void Board_InitMinimal()
 {
-    // Enable clock on all ports
+    // 启用所有端口的时钟
     __GPIOA_CLK_ENABLE();
     __GPIOB_CLK_ENABLE();
     __GPIOC_CLK_ENABLE();
     __GPIOD_CLK_ENABLE();
     __GPIOE_CLK_ENABLE();
 
-    // LED init
+    // LED 初始化
     Board_Led_Init();
     Board_RedLed(LED_STATE_ON);
 
-    // Power up hardware
+    // 硬件上电
     Board_PowerDown_Init();
 
-  // FROM HERE
-    // Filter control lines
+  // 从这里开始
+    // 滤波器控制线
     Board_BandCntr_Init();
 
-    // Touchscreen SPI Control Signals Init
-    // TODO: Move to CubeMX Config
+    // 触摸屏 SPI 控制信号初始化
+    // TODO: 移至 CubeMX 配置
     Board_Touchscreen_Init();
 
-    // Initialize LO
+    // 初始化本振
     Osc_Init();
 
-    // TO HERE: Code be moved to init_full() if we figure out what causes the white screen @MiniTRX SPI
+    // 到这里：如果我们找出 MiniTRX SPI 白屏的原因，代码可移至 init_full()
 
-    // TODO: It seems that some SPI display need some time to get started...
-    // LCD Init
+    // TODO: 似乎某些 SPI 显示屏需要一些时间才能启动...
+    // 液晶屏初始化
     UiLcdHy28_Init();
 
-    // we determine and set the correct RF board here
+    // 在此处检测并设置正确的射频板类型
     ts.rf_board = Si5351a_IsPresent()?FOUND_RF_BOARD_OVI40:FOUND_RF_BOARD_MCHF;
 
 }
 
-/*
- * This initializes non-essential hardware for later use by the application
+/**
+ * @brief 完整板级初始化
+ *
+ * 初始化非必需的硬件组件，供应用程序后续使用。
  */
 void Board_InitFull()
 {
 
 #ifdef UI_BRD_MCHF
-    // on a STM32F4 MCHF UI we can have the internal RTC only if there is an SPI display.
+    // 在 STM32F4 MCHF 界面板上，只有使用 SPI 显示屏时才能使用内部 RTC。
     if (ts.display->use_spi == true)
 #endif
     {
         ts.rtc_present = Rtc_isEnabled();
     }
 #ifdef UI_BRD_MCHF
-    // we need to find out which keyboard layout before we init the GPIOs to use it.
-    // at this point we have to have called the display init and the rtc init
-    // in order to know which one to use.
+    // 在初始化 GPIO 之前，我们需要先确定使用哪种键盘布局。
+    // 此时必须已调用显示初始化和 RTC 初始化
+    // 这样才能确定使用哪种布局。
     if (ts.rtc_present)
     {
         Keypad_SetLayoutRTC_MCHF();
     }
 #endif
 
-    // Init keypad hw based on button map bm
+    // 根据按键映射 bm 初始化键盘硬件
     Keypad_KeypadInit();
 
-    // Encoders init
+    // 编码器初始化
     UiRotaryFreqEncoderInit();
     UiRotaryEncoderOneInit();
     UiRotaryEncoderTwoInit();
     UiRotaryEncoderThreeInit();
 
-    // Init DACs
+    // 初始化数模转换器
     Board_Dac_Init();
 
-    // Enable all ADCs
+    // 启用所有模数转换器
     Board_Adc_Init();
 }
 
-/*
- * @brief  handle final power-off and delay
+/**
+ * @brief 处理最终断电流程和延时
  */
 void Board_HandlePowerDown() {
     static ulong    powerdown_delay = 0;
 
-    if(ts.powering_down)        // are we powering down?
+    if(ts.powering_down)        // 是否正在断电？
     {
-        powerdown_delay++;      // yes - do the powerdown delay
-        if(powerdown_delay > POWERDOWN_DELAY_COUNT)     // is it time to power down
+        powerdown_delay++;      // 是 — 执行断电延时
+        if(powerdown_delay > POWERDOWN_DELAY_COUNT)     // 是否到了断电时间
         {
             Board_Powerdown();
-            // never reached
+            // 永远不会执行到此处
         }
     }
 }
-/*
- * @brief kills power hold immediately and waits for user to release power button
- * @returns never returns
+/**
+ * @brief 立即切断电源保持并等待用户松开电源按钮
+ * @return 永不返回
  */
 void Board_Powerdown()
 {
-    // we set this to input and add a pullup config
-    // this seems to be more reliably handling power down
-    // on F7 by rising the voltage to high enough levels.
-    // simply setting the OUTPUT to high did not do the trick here
-    // worked on F4, though.
+    // 将此引脚设为输入并加上拉配置
+    // 这样似乎能更可靠地处理断电
+    // 在 F7 上通过将电压提升到足够高的电平来实现。
+    // 简单地将输出置高在这里不起作用
+    // 但在 F4 上是可行的。
 
     GPIO_InitTypeDef GPIO_InitStructure;
 
@@ -281,16 +304,16 @@ void Board_Powerdown()
     GPIO_InitStructure.Pin = POWER_DOWN;
     HAL_GPIO_Init(POWER_DOWN_PIO, &GPIO_InitStructure);
 
-    // disable all interrupts
+    // 禁用所有中断
     __disable_irq();
 
-    // disable systick irq
+    // 禁用系统滴答定时器中断
     HAL_SuspendTick();
 
-    // set clocks to default state
+    // 将时钟恢复为默认状态
     HAL_RCC_DeInit();
 
-    // clear Interrupt Enable Register & Interrupt Pending Register
+    // 清除中断使能寄存器和中断挂起寄存器
     const size_t icer_count = sizeof(NVIC->ICER)/sizeof(NVIC->ICER[0]);
 
     for (size_t i = 0; i <icer_count; i++)
@@ -303,20 +326,21 @@ void Board_Powerdown()
     UiLcdHy28_BacklightEnable(false);
 
     for(;;) { asm("nop"); }
-    // there is no coming back from here...
+    // 从这里再也回不去了...
 }
 
 /**
- * This is called once AFTER configuration data has been loaded from persistent storage
- * (i.e. EEPROM or FLASH)
+ * @brief 板级后初始化
+ *
+ * 在从持久化存储（即 EEPROM 或 FLASH）加载配置数据之后调用一次。
  */
 void Board_PostInit(void)
 {
-    // Set system tick interrupt
-    // Currently used for UI driver processing only
+    // 设置系统滴答中断
+    // 当前仅用于界面驱动处理
     ///mchf_board_set_system_tick_value();
 
-    // PTT control
+    // PTT 控制
     Board_TxRxCntrPin_Init();
 
     if (ts.rtc_present)
@@ -325,15 +349,18 @@ void Board_PostInit(void)
     }
 }
 
+/**
+ * @brief 重启系统
+ */
 void Board_Reboot()
 {
-    ///Si570_ResetConfiguration();       // restore SI570 to factory default
+    ///Si570_ResetConfiguration();       // 将 SI570 恢复为出厂默认值
     *(__IO uint32_t*)(SRAM2_BASE) = 0x55;
     __DSB();
 #if defined(STM32F7) || defined(STM32H7)
     SCB_CleanDCache();
 #endif
-    NVIC_SystemReset();         // restart mcHF
+    NVIC_SystemReset();         // 重启 mcHF
 }
 
 // #pragma GCC optimize("O0")
@@ -344,49 +371,54 @@ static volatile bool busfault_detected;
 #define TEST_ADDR_256 (0x20000000 + 0x0002FFFC)
 #define TEST_ADDR_512 (0x20000000 + 0x0005FFFC)
 
-// function below mostly based on http://stackoverflow.com/questions/23411824/determining-arm-cortex-m3-ram-size-at-run-time
+// 以下函数主要参考 http://stackoverflow.com/questions/23411824/determining-arm-cortex-m3-ram-size-at-run-time
 
+/**
+ * @brief 总线故障异常处理函数（裸函数）
+ *
+ * 发生总线故障时增加 PC 值跳过故障指令，
+ * 用于运行时内存检测。
+ */
 __attribute__ ((naked)) void BusFault_Handler(void) {
-  /* NAKED function so we can be sure that SP is correct when we
-   * run our asm code below */
+  /* 裸函数，确保执行下面的汇编代码时堆栈指针正确 */
 
-  // DO NOT clear the busfault active flag - it causes a hard fault!
+  // 切勿清除总线故障激活标志 — 这会导致硬故障！
 
-  /* Instead, we must increase the value of the PC, so that when we
-   * return, we don't return to the same instruction.
+  /* 相反，我们必须增加 PC 的值，这样返回时就不会回到同一条指令。
    *
-   * Registers are stacked as follows: r0,r1,r2,r3,r12,lr,pc,xPSR
+   * 寄存器入栈顺序如下：r0,r1,r2,r3,r12,lr,pc,xPSR
    * http://infocenter.arm.com/help/index.jsp?topic=/com.arm.doc.ddi0337e/Babedgea.html
    *
-   * So we want PC - the 6th down * 4 bytes = 24
+   * 所以我们需要 PC — 第 6 个 * 4 字节 = 24
    *
-   * Then we add 2 - which IS DANGEROUS because we're assuming that the op
-   * is 2 bytes, but it COULD be 4.
+   * 然后加 2 — 这很危险，因为我们假设操作码是 2 字节，但也可能是 4 字节。
    */
   asm("mov r3, %0\n mov r2,#1\n str r2,[r3,#0]\n" : : "l" (&busfault_detected) );
-  // WE LEAVE 1 in busfault_detected -> if we have a busfault there is no memory here.
+  // 我们将 busfault_detected 置 1 —> 如果发生总线故障，说明此处没有内存。
 
 
   __asm__(
-      "ldr r0, [sp, #24]\n"  // load the PC
-      "add r0, #2\n"         // increase by 2 - dangerous, see above
-      "str r0, [sp, #24]\n"  // save the PC back
-      "bx lr\n"              // Return (function is naked so we must do this explicitly)
+      "ldr r0, [sp, #24]\n"  // 加载 PC 值
+      "add r0, #2\n"         // 加 2 — 危险，参见上文
+      "str r0, [sp, #24]\n"  // 保存 PC 值回栈
+      "bx lr\n"              // 返回（函数为裸函数，必须显式返回）
   );
 }
 
 
-/*
- * Tests if there is ram at the specified location
- * Use with care and with 4byte aligned addresses.
- * IT NEEDS A MATCHING BUSFAULT HANDLER!!!!
+/**
+ * @brief 测试指定地址处是否有内存
+ * @param where 要测试的内存地址指针（必须 4 字节对齐）
+ * @return 如果地址处有内存返回 true，否则返回 false
+ * @note 谨慎使用，地址必须 4 字节对齐。
+ *       需要配套的总线故障处理程序！！！！
  */
 
 __attribute__ ((noinline)) bool is_ram_at(volatile uint32_t* where) {
     bool retval;
-    // we rely on the BusFault_Handler setting r4 to 0 (aka false) if a busfault occurs.
-    // this is truly bad code as it can be broken easily. The function cannot be optimize
-    // this this breaks the approach.
+    // 我们依赖 BusFault_Handler 在发生总线故障时将 r4 设为 0（即 false）。
+    // 这段代码确实不够好，因为很容易被破坏。该函数不能被优化
+    // 否则会破坏这种方法。
 
     uint32_t oldval;
     busfault_detected = false;
@@ -400,13 +432,17 @@ __attribute__ ((noinline)) bool is_ram_at(volatile uint32_t* where) {
     return retval;
 }
 
+/**
+ * @brief 获取可用内存大小
+ * @return 可用 RAM 大小（单位：KB）
+ */
 uint32_t Board_RamSizeGet() {
     uint32_t retval = 0;
-    // we enable the bus fault
-    // we now get bus faults if we access not  available  memory
-    // instead of hard faults
-    // this will run our very special bus fault handler in case no memory
-    // is at the defined location
+    // 启用总线故障
+    // 现在如果访问不存在的内存会触发总线故障
+    // 而不是硬故障
+    // 这将在指定地址无内存时运行我们特殊的总线故障处理程序
+    // 
 #if defined(STM32F4) || defined(STM32F7)
     SCB->SHCSR |= SCB_SHCSR_BUSFAULTENA_Msk;
     if (is_ram_at((volatile uint32_t*)TEST_ADDR_512)){
@@ -416,11 +452,11 @@ uint32_t Board_RamSizeGet() {
     } else if (is_ram_at((volatile uint32_t*)TEST_ADDR_192)){
         retval=192;
     }
-    // now we disable it
-    // we'll get hard faults as usual if we access wrong addresses
+    // 现在禁用总线故障
+    // 如果访问错误地址，将像往常一样触发硬故障
     SCB->SHCSR &= ~SCB_SHCSR_BUSFAULTENA_Msk;
 #elif defined(STM32H7)
-    //  TODO make it detect the really available RAM
+    //  TODO 让它检测真正可用的 RAM
     retval = 512;
 #else
     #warning Unkown processor, cannot determine ramsize
@@ -431,35 +467,38 @@ uint32_t Board_RamSizeGet() {
 
 
 /**
- * Determines the available RAM. Only supports 192 and 256 STM32F4 models
- * Approach works but makes some assumptions. Do not change if you don't know
- * what you are doing!
- * USE WITH CARE!
+ * @brief 检测可用内存大小
+ *
+ * 确定可用的 RAM 容量。仅支持 192KB 和 256KB 的 STM32F4 型号。
+ * 该方法有效但有一些假设前提。如果不知道自己在做什么请勿修改！
+ * 谨慎使用！
  */
 void Board_RamSizeDetection() {
-    // we enable the bus fault
-    // we now get bus faults if we access not  available  memory
-    // instead of hard faults
-    // this will run our very special bus fault handler in case no memory
-    // is at the defined location
+    // 启用总线故障
+    // 现在如果访问不存在的内存会触发总线故障
+    // 而不是硬故障
+    // 这将在指定地址无内存时运行我们特殊的总线故障处理程序
+    // 
     ts.ramsize = Board_RamSizeGet();
 }
 
 
-
+/**
+ * @brief 触发波段滤波器继电器锁存脉冲
+ */
 static void Board_BandFilterPulseRelays()
 {
-    // FIXME: Replace non_os_delay with HAL_Delay
+    // FIXME: 用 HAL_Delay 替换 non_os_delay
     GPIO_ResetBits(BAND2_PIO, BAND2);
-    // TODO: Check if we can go down to 10ms as per datasheet
+    // TODO: 根据数据手册检查是否可以降至 10ms
     // HAL_Delay(20);
     non_os_delay();
     GPIO_SetBits(BAND2_PIO, BAND2);
 }
 
 /**
- * @brief switches one of the four LPF&BPF groups into the RX/TX signal path
- * @param group 0: 80m, 1: 40m, 2: 20m , 3:10m
+ * @brief 将四组低通/带通滤波器之一切换到收发信号路径中
+ * @param group 滤波器组：0=80米波段，1=40米波段，2=20米波段，3=10米波段
  */
 void Board_SelectLpfBpf(uint8_t group)
 {
@@ -472,32 +511,32 @@ void Board_SelectLpfBpf(uint8_t group)
     //   15-10m     0           1           x
     //
     // ---------------------------------------------
-    // Set LPFs:
-    // Set relays in groups, internal first, then external group
-    // state change via two pulses on BAND2 line, then idle
+    // 设置低通滤波器：
+    // 分组设置继电器，先内部组，后外部组
+    // 通过 BAND2 线上的两个脉冲改变状态，然后保持空闲
     //
-    // then
+    // 然后
     //
-    // Set BPFs
-    // Constant line states for the BPF filter,
-    // always last - after LPF change
+    // 设置带通滤波器
+    // BPF 滤波器的恒定线电平状态，
+    // 始终在最后 — 在 LPF 切换之后
     switch(group)
     {
     case 0:
     {
-        // Internal group - Set(High/Low)
+        // 内部组 — 置位（高/低）
         GPIO_SetBits(BAND0_PIO, BAND0);
         GPIO_ResetBits(BAND1_PIO, BAND1);
 
         Board_BandFilterPulseRelays();
 
-        // External group -Set(High/High)
+        // 外部组 — 置位（高/高）
         GPIO_SetBits(BAND0_PIO, BAND0);
         GPIO_SetBits(BAND1_PIO, BAND1);
 
         Board_BandFilterPulseRelays();
 
-        // BPF
+        // 带通滤波器
         GPIO_SetBits(BAND0_PIO, BAND0);
         GPIO_SetBits(BAND1_PIO, BAND1);
 
@@ -506,19 +545,19 @@ void Board_SelectLpfBpf(uint8_t group)
 
     case 1:
     {
-        // Internal group - Set(High/Low)
+        // 内部组 — 置位（高/低）
         GPIO_SetBits(BAND0_PIO, BAND0);
         GPIO_ResetBits(BAND1_PIO, BAND1);
 
         Board_BandFilterPulseRelays();
 
-        // External group - Reset(Low/High)
+        // 外部组 — 复位（低/高）
         GPIO_ResetBits(BAND0_PIO, BAND0);
         GPIO_SetBits(BAND1_PIO, BAND1);
 
         Board_BandFilterPulseRelays();
 
-        // BPF
+        // 带通滤波器
         GPIO_SetBits(BAND0_PIO, BAND0);
         GPIO_ResetBits(BAND1_PIO, BAND1);
 
@@ -527,19 +566,19 @@ void Board_SelectLpfBpf(uint8_t group)
 
     case 2:
     {
-        // Internal group - Reset(Low/Low)
+        // 内部组 — 复位（低/低）
         GPIO_ResetBits(BAND0_PIO, BAND0);
         GPIO_ResetBits(BAND1_PIO, BAND1);
 
         Board_BandFilterPulseRelays();
 
-        // External group - Reset(Low/High)
+        // 外部组 — 复位（低/高）
         GPIO_ResetBits(BAND0_PIO, BAND0);
         GPIO_SetBits(BAND1_PIO, BAND1);
 
         Board_BandFilterPulseRelays();
 
-        // BPF
+        // 带通滤波器
         GPIO_ResetBits(BAND0_PIO, BAND0);
         GPIO_ResetBits(BAND1_PIO, BAND1);
 
@@ -548,19 +587,19 @@ void Board_SelectLpfBpf(uint8_t group)
 
     case 3:
     {
-        // Internal group - Reset(Low/Low)
+        // 内部组 — 复位（低/低）
         GPIO_ResetBits(BAND0_PIO, BAND0);
         GPIO_ResetBits(BAND1_PIO, BAND1);
 
         Board_BandFilterPulseRelays();
 
-        // External group - Set(High/High)
+        // 外部组 — 置位（高/高）
         GPIO_SetBits(BAND0_PIO, BAND0);
         GPIO_SetBits(BAND1_PIO, BAND1);
 
         Board_BandFilterPulseRelays();
 
-        // BPF
+        // 带通滤波器
         GPIO_ResetBits(BAND0_PIO, BAND0);
         GPIO_SetBits(BAND1_PIO, BAND1);
 
@@ -573,13 +612,17 @@ void Board_SelectLpfBpf(uint8_t group)
 
 }
 
+/**
+ * @brief 获取引导加载程序版本字符串
+ * @return 引导加载程序版本字符串指针
+ */
 const char* Board_BootloaderVersion()
 {
     const char* outs = "Unknown BL";
 
-    // We search for string "Version: " in bootloader memory
-    // this assume the bootloader starting at 0x8000000 and being followed by the virtual eeprom
-    // which starts at EEPROM_START_ADDRESS
+    // 在引导加载程序内存中搜索字符串 "Version: "
+    // 假设引导加载程序从 0x8000000 开始，后面跟着虚拟 eeprom
+    // 虚拟 eeprom 从 EEPROM_START_ADDRESS 开始
     for(uint8_t* begin = (uint8_t*)0x8000000; begin < (uint8_t*)EEPROM_START_ADDRESS-8; begin++)
     {
         if (memcmp("Version: ",begin,9) == 0)
@@ -608,16 +651,21 @@ const char* Board_BootloaderVersion()
 }
 
 /**
- * @brief set PA bias at the LM2931CDG (U18) using DAC Channel 2
+ * @brief 通过 DAC 通道 2 设置 LM2931CDG（U18）的功放偏置电压
+ * @param bias 偏置值（8位右对齐）
  */
 void Board_SetPaBiasValue(uint16_t bias)
 {
-    // Set DAC Channel 1 DHR12L register
+    // 设置 DAC 通道 1 DHR12L 寄存器
     // DAC_SetChannel2Data(DAC_Align_8b_R,bias);
     HAL_DAC_SetValue(&hdac, DAC_CHANNEL_2, DAC_ALIGN_8B_R, bias);
 
 }
 
+/**
+ * @brief 设置绿色 LED 状态
+ * @param state LED 状态：LED_STATE_ON、LED_STATE_OFF 或其他值切换
+ */
 void Board_GreenLed(ledstate_t state)
 {
     switch(state)
@@ -634,6 +682,10 @@ void Board_GreenLed(ledstate_t state)
     }
 }
 
+/**
+ * @brief 设置红色 LED 状态
+ * @param state LED 状态：LED_STATE_ON、LED_STATE_OFF 或其他值切换
+ */
 void Board_RedLed(ledstate_t state)
 {
     switch(state)
@@ -651,6 +703,10 @@ void Board_RedLed(ledstate_t state)
 }
 
 #ifdef UI_BRD_OVI40
+/**
+ * @brief 设置蓝色 LED 状态
+ * @param state LED 状态：LED_STATE_ON、LED_STATE_OFF 或其他值切换
+ */
 void Board_BlueLed(ledstate_t state)
 {
     switch(state)
@@ -668,45 +724,47 @@ void Board_BlueLed(ledstate_t state)
 }
 #endif
 /**
- * @brief sets the hw ptt line and by this switches the mcHF board signal path between rx and tx configuration
- * @param tx_enable true == TX Paths, false == RX Paths
+ * @brief 设置硬件 PTT 线，切换 mcHF 板的信号路径在接收和发射配置之间
+ * @param tx_enable  true 为发射路径，false 为接收路径
  */
 void Board_EnableTXSignalPath(bool tx_enable)
 {
-    // to make switching as noiseless as possible, make sure the codec lineout is muted/produces zero output before switching
+    // 为了使切换尽可能无噪声，确保切换前编解码器线路输出静音/输出为零
     if (tx_enable)
     {
-        GPIO_SetBits(TXRX_CNTR_PIO,TXRX_CNTR);     // TX on and switch CODEC audio paths
-        // Antenna Direction Output
-        // BPF Direction Output (U1,U2)
-        // PTT Optocoupler LED On (ACC Port) (U6)
-        // QSD Mixer Output Disable (U15)
-        // QSE Mixer Output Enable (U17)
-        // Codec LineIn comes from mcHF LineIn Socket (U3)
-        // Codec LineOut connected to QSE mixer (IQ Out) (U3a)
+        GPIO_SetBits(TXRX_CNTR_PIO,TXRX_CNTR);     // 发射开启，切换编解码器音频路径
+        // 天线方向输出
+        // 带通滤波器方向输出（U1,U2）
+        // PTT 光耦 LED 开启（ACC 端口）（U6）
+        // QSD 混频器输出禁用（U15）
+        // QSE 混频器输出使能（U17）
+        // 编解码器线路输入来自 mcHF 线路输入插座（U3）
+        // 编解码器线路输出连接至 QSE 混频器（IQ 输出）（U3a）
     }
     else
     {
-        GPIO_ResetBits(TXRX_CNTR_PIO,TXRX_CNTR); // TX off
-        // Antenna Direction Input
-        // BPF Direction Input (U1,U2)
-        // PTT Optocoupler LED Off (ACC Port) (U6)
-        // QSD Mixer Output Enable (U15)
-        // QSE Mixer Output Disable (U17)
-        // Codec LineIn comes from RF Board QSD mixer (IQ In) (U3)
-        // Codec LineOut disconnected from QSE mixer  (IQ Out) (U3a)
+        GPIO_ResetBits(TXRX_CNTR_PIO,TXRX_CNTR); // 发射关闭
+        // 天线方向输入
+        // 带通滤波器方向输入（U1,U2）
+        // PTT 光耦 LED 关闭（ACC 端口）（U6）
+        // QSD 混频器输出使能（U15）
+        // QSE 混频器输出禁用（U17）
+        // 编解码器线路输入来自射频板 QSD 混频器（IQ 输入）（U3）
+        // 编解码器线路输出与 QSE 混频器断开连接（IQ 输出）（U3a）
     }
 }
 
 /**
- * Is the hardware contact named DAH pressed
+ * @brief 检测名为 DAH 的硬件触点是否按下
+ * @return 如果按下返回 true，否则返回 false
  */
 bool Board_PttDahLinePressed() {
     return  !HAL_GPIO_ReadPin(PADDLE_DAH_PIO,PADDLE_DAH);
 }
 
 /**
- * Is the hardware contact named DIT pressed
+ * @brief 检测名为 DIT 的硬件触点是否按下
+ * @return 如果按下返回 true，否则返回 false
  */
 bool Board_DitLinePressed() {
     return  !HAL_GPIO_ReadPin(PADDLE_DIT_PIO,PADDLE_DIT);

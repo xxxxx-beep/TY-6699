@@ -2,17 +2,17 @@
 /************************************************************************************
  **                                                                                 **
  **                                        UHSDR                                    **
- **               a powerful firmware for STM32 based SDR transceivers              **
+ **           基于 STM32 的 SDR 收发信机的功能强大的固件                                **
  **                                                                                 **
  **---------------------------------------------------------------------------------**
  **                                                                                 **
- **  File name:                                                                     **
- **  Description:                                                                   **
- **  Last Modified:                                                                 **
- **  Licence:		GNU GPLv3                                                      **
+ **  文件名:                                                                         **
+ **  描述:                                                                           **
+ **  最近修改:                                                                       **
+ **  许可:		GNU GPLv3                                                            **
  ************************************************************************************/
 
-// Common
+// 通用
 #include "uhsdr_board.h"
 #include "profiling.h"
 #include <assert.h>
@@ -21,6 +21,7 @@
 #include <stdlib.h>
 #include <math.h>
 #include <src/uhsdr_version.h>
+#include <sys/_intsup.h>
 #include "hardware/uhsdr_board_config.h"
 #include "ui_lcd_layouts.h"
 #include "ui_menu.h"
@@ -30,26 +31,26 @@
 #include "audio_nr.h"
 #include "uhsdr_keypad.h"
 #include "serial_eeprom.h"
-#include "ui.h"
-// LCD
+//#include "ui.h"
+// LCD 显示
 #include "ui_lcd_hy28.h"
 #include "ui_spectrum.h"
 
 #include "freedv_uhsdr.h"
 
-// Encoders
+// 编码器
 #include "ui_rotary.h"
 
 #include "cat_driver.h"
 
-// Codec control
+// 编解码器控制
 #include "codec.h"
 
 #include "audio_management.h"
 #include "ui_driver.h"
 
 #include "ui_configuration.h"
-#include "config_storage.h"
+//#include "config_storage.h"
 
 #include "cw_gen.h"
 #include "uhsdr_digi_buffer.h"
@@ -61,11 +62,11 @@
 #include "cw_decoder.h"
 #include "psk.h"
 
-#include "audio_convolution.h"
+//#include "audio_convolution.h"
 #include "audio_agc.h"
 
-#define SPLIT_ACTIVE_COLOUR         		Yellow      // colour of "SPLIT" indicator when active
-#define SPLIT_INACTIVE_COLOUR           	Grey        // colour of "SPLIT" indicator when NOT active
+#define SPLIT_ACTIVE_COLOUR         		Yellow      // "SPLIT"(异频)指示符激活时的颜色
+#define SPLIT_INACTIVE_COLOUR           	Grey        // "SPLIT"(异频)指示符未激活时的颜色
 #define COL_PWR_IND                 		White
 
 
@@ -84,7 +85,7 @@ static void 	UiDriver_InitFrequency();
 
 static void     UiDriver_UpdateLcdFreq(ulong dial_freq,ushort color,ushort mode);
 static bool 	UiDriver_IsButtonPressed(ulong button_num);
-static void		UiDriver_TimeScheduler();				// Also handles audio gain and switching of audio on return from TX back to RX
+static void		UiDriver_TimeScheduler();				// 同时处理音频增益,以及从发射返回接收时的音频切换
 static void 	UiDriver_ChangeToNextDemodMode(bool select_alternative_mode);
 static void 	UiDriver_ChangeBand(bool is_up);
 static bool 	UiDriver_CheckFrequencyEncoder();
@@ -144,7 +145,7 @@ static void UiDriver_DisplayRttyShift(bool encoder_active);
 static void UiDriver_DisplayPskSpeed(bool encoder_active);
 
 
-// encoder one
+// 编码器一
 typedef enum {
     ENC_ONE_MODE_AUDIO_GAIN  = 0,
     ENC_ONE_MODE_RTTY_SPEED,
@@ -153,7 +154,7 @@ typedef enum {
     ENC_ONE_NUM_MODES
 } EncoderOneModes;
 //
-// encoder two
+// 编码器二
 typedef enum {
     ENC_TWO_MODE_RF_GAIN =      0,
     ENC_TWO_MODE_RTTY_SHIFT,
@@ -166,7 +167,7 @@ typedef enum {
     ENC_TWO_NUM_MODES
 } EncoderTwoModes;
 //
-// encoder three
+// 编码器三
 typedef enum {
     ENC_THREE_MODE_RIT =            0,
     ENC_THREE_MODE_CW_SPEED,
@@ -176,7 +177,7 @@ typedef enum {
 } EncoderThreeModes;
 
 
-// Tuning steps
+// 调谐步进
 const ulong tune_steps[T_STEP_MAX_STEPS] =
 {
 		T_STEP_1HZ,
@@ -193,10 +194,10 @@ const ulong tune_steps[T_STEP_MAX_STEPS] =
 };
 
 
-// The following are calibrations for the S-meter based on 6 dB per S-unit, 10 dB per 10 dB mark above S-9
-// The numbers within are linear gain values, not logarithmic, starting with a zero signal level of 1
-// There are 33 entries, one corresponding with each point on the S-meter
-#define	S_Meter_Cal_Size	33	// number of entries in table below
+// 以下是基于每个 S 单位 6 dB、S-9 以上每 10 dB 刻度 10 dB 的 S 表校准
+// 其中的数值为线性增益值,而非对数值,零信号电平从 1 开始
+// 共有 33 个条目,每个条目对应 S 表上的一个点
+#define	S_Meter_Cal_Size	33	// 下表的条目数
 const float S_Meter_Cal[S_Meter_Cal_Size] =
 {
 		14.1,	    //1.41,	        //1, S0.5, 3dB
@@ -234,10 +235,10 @@ const float S_Meter_Cal[S_Meter_Cal_Size] =
 		28183829.3,	//2818382.93	//33, +75, 129dB
 };
 
-// if S-meter is based on FFT / dBm calculation
+// 如果 S 表基于 FFT / dBm 计算
 const float S_Meter_Cal_dbm[S_Meter_Cal_Size] =
 {
-		// dBm vs. S-value
+		// dBm 与 S 值的对应关系
 		-124.0,	// S0.5
 		-121.0,	// S1
 		-118.0,	// S1.5
@@ -276,21 +277,25 @@ const float S_Meter_Cal_dbm[S_Meter_Cal_Size] =
 BandRegs vfo[VFO_MAX];
 
 // ------------------------------------------------
-// Keypad state
+// 键盘状态
 __IO KeypadState				ks;
 
 // ------------------------------------------------
-// Power supply meter
+// 电源表
 PowerMeter					pwmt;
 
 
 // ------------------------------------------------
 
 uchar drv_state = 0;
-ui_driver_mode_t ui_driver_state = { .dmod_mode = 255, .digital_mode = 255 }; // initialize so that at startup we detect change
+ui_driver_mode_t ui_driver_state = { .dmod_mode = 255, .digital_mode = 255 }; // 如此初始化,以便在启动时检测到变化
 bool filter_path_change = false;
 
-// check if touched point is within rectangle of valid action
+/**
+ * @brief 检查触摸点是否位于有效操作区域内
+ * @param tr_p 指向待检查区域的指针
+ * @return 触摸点在区域内返回 true
+ */
 bool UiDriver_CheckTouchRegion(const UiArea_t* tr_p)
 {
 	return ((ts.tp->hr_x <= (tr_p->x+tr_p->w)) &&
@@ -301,6 +306,14 @@ bool UiDriver_CheckTouchRegion(const UiArea_t* tr_p)
 }
 
 
+/**
+ * @brief 对带符号整数值进行调整并限制在指定范围内
+ * @param val 当前值
+ * @param change 调整量
+ * @param min 允许的最小值
+ * @param max 允许的最大值
+ * @return 调整并限幅后的值
+ */
 int32_t change_and_limit_int(volatile int32_t val, int32_t change, int32_t min, int32_t max)
 {
 	val +=change;
@@ -316,6 +329,15 @@ int32_t change_and_limit_int(volatile int32_t val, int32_t change, int32_t min, 
 }
 
 
+
+/**
+ * @brief 对无符号整数值进行调整并限制在指定范围内(防溢出安全实现)
+ * @param val 当前值
+ * @param change 调整量(可为负)
+ * @param min 允许的最小值
+ * @param max 允许的最大值
+ * @return 调整并限幅后的值
+ */
 uint32_t change_and_limit_uint(volatile uint32_t val, int32_t change, uint32_t min, uint32_t max)
 {
 	if (change < 0 && ( -change  > (val - min)))
@@ -333,6 +355,14 @@ uint32_t change_and_limit_uint(volatile uint32_t val, int32_t change, uint32_t m
 	return val;
 }
 
+/**
+ * @brief 对无符号整数值进行调整并在指定范围内回绕
+ * @param val 当前值
+ * @param change 调整量(可为负)
+ * @param min 允许的最小值
+ * @param max 允许的最大值
+ * @return 调整并在范围内回绕后的值
+ */
 uint32_t change_and_wrap_uint(volatile uint32_t val, int32_t change, uint32_t min, uint32_t max)
 {
 	if (change  > ((int32_t)max - (int32_t)val))
@@ -350,95 +380,151 @@ uint32_t change_and_wrap_uint(volatile uint32_t val, int32_t change, uint32_t mi
 	return val;
 }
 
+/**
+ * @brief 将 uint8 值加一并在指定范围内回绕
+ * @param ptr 指向待递增值的指针
+ * @param min 允许的最小值
+ * @param max 允许的最大值
+ */
 void incr_wrap_uint8(volatile uint8_t* ptr, uint8_t min, uint8_t max )
 {
 	*ptr = (change_and_wrap_uint(*ptr,+1,min,max))&0xff;
 }
 
+/**
+ * @brief 将 uint16 值加一并在指定范围内回绕
+ * @param ptr 指向待递增值的指针
+ * @param min 允许的最小值
+ * @param max 允许的最大值
+ */
 void incr_wrap_uint16(volatile uint16_t* ptr, uint16_t min, uint16_t max )
 {
 	*ptr = (change_and_wrap_uint(*ptr,+1,min,max))&0xff;
 }
 
+/**
+ * @brief 将 uint8 值减一并在指定范围内回绕
+ * @param ptr 指向待递减值的指针
+ * @param min 允许的最小值
+ * @param max 允许的最大值
+ */
 void decr_wrap_uint8(volatile uint8_t* ptr, uint8_t min, uint8_t max )
 {
 	*ptr = (change_and_wrap_uint(*ptr,-1,min,max))&0xff;
 }
 
+/**
+ * @brief 将 uint16 值减一并在指定范围内回绕
+ * @param ptr 指向待递减值的指针
+ * @param min 允许的最小值
+ * @param max 允许的最大值
+ */
 void decr_wrap_uint16(volatile uint16_t* ptr, uint16_t min, uint16_t max )
 {
 	*ptr = (change_and_wrap_uint(*ptr,-1,min,max))&0xff;
 }
 
+/**
+ * @brief 判断触摸屏是否被按下
+ * @return 触摸屏数据有效(被按下)返回 true
+ */
 bool is_touchscreen_pressed()
 {
-	return (ts.tp->state == TP_DATASETS_VALID);	// touchscreen data available
+	return (ts.tp->state == TP_DATASETS_VALID);	// 触摸屏数据有效
 }
 
+/**
+ * @brief 判断当前是否使用 VFO B
+ * @return 使用 VFO B 返回 true
+ */
 bool is_vfo_b()
 {
 	return (ts.vfo_mem_mode & VFO_MEM_MODE_VFO_B) != 0;
 }
 
+/**
+ * @brief 获取当前激活的 VFO
+ * @return 当前激活的 VFO(A 或 B)
+ */
 vfo_name_t get_active_vfo()
 {
     return is_vfo_b()?VFO_B:VFO_A;
 }
-// FIXME: The DSP stuff should go in a separate file
+// FIXME: DSP 相关代码应该放到单独的文件中
 /**
- *
- * @return true if the noise blanker is enabled (if if turned "off)
+ * @brief 判断噪声消隐(NB)功能是否已启用
+ * @return 噪声消隐已启用时返回 true(即使显示为"关闭"状态)
  */
 bool is_dsp_nb()
 {
 	return (ts.dsp.active & DSP_NB_ENABLE) != 0;
-//	return (ts.nb_setting > 0); // noise blanker ON
+//	return (ts.nb_setting > 0); // 噪声消隐开启
 }
 
 /**
- *
- * @return true if the noise blanker settings indicate it should process things
+ * @brief 判断噪声消隐(NB)是否处于实际处理状态
+ * @return 已启用且设置值表明应进行处理时返回 true
  */
 bool is_dsp_nb_active()
 {
     return is_dsp_nb() && (ts.dsp.nb_setting > 0);
 }
 
+/**
+ * @brief 判断数字降噪(NR)功能是否已启用
+ * @return NR 已启用返回 true
+ */
 bool is_dsp_nr()
 {
 	return (ts.dsp.active & DSP_NR_ENABLE) != 0;
 }
 
+/**
+ * @brief 判断 AGC 之后的数字降噪(NR)功能是否已启用
+ * @return AGC 后 NR 已启用返回 true
+ */
 bool is_dsp_nr_postagc()
 {
 	return (ts.dsp.active & DSP_NR_POSTAGC_ENABLE) != 0;
 }
 
+/**
+ * @brief 判断陷波器功能是否已启用
+ * @return 陷波器已启用返回 true
+ */
 bool is_dsp_notch()
 {
 	return (ts.dsp.active & DSP_NOTCH_ENABLE) != 0;
 }
 
+/**
+ * @brief 判断手动陷波器功能是否已启用
+ * @return 手动陷波器已启用返回 true
+ */
 bool is_dsp_mnotch()
 {
 	return (ts.dsp.active & DSP_MNOTCH_ENABLE) != 0;
 }
 
+/**
+ * @brief 判断手动峰值(通带)功能是否已启用
+ * @return 手动峰值已启用返回 true
+ */
 bool is_dsp_mpeak()
 {
 	return (ts.dsp.active & DSP_MPEAK_ENABLE) != 0;
 }
 
-#define KEYACTION_NOP    (NULL)				// This action for the pressed key is treated as being executed, but it is a no-operation
-#define KEYACTION_PASS ((void(*)())-1)		// This action for the pressed key is treated as not present, i.e. we do not report the key event has been processed
+#define KEYACTION_NOP    (NULL)				// 按下按键对应的该操作被视为已执行,但实际为空操作
+#define KEYACTION_PASS ((void(*)())-1)		// 按下按键对应的该操作被视为不存在,即不上报按键事件已被处理
 
 typedef struct
 {
 	uint32_t key_code;
-	// use KEYACTION_NONE and KEYACTION_PASS to handled nop and pass for further processing,
-	// see comments for these constants
-	void (*press_func)(); // executed if short press of key is detected
-	void (*hold_func)();  // executed if press and hold of key is detected
+	// 使用 KEYACTION_NONE 和 KEYACTION_PASS 来处理空操作和继续传递处理的情况,
+	// 参见这些常量的说明注释
+	void (*press_func)(); // 检测到按键短按时执行
+	void (*hold_func)();  // 检测到按键按住(长按)时执行
 } keyaction_descr_t;
 
 typedef struct
@@ -448,9 +534,11 @@ typedef struct
 } keyaction_list_descr_t;
 
 
-/*
- * @brief find the matching region in a list of region and associated function
- * @returns: true, if a match for the touch coordinates region was found.
+/**
+ * @brief 在区域列表及其关联函数中查找匹配的区域并执行相应动作
+ * @param tld 指向触摸动作列表描述的指针
+ * @param is_long_press 为 true 时执行长按关联函数
+ * @return 找到与触摸坐标匹配的区域时返回 true
  */
 bool UiDriver_ProcessTouchActions(const touchaction_list_descr_t* tld, bool is_long_press)
 {
@@ -483,9 +571,10 @@ bool UiDriver_ProcessTouchActions(const touchaction_list_descr_t* tld, bool is_l
 	return retval;
 }
 
-/*
- * @brief find the matching keycode in a list of keycodes and associated functions
- * @returns: true, if a match for the keycode was found and a function (which can be a "no operation") has been executed.
+/**
+ * @brief 在键码列表及其关联函数中查找匹配的键码并执行相应动作
+ * @param kld 指向按键动作列表描述的指针
+ * @return 找到键码匹配并已执行函数(可为"空操作")时返回 true
  */
 
 bool UiDriver_ProcessKeyActions(const keyaction_list_descr_t* kld)
@@ -510,56 +599,62 @@ bool UiDriver_ProcessKeyActions(const keyaction_list_descr_t* kld)
 
 	return retval;
 }
-
+/**
+ * @brief 开始显示消息(清除频谱显示区)
+ */
 static void UiDriver_DisplayMessageStart()
 {
     UiSpectrum_Clear();
 }
-
+/**
+ * @brief 结束消息显示(恢复被消息覆盖的显示内容)
+ */
 static void UiDriver_DisplayMessageStop()
 {
     if(ts.menu_mode)
     {
-        UiMenu_RenderMenu(MENU_RENDER_ONLY);    // update menu display, was destroyed by message
+        UiMenu_RenderMenu(MENU_RENDER_ONLY);    // 更新菜单显示,菜单显示已被消息覆盖
     }
     else
     {
-        UiSpectrum_Init();          // not in menu mode, redraw spectrum scope
+        UiSpectrum_Init();          // 不在菜单模式,重绘频谱/示波显示
     }
 }
 
 
 /**
- * @brief restarts lcd blanking timer, called in all functions which detect user interaction with the device
+ * @brief 重新启动 LCD 熄屏定时器,在所有检测到用户与设备交互的函数中调用
  */
 void UiDriver_LcdBlankingStartTimer()
 {
-	if(ts.lcd_backlight_blanking & LCD_BLANKING_ENABLE)     // is LCD blanking enabled?
+	if(ts.lcd_backlight_blanking & LCD_BLANKING_ENABLE)     // LCD 熄屏功能是否已启用?
 	{
-		uint32_t ltemp = (ulong)(ts.lcd_backlight_blanking & LCD_BLANKING_TIMEMASK);      // get setting of LCD blanking timing
-		ltemp *= 100;       // multiply to convert to deciseconds
-		ts.lcd_blanking_time = ltemp + ts.sysclock;     // calculate future time at which LCD is to be turned off
-		ts.lcd_blanking_flag = false;       // clear flag to make LCD turn on
+		uint32_t ltemp = (ulong)(ts.lcd_backlight_blanking & LCD_BLANKING_TIMEMASK);      // 获取 LCD 熄屏时间设置
+		ltemp *= 100;       // 乘算转换为以 1/10 秒为单位
+		ts.lcd_blanking_time = ltemp + ts.sysclock;     // 计算 LCD 应关闭的未来时间点
+		ts.lcd_blanking_flag = false;       // 清除标志使 LCD 点亮
 	}
 }
-
+/**
+ * @brief 处理 LCD 熄屏定时器的定时检查
+ */
 static void   UiDriver_LcdBlankingProcessTimer()
 {
-	// Process LCD auto-blanking
-	if(ts.lcd_backlight_blanking & LCD_BLANKING_ENABLE)      // is LCD auto-blanking enabled?
+	// 处理 LCD 自动熄屏
+	if(ts.lcd_backlight_blanking & LCD_BLANKING_ENABLE)      // LCD 自动熄屏是否已启用?
 	{
-		if(ts.sysclock > ts.lcd_blanking_time)      // has the time expired and the LCD should be blanked?
+		if(ts.sysclock > ts.lcd_blanking_time)      // 时间是否已到、LCD 是否应熄屏?
 		{
-			ts.lcd_blanking_flag = true;             // yes - blank the LCD
+			ts.lcd_blanking_flag = true;             // 是 - 熄灭 LCD
 		}
-		else                                        // time not expired
+		else                                        // 时间未到
 		{
-			ts.lcd_blanking_flag = false;             // un-blank the LCD
+			ts.lcd_blanking_flag = false;             // 点亮 LCD
 		}
 	}
-	else                                  // auto-blanking NOT enabled
+	else                                  // 自动熄屏未启用
 	{
-		ts.lcd_blanking_flag = false;               // always un-blank the LCD in this case
+		ts.lcd_blanking_flag = false;               // 此情况下始终保持 LCD 点亮
 	}
 }
 
@@ -569,6 +664,9 @@ static int ui_txt_msg_idx= 0;
 static bool ui_txt_msg_update = false;
 
 
+/**
+ * @brief 清除文本消息区缓冲区并清空屏幕显示
+ */
 void UiDriver_TextMsgClear()
 {
 	uint32_t fillcnt;
@@ -578,12 +676,15 @@ void UiDriver_TextMsgClear()
 	}
 	ui_txt_msg_buffer[fillcnt]='\0';
 
-	// FIXME there is more affective way to clear space on the screen.
+	// FIXME 有更高效的方式来清除屏幕上的空白区域。
     UiLcdHy28_PrintText(ts.Layout->TextMsgLine.x,ts.Layout->TextMsgLine.y, ui_txt_msg_buffer,Yellow,Black,ts.Layout->TextMsg_font);
     ui_txt_msg_idx = 0;
     ui_txt_msg_update = true;
 }
 
+/**
+ * @brief 若文本消息有更新,则刷新显示
+ */
 void UiDriver_TextMsgDisplay()
 {
     if (ui_txt_msg_update == true)
@@ -603,6 +704,9 @@ void UiDriver_TextMsgDisplay()
     }
 }
 
+/**
+ * @brief 函数：执行相关界面驱动操作
+ */
 void UiDriver_TextMsgPutChar(char ch)
 {
     if (ch=='\n' || ch == '\r')
@@ -613,8 +717,8 @@ void UiDriver_TextMsgPutChar(char ch)
     else if (ui_txt_msg_idx < (ts.Layout->TextMsg_buffer_max))
     {
         ui_txt_msg_idx++;
-    	ui_txt_msg_buffer[ui_txt_msg_idx] = '\0'; // set the line end before we add the character prevents unterminated strings
-        ui_txt_msg_buffer[ui_txt_msg_idx-1]=ch; //fill from left to right
+    	ui_txt_msg_buffer[ui_txt_msg_idx] = '\0'; // 先设置行结束符再添加字符,防止字符串未终止
+        ui_txt_msg_buffer[ui_txt_msg_idx-1]=ch; //从左到右填充
     }
     else
     {
@@ -627,6 +731,10 @@ void UiDriver_TextMsgPutChar(char ch)
     ui_txt_msg_update = true;
 }
 
+/**
+ * @brief 向文本消息区输出带尖括号包裹的信号标志
+ * @param s 信号标志字符串(取前两个字符)
+ */
 void UiDriver_TextMsgPutSign(const char *s)
 {
 	UiDriver_TextMsgPutChar('<');
@@ -635,13 +743,23 @@ void UiDriver_TextMsgPutSign(const char *s)
 	UiDriver_TextMsgPutChar('>');
 }
 
+/**
+ * @brief 绘制左侧信息框(标签 + 数值/文本)
+ * @param row 框的行号(水平布局为列号)
+ * @param label 标签文本
+ * @param encoder_active 该框对应的编码器是否处于激活状态
+ * @param text 要显示的文本内容
+ * @param color 文本颜色
+ * @param clr_val 数值文本的颜色
+ * @param text_is_value 为 true 时 text 按数值右对齐显示
+ */
 static void UiDriver_LeftBoxDisplay(const uint8_t row, const char *label, bool encoder_active,
 		const char* text, uint32_t color, uint32_t clr_val, bool text_is_value)
 {
 
 	uint32_t label_color = encoder_active?Black:color;
 
-	// max visibility of active element
+	// 激活元素的最大可见性
 	uint32_t bg_color = encoder_active?Orange:Blue;
 	uint32_t brdr_color = encoder_active?Orange:Blue;
 
@@ -662,7 +780,7 @@ static void UiDriver_LeftBoxDisplay(const uint8_t row, const char *label, bool e
 	UiLcdHy28_PrintTextCentered(posX + 1, posY + 1,ts.Layout->LEFTBOXES_IND.w - 3, label,
 			label_color, bg_color, 0);
 
-	// this causes flicker, but I am too lazy to fix that now
+	// 这会引起闪烁,但我现在懒得修
 	UiLcdHy28_DrawFullRect(posX + 1, posY + 1 + 12, ts.Layout->LEFTBOXES_IND.h - 4 - 11, ts.Layout->LEFTBOXES_IND.w - 3, text_is_value?Black:bg_color);
 	if (text_is_value)
 	{
@@ -677,21 +795,27 @@ static void UiDriver_LeftBoxDisplay(const uint8_t row, const char *label, bool e
 
 }
 
+/**
+ * @brief 切换 LCD 熄屏的"静默"(背光定时关闭)模式
+ */
 static void UiDriver_LcdBlankingStealthSwitch()
 {
 	if(ts.lcd_backlight_blanking & LCD_BLANKING_ENABLE)
-	{         // Yes - is MSB set, indicating "stealth" (backlight timed-off) mode?
+	{         // 是 - 最高位已置位,表示"静默"(背光定时关闭)模式?
 		ts.lcd_backlight_blanking &= ~LCD_BLANKING_ENABLE;
-	} // yes - clear that bit, turning off "stealth" mode
+	} // 是 - 清除该位,关闭"静默"模式
 	else
 	{
-		if(ts.lcd_backlight_blanking & LCD_BLANKING_TIMEMASK)    // bit NOT set AND the timing set to NON-zero?
+		if(ts.lcd_backlight_blanking & LCD_BLANKING_TIMEMASK)    // 位未置位且定时时间设置为非零?
 		{
-			ts.lcd_backlight_blanking |= LCD_BLANKING_ENABLE;       // no - turn on MSB to activate "stealth" mode
+			ts.lcd_backlight_blanking |= LCD_BLANKING_ENABLE;       // 置位最高位以激活"静默"模式
 		}
 	}
 }
 
+/**
+ * @brief 显示当前滤波器路径名称
+ */
 void UiDriver_DisplayFilter()
 {
 	const char* filter_ptr;
@@ -712,19 +836,21 @@ void UiDriver_DisplayFilter()
 	UiDriver_LeftBoxDisplay(1,filter_names[0],filter_path_change,filter_ptr,font_clr, font_clr,false);
 }
 
-// TODO: most of this belongs to radio management, not UI
+// TODO: 这部分大部分应该属于射频管理(radio management),而非 UI
+/**
+ * @brief 在数字模式与模拟模式之间切换
+ */
 static void UiDriver_ToggleDigitalMode()
 {
 	if (ts.digital_mode != DigitalMode_None)
 	{
-		// a valid digital mode is set but may not be active yet
+		// 已设置有效的数字模式,但可能尚未激活
 		if (ts.dmod_mode != DEMOD_DIGI)
 		{
 			if (RadioManagement_IsApplicableDemodMode(DEMOD_DIGI))
 			{
-				// this will switch to the corresponding sideband if we come from
-				// SSB, otherwise the automatically selected default (AUTO LSB/USB ON) or the previously used
-				// will be the selected one.
+				// 如果从 SSB 切换过来,这将切换到相应的边带,
+				// 否则将选择自动确定的默认边带(自动 LSB/USB 开启)或先前使用的边带。
 				if (is_ssb(ts.dmod_mode))
 				{
 					ts.digi_lsb = RadioManagement_LSBActive(ts.dmod_mode);
@@ -737,25 +863,25 @@ static void UiDriver_ToggleDigitalMode()
 	{
 		if (ts.dmod_mode == DEMOD_DIGI)
 		{
-			// we are in digital mode but the current digital mode is in fact
-			// None, i.e. we are going analog now
+			// 当前处于数字模式,但实际的数字模式为
+			// None,即现在要切回模拟模式
 			RadioManagement_SetDemodMode(ts.digi_lsb?DEMOD_LSB:DEMOD_USB);
 		}
 	}
 	UiDriver_UpdateDisplayAfterParamChange();
 }
 
-/*
- * @brief Function will update LO and Display Digits, it will never change LO if not necessary
+/**
+ * @brief 更新本振频率和显示数字,非必要情况下绝不更改本振
  *
- * @param full_update set to true in order to have the full display digits being updated
+ * @param full_update 设为 true 时完整更新所有显示数字
  *
  */
 void UiDriver_FrequencyUpdateLOandDisplay(bool full_update)
 {
 	if(is_splitmode())
 	{
-		// SPLIT mode
+		// 异频(SPLIT)模式
 		UiDriver_UpdateFrequency(false,UFM_SMALL_TX);
 		UiDriver_UpdateFrequency(false,UFM_SMALL_RX);
 	}
@@ -765,6 +891,10 @@ void UiDriver_FrequencyUpdateLOandDisplay(bool full_update)
 	}
 }
 
+/**
+ * @brief 启用或禁用调试信息显示
+ * @param enable 为 true 时启用显示
+ */
 void UiDriver_DebugInfo_DisplayEnable(bool enable)
 {
 
@@ -779,6 +909,9 @@ void UiDriver_DebugInfo_DisplayEnable(bool enable)
 
 }
 
+/**
+ * @brief 应用频谱布局参数变更(清空瀑布图并重新初始化频谱)
+ */
 void UiDriver_SpectrumChangeLayoutParameters()
 {
 	UiSpectrum_WaterfallClearData();
@@ -787,15 +920,16 @@ void UiDriver_SpectrumChangeLayoutParameters()
 
 	if (ts.menu_mode == false)
 	{
-		UiSpectrum_Init();      // init spectrum scope
+		UiSpectrum_Init();      // 初始化频谱示波
 	}
 }
 
 
 
 /**
- * Sets a power level and updates the display accordingly.
- * @param power_level
+ * @brief 设置功率等级并相应更新显示
+ * @param band 指向频段信息的指针
+ * @param power_level 功率等级
  */
 void UiDriver_HandlePowerLevelChange(const BandInfo* band, uint8_t power_level)
 {
@@ -809,6 +943,10 @@ void UiDriver_HandlePowerLevelChange(const BandInfo* band, uint8_t power_level)
 	}
 }
 
+/**
+ * @brief 处理频段按键(按配置决定是否交换频段升/降方向)
+ * @param button 被按下的频段按键编号
+ */
 void UiDriver_HandleBandButtons(uint16_t button)
 {
 
@@ -832,9 +970,12 @@ void UiDriver_HandleBandButtons(uint16_t button)
 }
 
 
+/**
+ * @brief 初始化 UI 驱动对外公开的状态结构
+ */
 static void UiDriver_PublicsInit()
 {
-	// Button state structure init state
+	// 按键状态结构的初始化状态
 	ks.button_id			= BUTTON_NONE;
 	ks.button_pressed		= 0;
 	ks.button_released		= 0;
@@ -842,11 +983,11 @@ static void UiDriver_PublicsInit()
 	ks.debounce_time		= 0;
 
 
-	// Auto button blink state
+	// 按键自动闪烁状态
 	//abst.blink_flag 		= 0;
 	//abst.blink_skip 		= 0;
 
-	// SWR meter init
+	// SWR 表初始化
 	swrm.p_curr				= 0;
 	swrm.fwd_calc			= 0;
 	swrm.rev_calc			= 0;
@@ -863,29 +1004,33 @@ static void UiDriver_PublicsInit()
 			swrm.coupling_calc[idx]    = SWR_COUPLING_DEFAULT;
 		}
 	}
-	swrm.pwr_meter_disp		= 0;	// Display of numerical FWD/REV power metering off by default
-	swrm.pwr_meter_was_disp = 0;	// Used to indicate if FWD/REV numerical power metering WAS displayed
+	swrm.pwr_meter_disp		= 0;	// FWD/REV 数字功率表显示默认关闭
+	swrm.pwr_meter_was_disp = 0;	// 用于指示 FWD/REV 数字功率表"曾经"显示过
 
-	// Power supply meter
+	// 电源表
 	pwmt.p_curr				= 0;
 	pwmt.pwr_aver 			= 0;
 	pwmt.undervoltage_detected = false;
 
 }
 
+
+/**
+ * @brief 初始化 DSP 模式掩码,确保掩码值有效
+ */
 static void UiDriver_DspModeMaskInit()
 {
     if(mchf_touchscreen.present)
     {
-        //preventing DSP functions mask to have not proper value
+        //防止 DSP 功能掩码出现无效值
         if (ts.dsp.mode_mask == 0 || ts.dsp.mode_mask == 1)
         {
-            // empty mask is invalid, set it to all entries enabled
+            // 空掩码无效,将其设置为启用所有条目
             ts.dsp.mode_mask = DSP_SWITCH_MODEMASK_ENABLE_DEFAULT;
         }
         else
         {
-            // just make sure DSP OFF is always on the list
+            // 仅确保 DSP OFF 始终位于列表中
             ts.dsp.mode_mask|=DSP_SWITCH_MODEMASK_ENABLE_DSPOFF;
         }
 
@@ -893,34 +1038,38 @@ static void UiDriver_DspModeMaskInit()
     }
     else
     {
-        ts.dsp.mode_mask=DSP_SWITCH_MODEMASK_ENABLE_DEFAULT;        //disable masking when no touchscreen controller detected
+        ts.dsp.mode_mask=DSP_SWITCH_MODEMASK_ENABLE_DEFAULT;        //未检测到触摸屏控制器时禁用掩码
     }
 }
 
 
+
+/**
+ * @brief 初始化 UI 驱动模块
+ */
 void UiDriver_Init()
 {
-    // set the encoders to their default values
+    // 将编码器设置为默认值
     ts.enc_one_mode     = ENC_ONE_MODE_AUDIO_GAIN;
     ts.enc_two_mode     = ENC_TWO_MODE_RF_GAIN;
     ts.enc_thr_mode     = ENC_THREE_MODE_RIT;
 
-	// Driver publics init
+	// 驱动对外公开状态初始化
 	UiDriver_PublicsInit();
-	// Init frequency publics
+	// 初始化频率相关的对外公开状态
 	UiDriver_InitFrequency();
 
 	Keypad_Scan();
 
-	// Load stored data from eeprom or calibrate touchscreen
+	// 从 EEPROM 加载存储的数据,或校准触摸屏
 	bool run_keytest = (UiDriver_LoadSavedConfigurationAtStartup() == false && UiDriver_TouchscreenCalibration() == false);
 
 
 	if(mchf_touchscreen.present)
 	{
-		//Touchscreen calibration test.
-		//We cannot distinguish when touchscreen is uncalibrated with other method than comparing calibration values to empty state of EEPROM (0xff).
-	    //It would be nice if someone has better idea how to do it without digging into calibration matrix computation to describe the allowed range of coefficients. Feb 2018, SP9BSL.
+		//触摸屏校准测试。
+		//除了将校准值与 EEPROM 的空状态(0xff)进行比较外,我们无法用其他方法区分触摸屏未校准的情况。
+	    //如果有人有更好的方法,无需深入校准矩阵计算来描述系数允许范围就好了。2018 年 2 月,SP9BSL。
 		bool IS_TSCalibrated=0;
 		for(int16_t m=0; m<6; m++)
 		{
@@ -936,7 +1085,7 @@ void UiDriver_Init()
 			"WARNING:  Freq. Translation is OFF!!!\nTranslation is STRONGLY recommended!!");
 	}
 
-	// now run all inits which need to be done BEFORE going into test screen mode
+	// 现在执行所有需要在进入测试屏模式"之前"完成的初始化
 	uint8_t mirtemp;
 	if(ts.flags1 & FLAGS1_REVERSE_X_TOUCHSCREEN)
 	{
@@ -961,32 +1110,42 @@ void UiDriver_Init()
 
 	osc->setPPM((float)ts.freq_cal/10.0);
 
-	df.tune_new = vfo[get_active_vfo()].band[ts.band->band_mode].dial_value;		// init "tuning dial" frequency based on restored settings
-	df.tune_old = 0; // with this we force a frequency change once the main loop becomes active
+	df.tune_new = vfo[get_active_vfo()].band[ts.band->band_mode].dial_value;		// 根据恢复的设置初始化"调谐旋钮"频率
+	df.tune_old = 0; // 借此在主循环开始运行时强制执行一次频率变更
 
-	ts.cw_lsb = RadioManagement_CalculateCWSidebandMode();			// determine CW sideband mode from the restored frequency
+	ts.cw_lsb = RadioManagement_CalculateCWSidebandMode();			// 根据恢复的频率确定 CW 边带模式
 
 
 	UiDriver_DspModeMaskInit();
 
-	sd.display_offset = INIT_SPEC_AGC_LEVEL;		// initialize setting for display offset/AGC
+	sd.display_offset = INIT_SPEC_AGC_LEVEL;		// 初始化显示偏移/AGC 设置
 
-	// Reset inter driver requests flag
+	// 复位驱动间请求标志
 	ts.LcdRefreshReq	= 0;
 	ts.new_band 		= ts.band->band_mode;
 	df.step_new 		= df.tuning_step;
 
-	// Extra HW init
+	// 额外硬件初始化
 	Board_PostInit();
 
 
-	UiDriver_LcdBlankingStartTimer();			// init timing for LCD blanking
+	UiDriver_LcdBlankingStartTimer();			// 初始化 LCD 熄屏定时
 	ts.lcd_blanking_time = ts.sysclock + LCD_STARTUP_BLANKING_TIME;
 	ts.low_power_shutdown_time = ts.sysclock + LOW_POWER_SHUTDOWN_DELAY_TIME;
 }
 
+
+/**
+ * @brief 绘制底栏 F 按键的标签
+ * @param button_num 按键编号(1 起始)
+ * @param label 标签文本
+ * @param label_color 标签颜色
+ */
 #define BOTTOM_BAR_LABEL_W (56)
 #define POS_BOTTOM_BAR_F1_offset 2
+/**
+ * @brief 函数：执行相关界面驱动操作
+ */
 void UiDriver_DrawFButtonLabel(uint8_t button_num, const char* label, uint32_t label_color)
 {
 	//UiLcdHy28_PrintTextCentered(BOTTOM_BAR_F1_X + (button_num - 1)*(POS_BOTTOM_BAR_BUTTON_W+2), POS_BOTTOM_BAR_F1_Y, BOTTOM_BAR_LABEL_W, label,
@@ -994,13 +1153,23 @@ void UiDriver_DrawFButtonLabel(uint8_t button_num, const char* label, uint32_t l
 			label_color, Black, 0);
 }
 
+
+/**
+ * @brief 绘制编码器指示区(标签 + 数值)
+ * @param row 行号
+ * @param column 列号
+ * @param label 标签文本
+ * @param encoder_active 编码器是否处于激活状态
+ * @param temp 要显示的数值文本
+ * @param color 数值文本颜色
+ */
 void UiDriver_EncoderDisplay(const uint8_t row, const uint8_t column, const char *label, bool encoder_active,
 		const char temp[5], uint32_t color)
 {
 
 	uint32_t label_color = encoder_active?Black:Grey1;
 
-	// max visibility of active element
+	// 激活元素的最大可见性
 	uint32_t bg_color = encoder_active?Orange:Grey;
 	uint32_t brdr_color = encoder_active?Orange:Grey;
 
@@ -1023,18 +1192,23 @@ void UiDriver_EncoderDisplay(const uint8_t row, const uint8_t column, const char
 
 }
 
+
+/**
+ * @brief 根据宏内容起始部分更新宏按键的标签
+ * @param macro_idx 宏索引
+ */
 static void UiDriver_UpdateMacroKeyerLabel(int8_t macro_idx)
 {
     if (macro_idx < KEYER_BUTTONS)
     {
-        // Make button label from start of the macro
+        // 从宏的起始部分生成按键标签
         uint8_t* pmacro = (uint8_t *)ts.keyer_mode.macro[macro_idx];
         int cap_idx = 0;
         for (; *pmacro != '\0' && cap_idx < KEYER_CAP_LEN; pmacro++ )
         {
             char lc = *pmacro >' ' ? *pmacro : '_';
 
-            if (lc< 0x80) // stay within ascii range
+            if (lc< 0x80) // 保持在 ASCII 范围内
             {
                 ts.keyer_mode.cap[macro_idx][cap_idx++] = lc;
             }
@@ -1043,6 +1217,14 @@ static void UiDriver_UpdateMacroKeyerLabel(int8_t macro_idx)
     }
 }
 
+
+/**
+ * @brief 获取宏按键(电键记忆按键)的标签文本和颜色
+ * @param macro_idx 宏按键索引
+ * @param cap_p 输出标签文本指针
+ * @param color_p 输出颜色指针
+ * @return 宏按键功能激活时返回 true
+ */
 bool UiDriver_DisplayMacroKeyerLabel(int8_t macro_idx, const char** cap_p, uint32_t* color_p)
 {
     bool retval = ts.keyer_mode.active;
@@ -1072,6 +1254,10 @@ bool UiDriver_DisplayMacroKeyerLabel(int8_t macro_idx, const char** cap_p, uint3
     return retval;
 }
 
+
+/**
+ * @brief 显示 F1 按键标签(菜单/退出或宏按键)
+ */
 void UiDriver_DisplayFButton_F1MenuExit()
 {
 	const char* cap;
@@ -1103,6 +1289,10 @@ void UiDriver_DisplayFButton_F1MenuExit()
 }
 
 
+
+/**
+ * @brief 显示 F2 按键标签(SNAP 或宏按键)
+ */
 static void UiDriver_DisplayFButton_F2SnapMeter()
 {
 	const char* cap;
@@ -1112,15 +1302,20 @@ static void UiDriver_DisplayFButton_F2SnapMeter()
 	{
 
 		cap = "SNAP";
-		color = White;    // yes - indicate with color
+		color = White;    // 是 - 用颜色指示
 //		color = White;
-//		cap = "METER";
+//		cap = "METER"(表头)
 	}
 	UiDriver_DrawFButtonLabel(2,cap,color);
 }
 
 
 
+
+
+/**
+ * @brief 显示 F3 按键标签(MEM/SPLIT 或宏按键)
+ */
 static void UiDriver_FButton_F3MemSplit()
 {
 	const char* cap;
@@ -1128,10 +1323,10 @@ static void UiDriver_FButton_F3MemSplit()
 
 	if (UiDriver_DisplayMacroKeyerLabel(KEYER_BUTTON_3, &cap, &color) == false)
 	{
-		if (ts.vfo_mem_flag)            // is it in VFO mode now?
+		if (ts.vfo_mem_flag)            // 当前是否处于 VFO 模式?
 		{
 			cap = "MEM";
-			color = White;    // yes - indicate with color
+			color = White;    // 是 - 用颜色指示
 		}
 		else
 		{
@@ -1144,12 +1339,16 @@ static void UiDriver_FButton_F3MemSplit()
 }
 
 
+
+/**
+ * @brief 显示 F4 按键标签(当前激活的 VFO 或宏按键的删除键)
+ */
 static inline void UiDriver_FButton_F4ActiveVFO()
 {
 	const char* cap;
 	if (ts.keyer_mode.active)
 	{
-		cap = " "; //FIXME This will be DEL
+		cap = " "; //FIXME 此处将来会是 DEL(删除)
 	}
 	else
 	{
@@ -1158,6 +1357,10 @@ static inline void UiDriver_FButton_F4ActiveVFO()
 	UiDriver_DrawFButtonLabel(4, cap, White);
 }
 
+
+/**
+ * @brief 显示 F5 按键标签(TUNE 调谐或 TXRX 切换)
+ */
 static inline void UiDriver_FButton_F5Tune()
 {
 	const char* cap;
@@ -1175,6 +1378,15 @@ static inline void UiDriver_FButton_F5Tune()
 }
 
 
+
+/**
+ * @brief 以简单数值形式绘制编码器指示区
+ * @param column 列号
+ * @param row 行号
+ * @param label 标签文本
+ * @param encoder_active 编码器是否处于激活状态
+ * @param value 要显示的数值
+ */
 void UiDriver_EncoderDisplaySimple(const uint8_t column, const uint8_t row, const char *label, bool encoder_active,
 		uint32_t value)
 {
@@ -1187,71 +1399,82 @@ void UiDriver_EncoderDisplaySimple(const uint8_t column, const uint8_t row, cons
 			temp, color);
 }
 
+
+/**
+ * @brief 显示异频(SPLIT)模式下的 RX/TX 频率标签
+ */
 void UiDriver_DisplaySplitFreqLabels()
 {
-	// in SPLIT mode?
+	// 是否处于异频(SPLIT)模式?
 	const char *split_rx, *split_tx;
 	if (!(is_vfo_b()))
 	{
-		split_rx = "(A) RX>";  // Place identifying marker for RX frequency
-		split_tx = "(B) TX>";  // Place identifying marker for TX frequency
+		split_rx = "(A) RX>";  // 放置接收频率的识别标记
+		split_tx = "(B) TX>";  // 放置发射频率的识别标记
 	}
 	else
 	{
-		split_rx = "(B) RX>";  // Place identifying marker for RX frequency
-		split_tx = "(A) TX>";  // Place identifying marker for TX frequency
+		split_rx = "(B) RX>";  // 放置接收频率的识别标记
+		split_tx = "(A) TX>";  // 放置发射频率的识别标记
 	}
 	UiLcdHy28_PrintText(ts.Layout->TUNE_SPLIT_MARKER_X - (SMALL_FONT_WIDTH * 5),
 			ts.Layout->TUNE_FREQ.y, split_rx, RX_Grey, Black,
-			0);  // Place identifying marker for RX frequency
+			0);  // 放置接收频率的识别标记
 	UiLcdHy28_PrintText(ts.Layout->TUNE_SPLIT_MARKER_X - (SMALL_FONT_WIDTH * 5),
 			ts.Layout->TUNE_SPLIT_FREQ_Y_TX, split_tx, TX_Grey, Black,
-			0);  // Place identifying marker for TX frequency
+			0);  // 放置发射频率的识别标记
 }
 
+
+/**
+ * @brief 将当前 VFO 的频率与模式复制到另一个 VFO
+ */
 void UiAction_CopyVfoAB()
 {
-	// Make VFO A = VFO B or VFO B = VFO A, as appropriate
+	// 根据情况将 VFO A = VFO B 或 VFO B = VFO A
 	VfoReg* vfo_store = &vfo[is_vfo_b()? VFO_A : VFO_B].band[ts.band->band_mode];
 
 	vfo_store->dial_value = df.tune_new;
-	vfo_store->decod_mode = ts.dmod_mode;                   // copy active VFO settings into other VFO
+	vfo_store->decod_mode = ts.dmod_mode;                   // 将当前激活 VFO 的设置复制到另一个 VFO
 	vfo_store->digital_mode = ts.digital_mode;
 
 	UiDriver_FrequencyUpdateLOandDisplay(true);
 
 	if (ts.menu_mode == false)
 	{
-		UiSpectrum_Clear();          // clear display under spectrum scope
+		UiSpectrum_Clear();          // 清除频谱示波下方的显示内容
 		UiLcdHy28_PrintText(80,160,is_vfo_b()?"VFO B -> VFO A":"VFO A -> VFO B",Cyan,Black,1);
 		HAL_Delay(3000);
-		UiSpectrum_Init();           // init spectrum scope
+		UiSpectrum_Init();           // 初始化频谱示波
 	}
 }
 
+
+/**
+ * @brief 在 VFO A 与 VFO B 之间切换
+ */
 void UiAction_ToggleVfoAB()
 {
 
 	uint32_t old_dmod_mode = ts.dmod_mode;
 
 	/**
-	 * @warning - The two functions below call the same function
-	 * -> RadioManagement_SetDemodMode() at the end,
-	 * so some reorganization should be done to better handle switching modes,
-	 * in a more central way...
+	 * @warning - 下面的两个函数在最后都调用了同一个函数
+	 * -> RadioManagement_SetDemodMode(),
+	 * 因此应进行一些重构,以更集中的方式更好地处理模式切换...
 	 */
 	RadioManagement_ToggleVfoAB();
 	UiDriver_SetDemodMode( ts.dmod_mode );
 
 	UiDriver_FButton_F4ActiveVFO();
 
-	// do frequency/display update
-	if(is_splitmode())      // in SPLIT mode?
+	// 执行频率/显示更新
+	if(is_splitmode())      // 是否处于异频(SPLIT)模式?
 	{
 		UiDriver_DisplaySplitFreqLabels();
 	}
 
-	// Change decode mode if need to
+	// 如有需要则更改解码模式
 	if(ts.dmod_mode != old_dmod_mode)
 	{
 		UiDriver_UpdateDisplayAfterParamChange();
@@ -1262,22 +1485,27 @@ void UiAction_ToggleVfoAB()
 	}
 }
 
+
+/**
+ * @brief 设置异频(SPLIT)模式
+ * @param mode_active 为 true 时启用异频模式
+ */
 void UiDriver_SetSplitMode(bool mode_active)
 {
-	if(mode_active)      // are we in SPLIT mode?
+	if(mode_active)      // 是否要启用异频(SPLIT)模式?
 	{
-		ts.vfo_mem_mode |= VFO_MEM_MODE_SPLIT;      // yes - turn on MSB to activate SPLIT
+		ts.vfo_mem_mode |= VFO_MEM_MODE_SPLIT;      // 是 - 置位最高位以激活 SPLIT
 	}
-	else // are we NOT in SPLIT mode?
+	else // 不处于异频(SPLIT)模式?
 	{
-		ts.vfo_mem_mode &= ~VFO_MEM_MODE_SPLIT; // yes - turn off MSB to turn off SPLIT
+		ts.vfo_mem_mode &= ~VFO_MEM_MODE_SPLIT; // 是 - 清除最高位以关闭 SPLIT
 	}
 	UiDriver_CreateMainFreqDisplay();      //
 	UiDriver_FrequencyUpdateLOandDisplay(true);
 }
 
 /**
- * @brief: process hardcoded buttons click and hold
+ * @brief 刷新三个编码器的显示
  */
 void UiDriver_RefreshEncoderDisplay()
 {
@@ -1287,8 +1515,8 @@ void UiDriver_RefreshEncoderDisplay()
 }
 
 /**
- * @brief This is THE function to call after changing operational parameters such as frequency or demod mode
- * It will make sure to update the display AND also tunes to a newly selected frequency if not already tuned to it.
+ * @brief 判断解调模式是否发生了变化(包括数字模式的变化)
+ * @return 解调模式或数字模式发生变化时返回 true
  */
 bool UiDriver_IsDemodModeChange()
 {
@@ -1299,7 +1527,9 @@ bool UiDriver_IsDemodModeChange()
 }
 
 /**
- * @brief cleans out mode specific ui elements before switching to next mode
+ * @brief 在切换到下一个模式之前清除模式相关的 UI 元素
+ * @param dmod_mode 待清除的解调模式
+ * @param digital_mode 待清除的数字模式
  */
 void UiDriver_ModeSpecificDisplayClear(uint8_t dmod_mode, uint8_t digital_mode)
 {
@@ -1340,7 +1570,9 @@ void UiDriver_ModeSpecificDisplayClear(uint8_t dmod_mode, uint8_t digital_mode)
 }
 
 /**
- * @brief prepares mode specific ui elements run the mode
+ * @brief 为运行指定模式准备模式相关的 UI 元素
+ * @param dmod_mode 解调模式
+ * @param digital_mode 数字模式
  */
 void UiDriver_ModeSpecificDisplayPrepare(uint8_t dmod_mode, uint8_t digital_mode)
 {
@@ -1391,82 +1623,88 @@ void UiDriver_ModeSpecificDisplayPrepare(uint8_t dmod_mode, uint8_t digital_mode
 	}
 }
 
+
+/**
+ * @brief 参数变更后更新与解调模式相关的显示
+ */
 void UiDriver_UpdateDemodSpecificDisplayAfterParamChange()
 {
-    // clear display content specific for the old mode
+    // 清除旧模式特定的显示内容
     UiDriver_ModeSpecificDisplayClear(ui_driver_state.dmod_mode,ui_driver_state.digital_mode);
-    // prepare mode specific UI elements used in the new mode
+    // 准备新模式中使用的模式相关 UI 元素
     UiDriver_ModeSpecificDisplayPrepare(ts.dmod_mode,ts.digital_mode);
     ui_driver_state.dmod_mode = ts.dmod_mode;
     ui_driver_state.digital_mode = ts.digital_mode;
 }
 
+
+/**
+ * @brief 修改频率、解调模式等工作参数"之后"应调用的函数。
+ * 它会确保更新显示,并在尚未调谐到新频率时调谐到新频率。
+ */
 void UiDriver_UpdateDisplayAfterParamChange()
 {
-    // TODO Maybe we should split this, so that we clear BEFORE doing the general stuff
-    // and prepare after, but for now it should work this way
+    // TODO 也许应该拆分此函数,在执行通用处理"之前"进行清除,
+    // 之后再做准备,但目前这种方式也能工作
 	if (UiDriver_IsDemodModeChange())
 	{
 	    UiDriver_UpdateDemodSpecificDisplayAfterParamChange();
 	}
 
-	// below are the always present UI elements
-	UiDriver_FrequencyUpdateLOandDisplay(false);   // update frequency display without checking encoder
+	// 以下是始终存在的 UI 元素
+	UiDriver_FrequencyUpdateLOandDisplay(false);   // 不检查编码器,更新频率显示
 
 	UiDriver_DisplayDemodMode();
 
 	UiDriver_DisplayMemoryLabel();
 
-	UiDriver_DisplayFilter();    // make certain that numerical on-screen bandwidth indicator is updated
+	UiDriver_DisplayFilter();    // 确保屏幕上的数字带宽指示已更新
 
-	UiSpectrum_DisplayFilterBW();  // update on-screen filter bandwidth indicator (graphical)
+	UiSpectrum_DisplayFilterBW();  // 更新屏幕上的滤波器带宽指示(图形化)
 
 	UiDriver_RefreshEncoderDisplay();
 
-	if(ts.menu_mode)    // are we in menu mode?
+	if(ts.menu_mode)    // 是否处于菜单模式?
 	{
-		UiMenu_RenderMenu(MENU_RENDER_ONLY);    // yes, update display when we change modes
+		UiMenu_RenderMenu(MENU_RENDER_ONLY);    // 是,切换模式时更新显示
 	}
 
-	UiVk_Redraw();			//virtual keypads call (refresh purpose)
+	UiVk_Redraw();			//调用虚拟键盘(用于刷新)
 }
 //
 //
-//*----------------------------------------------------------------------------
-//* Function Name       : UiDriverPressHoldStep
-//* Object              : Select the step size for the press-and-hold of the step size button
-//* Input Parameters    : 0=Decrease step size, 1=Increase step size
-//* Output Parameters   :
-//* Functions called    :
-//*----------------------------------------------------------------------------
+/**
+ * @brief 按住步进按键时的临时步进大小选择
+ * @param is_up 0=减小步进大小, 1=增大步进大小
+ */
 static void UiDriver_PressHoldStep(uchar is_up)
 {
 	ulong	minus_idx, plus_idx;
 
-	switch(df.selected_idx)	 		// select appropriate "alternate" step size based on current step size
+	switch(df.selected_idx)	 		// 根据当前步进大小选择合适的"备用"步进大小
 	{
-	case T_STEP_1HZ_IDX:	// 1Hz step size
-	case T_STEP_10HZ_IDX:	// 10Hz step size
-		minus_idx = T_STEP_1HZ_IDX;		// use 1 Hz as small step size
-		plus_idx = T_STEP_1KHZ_IDX;		// use 1 kHz as large step size
+	case T_STEP_1HZ_IDX:	// 1Hz 步进
+	case T_STEP_10HZ_IDX:	// 10Hz 步进
+		minus_idx = T_STEP_1HZ_IDX;		// 使用 1 Hz 作为小步进
+		plus_idx = T_STEP_1KHZ_IDX;		// 使用 1 kHz 作为大步进
 		break;
-	case T_STEP_100HZ_IDX:	// 100Hz step size
-		minus_idx = T_STEP_10HZ_IDX;		// use 10 Hz as small step size
-		plus_idx = T_STEP_1KHZ_IDX;		// use 1 kHz as large step size
+	case T_STEP_100HZ_IDX:	// 100Hz 步进
+		minus_idx = T_STEP_10HZ_IDX;		// 使用 10 Hz 作为小步进
+		plus_idx = T_STEP_1KHZ_IDX;		// 使用 1 kHz 作为大步进
 		break;
-	case T_STEP_10KHZ_IDX:	// 10 kHz step size
-	case T_STEP_100KHZ_IDX:	// 100 kHz step size
-		minus_idx = T_STEP_100HZ_IDX;	// use 100 Hz as small step size
-		plus_idx = T_STEP_100KHZ_IDX;	// use 100 kHz as large step size
+	case T_STEP_10KHZ_IDX:	// 10 kHz 步进
+	case T_STEP_100KHZ_IDX:	// 100 kHz 步进
+		minus_idx = T_STEP_100HZ_IDX;	// 使用 100 Hz 作为小步进
+		plus_idx = T_STEP_100KHZ_IDX;	// 使用 100 kHz 作为大步进
 		break;
-	case T_STEP_1KHZ_IDX:	// 1 kHz step size
+	case T_STEP_1KHZ_IDX:	// 1 kHz 步进
 	default:
-		minus_idx = T_STEP_10HZ_IDX;	// use 10 Hz as small step size
-		plus_idx = T_STEP_10KHZ_IDX;	// use 10 kHz as large step size
+		minus_idx = T_STEP_10HZ_IDX;	// 使用 10 Hz 作为小步进
+		plus_idx = T_STEP_10KHZ_IDX;	// 使用 10 kHz 作为大步进
 		break;
 	}
 
-	if(!is_up)	 		// temporary decrease of step size
+	if(!is_up)	 		// 临时减小步进大小
 	{
 		ts.tune_step = STEP_PRESS_MINUS;
 		ts.tune_step_idx_holder = df.selected_idx;
@@ -1474,7 +1712,7 @@ static void UiDriver_PressHoldStep(uchar is_up)
 			df.tuning_step	= tune_steps[minus_idx];
 		df.selected_idx = minus_idx;
 	}
-	else	 			// temporary increase of step size
+	else	 			// 临时增大步进大小
 	{
 		ts.tune_step = STEP_PRESS_PLUS;
 		ts.tune_step_idx_holder = df.selected_idx;
@@ -1482,16 +1720,20 @@ static void UiDriver_PressHoldStep(uchar is_up)
 		df.selected_idx = plus_idx;
 	}
 	//
-	UiDriver_DisplayFreqStepSize();		// update display
+	UiDriver_DisplayFreqStepSize();		// 更新显示
 }
 
+
+/**
+ * @brief 显示当前解调模式
+ */
 void UiDriver_DisplayDemodMode()
 {
-	// Clear control
+	// 清除控件
 	char* txt = "???";
 	uint16_t clr_fg = White,clr_bg = Blue;
 
-	// Create Decode Mode (USB/LSB/AM/FM/CW)
+	// 创建解码模式(USB/LSB/AM/FM/CW)
 	switch(ts.dmod_mode)
 	{
 	case DEMOD_USB:
@@ -1530,26 +1772,26 @@ void UiDriver_DisplayDemodMode()
 			{
 				if(ads.fm_conf.squelched == false)
 				{
-					// is audio not squelched?
+					// 音频是否未被静噪?
 					if((ads.fm_conf.subaudible_tone_detected) && (ts.fm_subaudible_tone_det_select))
 					{
-						// is tone decoding enabled AND a tone being detected?
+						// 亚音频解码是否启用且正在检测到音调?
 						clr_fg =  Black;
-						clr_bg = Red2;	// Not squelched, passing audio - change color!
+						clr_bg = Red2;	// 未静噪、音频通过 - 改变颜色!
 					}
-					else  	// tone decoder disabled - squelch only
+					else  	// 音调解码器已禁用 - 仅静噪
 					{
 						clr_fg = Black;
-						clr_bg = White;	// Not squelched, passing audio - change color, but different from tone
+						clr_bg = White;	// 未静噪、音频通过 - 改变颜色,但与音调检测时不同
 					}
 				}
 			}
-			else if(ts.txrx_mode == TRX_MODE_TX)	 	// in transmit mode?
+			else if(ts.txrx_mode == TRX_MODE_TX)	 	// 处于发射模式?
 			{
-				if(ads.fm_conf.tone_burst_active)	 		// yes - is tone burst active?
+				if(ads.fm_conf.tone_burst_active)	 		// 是 - 亚音突发是否激活?
 				{
 					clr_fg = Black;
-					clr_bg = Yellow;	// Yes, make "FM" yellow
+					clr_bg = Yellow;	// 是,将"FM"显示为黄色
 				}
 			}
 			break;
@@ -1587,38 +1829,39 @@ void UiDriver_DisplayDemodMode()
 }
 
 /**
- * This function gives a visual indication of the selected step size for the tuning knob. It draws a line under the respective digit in the frequency.
- * This function is closely coupled to the code for displaying the frequency digits.
+ * @brief 以可视化方式指示调谐旋钮所选的步进大小。
+ * 本函数在频率中相应数字下方画一条线。
+ * 本函数与频率数字显示代码紧密耦合。
  */
 void UiDriver_DisplayFreqStepSize()
 {
 
-	static	bool	step_line = 0;	// used to indicate the presence of a step line
+	static	bool	step_line = 0;	// 用于指示步进指示线的存在
 
 	const uint16_t font_width = is_splitmode()?SMALL_FONT_WIDTH:LARGE_FONT_WIDTH;
     const uint16_t x_pos = is_splitmode()?ts.Layout->TUNE_SPLIT_FREQ_X:ts.Layout->TUNE_FREQ.x;
     const uint16_t x_right = x_pos + (9* font_width);
-	const uint32_t color = ts.tune_step?Cyan:White;		// is this a "Temporary" step size from press-and-hold?
+	const uint32_t color = ts.tune_step?Cyan:White;		// 这是否为按住产生的"临时"步进大小?
 	const uint32_t stepsize_background = (ts.flags1 & FLAGS1_DYN_TUNE_ENABLE)?Blue:Black;
-	// dynamic_tuning active -> yes, display on Grey3
+	// 动态调谐激活 -> 是,显示在 Grey3 上
 
-	if(step_line)	 	// Remove underline indicating step size if one had been drawn
+	if(step_line)	 	// 如果曾画过指示步进大小的下划线,则将其移除
 	{
-        const int32_t space_l = 3*(LARGE_FONT_WIDTH * 3 + LARGE_FONT_WIDTH/2); //3 digits plus a half width dot
-        const int32_t space_s = 3*(SMALL_FONT_WIDTH * 3 + SMALL_FONT_WIDTH/2); //3 digits plus a half width dot
+        const int32_t space_l = 3*(LARGE_FONT_WIDTH * 3 + LARGE_FONT_WIDTH/2); //3 个数字加半宽的小数点
+        const int32_t space_s = 3*(SMALL_FONT_WIDTH * 3 + SMALL_FONT_WIDTH/2); //3 个数字加半宽的小数点
 
 		UiLcdHy28_DrawStraightLineDouble(ts.Layout->TUNE_FREQ.x,(ts.Layout->TUNE_FREQ.y + 24),space_l,LCD_DIR_HORIZONTAL,Black);
 		UiLcdHy28_DrawStraightLineDouble(ts.Layout->TUNE_SPLIT_FREQ_X,(ts.Layout->TUNE_FREQ.y + 24),space_s,LCD_DIR_HORIZONTAL,Black);
 	}
 
-	// Blank old step size
+	// 清空旧的步进大小
 	// UiLcdHy28_DrawFullRect(POS_TUNE_STEP_X,POS_TUNE_STEP_Y-1,POS_TUNE_STEP_MASK_H,POS_TUNE_STEP_MASK_W,stepsize_background);
 
 	char step_name[10];
-	// I know the code below will not win the price for the most readable code
-	// ever. But it does the job of display any freq step somewhat reasonable.
-	// khz/Mhz only whole  khz/Mhz is shown, no fraction
-	// showing fractions would require some more coding, which is not yet necessary
+	// 我知道下面的代码绝不可能赢得最易读代码奖,
+	// 但它能够以还算合理的方式显示任意频率步进。
+	// kHz/MHz 时只显示整 kHz/MHz,不显示小数部分。
+	// 显示小数部分需要更多编码,目前尚无必要
 	const int32_t pow10 = log10f(df.tuning_step);
 	const int32_t digit_group = pow10/3;
 	const int32_t digit_idx = pow10%3;
@@ -1628,19 +1871,19 @@ void UiDriver_DisplayFreqStepSize()
 
 	UiLcdHy28_PrintTextCentered(ts.Layout->TUNE_STEP.x,ts.Layout->TUNE_STEP.y,ts.Layout->TUNE_STEP.w,step_name,color,stepsize_background,0);
 
-	if((ts.freq_step_config & FREQ_STEP_SHOW_MARKER) && pow10 < MAX_DIGITS)          // is frequency step marker line enabled?
+	if((ts.freq_step_config & FREQ_STEP_SHOW_MARKER) && pow10 < MAX_DIGITS)          // 是否启用频率步进标记线?
 	{
 
-	    const int32_t group_space = (font_width * 3) + font_width/2; //3 digits plus a half width dot
+	    const int32_t group_space = (font_width * 3) + font_width/2; //3 个数字加半宽的小数点
 
 	    const uint32_t line_pos =  x_right -  digit_idx * font_width - (digit_group * group_space);
 
 	    UiLcdHy28_DrawStraightLineDouble(line_pos, (ts.Layout->TUNE_FREQ.y + 24),font_width,LCD_DIR_HORIZONTAL,White);
-	    step_line = 1;	// indicate that a line under the step size had been drawn
+	    step_line = 1;	// 指示已在步进大小下方画过线
 	}
-	else	// marker line not enabled
+	else	// 标记线未启用
 	{
-	    step_line = 0;	// we don't need to erase "step size" marker line in the future
+	    step_line = 0;	// 之后无需擦除"步进大小"标记线
 	}
 }
 
@@ -1674,7 +1917,10 @@ const BandGenInfo bandGenInfo[] =
 		{ 0,  0,             "Gen" }
 };
 
-//*----------------------------------------------------------------------------
+
+/**
+ * @brief 显示当前频段内存/频段的标签
+ */
 static void UiDriver_DisplayMemoryLabel()
 {
 	char txt[12];
@@ -1683,24 +1929,24 @@ static void UiDriver_DisplayMemoryLabel()
 	{
 
 #ifdef USE_MEMORY_MODE
-	    // Enable all band memories, don't use band names
+	    // 启用所有频段内存,不使用频段名称
         snprintf(txt,12,"Mem%02d   ", ts.band->band_mode);
 #else
-        // Each memory has its designated band, use that as band
+        // 每个内存有其指定的频段,将其用作频段
         snprintf(txt,12,"Bnd%s   ", ts.band->name);
 #endif
 	}
-	if (ts.cat_band_index != 255)		// no band storage place active because of "CAT running in sandbox"
+	if (ts.cat_band_index != 255)		// 由于"CAT 运行在沙箱中",没有激活的频段存储位置
 	{
 		snprintf(txt,12,"  CAT   ");
 	}
-	txt[8]='\0'; // "Bnd" + 4digits + "m" = max 8 characters. We make sure the string is never longer than that.
+	txt[8]='\0'; // "Bnd" + 4 位数字 + "m" = 最多 8 个字符。确保字符串长度不会超过该值。
 	UiLcdHy28_PrintText(ts.Layout->MEMORYLABEL.x,  ts.Layout->MEMORYLABEL.y,txt,col,Black,0);
 }
 
 /**
- * Display the ham or broadcast band name of the currently selected band
- * @param band the band id, last band id is BAND_MODE_GEN, which is everything outside ham bands
+ * @brief 显示当前所选频段的业余或广播频段名称
+ * @param band 频段信息,最后一个频段 id 为 BAND_MODE_GEN,表示业余频段以外的所有频段
  */
 static void UiDriver_DisplayBand(const BandInfo* band)
 {
@@ -1710,9 +1956,9 @@ static void UiDriver_DisplayBand(const BandInfo* band)
 	    const char* bandName;
 	    bool print_bc_name = true;
 
-		uint16_t col = Orange; // default color for non-bc band
+		uint16_t col = Orange; // 非广播频段的默认颜色
 
-		// only if we are not in a ham band, we check the name of a broadcast band
+		// 仅当我们不在业余频段内时,才检查广播频段的名称
 		if (RadioManagement_IsGenericBand(band))
 		{
 		    int idx;
@@ -1720,19 +1966,19 @@ static void UiDriver_DisplayBand(const BandInfo* band)
 			{
 				if (df.tune_old >= bandGenInfo[idx].start && df.tune_old < bandGenInfo[idx].end)
 				{
-					break; // found match
+					break; // 找到匹配
 				}
 			}
 
 			if (bandGenInfo[idx].start !=0)
 			{
-				// Print name of BC band in yellow, if frequency is within a broadcast band
+				// 如果频率位于广播频段内,以黄色显示广播频段名称
 				col = Yellow;
 			}
 
 			if  (bandGenInfo[idx].start == 26965000)
 			{
-				col = Blue;		// CB radio == blue
+				col = Blue;		// CB(民用)无线电 == 蓝色
 			}
 
 			if (idx == ts.bc_band)
@@ -1758,36 +2004,36 @@ static void UiDriver_DisplayBand(const BandInfo* band)
 	}
 }
 
-
+/**
+ * @brief 创建(绘制)主频率显示区
+ */
 static void UiDriver_CreateMainFreqDisplay()
 {
-    // TODO: Adjust ts.Layout->TUNE_FREQ.x to match 10 digits display approach, would simplify code
+    // TODO: 调整 ts.Layout->TUNE_FREQ.x 以匹配 10 位数字显示方案,可简化代码
     const uint16_t font_width = LARGE_FONT_WIDTH;
     const uint16_t x_right = ts.Layout->TUNE_FREQ.x + (9* font_width);
-    const int32_t group_space = (font_width * 3) + font_width/2; //3 digits plus a half width dot
-    const uint32_t box_width =  font_width + (3 * group_space); // 3 x 3 digits in a group with a dot + 1 x single digit == 10 digits
+    const int32_t group_space = (font_width * 3) + font_width/2; //3 个数字加半宽的小数点
+    const uint32_t box_width =  font_width + (3 * group_space); // 3 x 每组 3 个数字加小数点 + 1 x 单个数字 == 10 位数字
 
     UiLcdHy28_DrawFullRect(x_right - box_width,ts.Layout->TUNE_FREQ.y,24, box_width, Black);
-    // clear frequency display area for large digits, which is also the max area for split
+    // 清空大数字频率显示区,该区也是异频(SPLIT)模式的最大显示区域
 
     UiDriver_FButton_F3MemSplit();
-	if((is_splitmode()))	 	// are we in SPLIT mode?
+	if((is_splitmode()))	 	// 是否处于异频(SPLIT)模式?
 	{
 		UiDriver_DisplaySplitFreqLabels();
 	}
 	UiDriver_DisplayFreqStepSize();
 }
 
-//*----------------------------------------------------------------------------
-//* Function Name       : UiDriverCreateFunctionButtons
-//* Object              : function keys based on decoder mode
-//* Input Parameters    :
-//* Output Parameters   :
-//* Functions called    :
-//*----------------------------------------------------------------------------
+//
+/**
+ * @brief 根据解码模式创建功能按键(F1-F5)
+ * @param full_repaint 为 true 时完整重绘
+ */
 static void UiDriver_CreateFunctionButtons(bool full_repaint)
 {
-	// Create bottom bar
+	// 创建底栏
 	if(full_repaint)
 	{
 		for (int i = 0; i < 5; i++)
@@ -1796,54 +2042,60 @@ static void UiDriver_CreateFunctionButtons(bool full_repaint)
 		}
 	}
 
-	// Button F1
+	// F1 按键
 	UiDriver_DisplayFButton_F1MenuExit();
 
-	// Button F2
+	// F2 按键
 	UiDriver_DisplayFButton_F2SnapMeter();
 
-	// Button F3
+	// F3 按键
 	UiDriver_FButton_F3MemSplit();
 
-	// Button F4
+	// F4 按键
 	UiDriver_FButton_F4ActiveVFO();
 
-	// Button F5
+	// F5 按键
 	UiDriver_FButton_F5Tune();
 }
 
+
+/**
+ * @brief 设置频谱显示模式
+ * @param mode 频谱模式(空白/瀑布图/示波/双显)
+ */
 void UiDriver_SetSpectrumMode(SpectrumMode_t mode)
 {
     ts.flags1 = (ts.flags1 & ~(FLAGS1_SCOPE_ENABLED | FLAGS1_WFALL_ENABLED)) |(mode << 7);
 }
+
+/**
+ * @brief 获取当前频谱显示模式
+ * @return 当前频谱模式
+ */
 SpectrumMode_t UiDriver_GetSpectrumMode()
 {
     return (ts.flags1 & (FLAGS1_SCOPE_ENABLED | FLAGS1_WFALL_ENABLED))  >> 7;
 }
 
 //
-//*----------------------------------------------------------------------------
-//* Function Name       : UiDriverDrawSMeter
-//* Object              : draw the part of the S meter
-//* Input Parameters    : uchar color
-//* Output Parameters   :
-//* Functions called    :
-//*----------------------------------------------------------------------------
+/**
+ * @brief 创建(绘制)主界面桌面(频率、功能按键、表头、频谱等全部 UI 元素)
+ */
 static void UiDriver_CreateDesktop()
 {
-	// Backlight off - hide startup logo
+	// 关闭背光 - 隐藏启动徽标
 	UiLcdHy28_BacklightEnable(false);
 
-	// Clear display
+	// 清屏
 	UiLcdHy28_LcdClear(Black);
 
-	// Frequency
+	// 频率
 	UiDriver_CreateMainFreqDisplay();
 
-	// Function buttons
+	// 功能按键
 	UiDriver_CreateFunctionButtons(true);
 
-	// S-meter
+	// S 表
 	UiDriver_CreateMeters();
 
 	if (UiDriver_GetSpectrumMode() == SPECTRUM_BLANK)
@@ -1852,14 +2104,14 @@ static void UiDriver_CreateDesktop()
 	}
 
 	//UiSpectrum_GetSpectrumGraticule()->y=ts.graticulePowerupYpos;
-	// Spectrum scope
+	// 频谱示波
 	UiSpectrum_Init();
 	//*(volatile uint32_t*)(0x20000000 + 0x0002FFFC) = 123;
 
 
 	UiDriver_RefreshEncoderDisplay();
 
-	// Power level
+	// 功率等级
 	UiDriver_DisplayPowerLevel();
 
 
@@ -1867,25 +2119,30 @@ static void UiDriver_CreateDesktop()
 
 	UiDriver_CreateTemperatureDisplay();
 
-	// Set correct frequency
+	// 设置正确的频率
 	UiDriver_FrequencyUpdateLOandDisplay(true);
 
 	UiDriver_UpdateDisplayAfterParamChange();
 
-	// Backlight on - only when all is drawn
+	// 打开背光 - 仅在所有内容绘制完成后
 	UiLcdHy28_BacklightEnable(true);
 }
 
 
+
+/**
+ * @brief 绘制 S 表的一部分(顶部刻度线)
+ * @param color 绘制颜色
+ */
 static void UiDriver_DrawSMeter(uint16_t color)
 {
-	// Draw top line
+	// 绘制顶部线
 	UiLcdHy28_DrawStraightLineDouble((ts.Layout->SM_IND.x +  18),(ts.Layout->SM_IND.y + 20),92,LCD_DIR_HORIZONTAL,color);
-	// Draw s markers on top white line
+	// 在顶部白线上绘制 S 值刻度
 	for(uint16_t i = 0; i < 10; i++)
 	{
 		uint8_t 	v_s;
-		// Draw s text, only odd numbers
+		// 绘制 S 值文本,仅绘制奇数
 		if(i%2)
 		{
 			v_s = 5;
@@ -1894,7 +2151,7 @@ static void UiDriver_DrawSMeter(uint16_t color)
 		{
 			v_s = 3;
 		}
-		// Lines
+		// 刻度线
 		UiLcdHy28_DrawStraightLineDouble(((ts.Layout->SM_IND.x + 18) + i*10),((ts.Layout->SM_IND.y + 20) - v_s),v_s,LCD_DIR_VERTICAL,color);
 	}
 }
@@ -1904,24 +2161,28 @@ static void UiDriver_DrawSMeter(uint16_t color)
 
 #define BTM_MINUS 14
 
-//*----------------------------------------------------------------------------
-//* Function Name       : UiDriverDeleteSMeter
-//* Object              : delete the S meter
-//* Input Parameters    :
-//* Output Parameters   :
-//* Functions called    :
-//*----------------------------------------------------------------------------
+/**
+ * @brief 删除表头(S 表)显示区域
+ */
 static void UiDriver_DeleteMeters()
 {
 	UiLcdHy28_DrawFullRect(ts.Layout->SM_IND.x+1,ts.Layout->SM_IND.y+1,ts.Layout->SM_IND.h ,ts.Layout->SM_IND.w,Black);
 }
 
+
+/**
+ * @brief 清除 S 表标签区域
+ */
 static void UiDriver_DeleteSMeterLabels()
 {
 	UiLcdHy28_DrawFullRect(ts.Layout->SM_IND.x+1,ts.Layout->SM_IND.y+1,21,ts.Layout->SM_IND.w,Black);
 }
 
 
+
+/**
+ * @brief 绘制功率表刻度标签
+ */
 static void UiDriver_DrawPowerMeterLabels()
 {
 
@@ -1930,18 +2191,18 @@ static void UiDriver_DrawPowerMeterLabels()
 
     const int32_t maxW = ((mchf_pa.max_power > 5000) ? mchf_pa.max_power : 5000)  / 1000;
 
-    // get the pwr increment in next integer number of 0.5W steps
+    // 获取以 0.5W 步进取下一个整数值的功率增量
     const float32_t PWR_INCR = (maxW % 5 == 0)? (maxW/10.0) : (maxW/5+1)/2.0  ; //.
 
-	// Leading text
+	// 起始文本
 
 	UiLcdHy28_PrintText(x_pos - 12 , y_pos,"P" , White, Black, 4);
 	UiLcdHy28_PrintText(x_pos + 167, y_pos," W", White, Black, 4);
 
-	// Draw middle line
+	// 绘制中线
 	UiLcdHy28_DrawStraightLineDouble(x_pos, y_pos + 15, 170, LCD_DIR_HORIZONTAL, White);
 
-	// Draw s markers on middle white line
+	// 在中间白线上绘制刻度
 	for(int i = 0; i < 12; i++)
 	{
 
@@ -1969,18 +2230,18 @@ static void UiDriver_DrawPowerMeterLabels()
         }
 		else
 		{
-		    num[0] = 0; // no value display for larger values
+		    num[0] = 0; // 较大数值不显示数值
 		}
 		const int dw = UiLcdHy28_TextWidth(num,4);
 
-		// Only every second value is displayed as number,
-		// even indicies are used
+		// 每隔一个数值才以数字形式显示,
+		// 使用偶数索引
 		if(i%2 == 0)
 		{
 			UiLcdHy28_PrintText((x_pos - dw/2 + i*15), y_pos, num, White,Black,4);
 		}
 
-		// Lines, even indicies are shorter to make room for numbers
+		// 刻度线,偶数索引的刻度线较短以便给数字留出空间
 		uint8_t v_s= (i%2 != 0)? 3 : 5;
 
 		UiLcdHy28_DrawStraightLineDouble((x_pos + i*15),(y_pos + 15) - v_s, v_s, LCD_DIR_VERTICAL, White);
@@ -1988,29 +2249,33 @@ static void UiDriver_DrawPowerMeterLabels()
 
 
 }
+
+/**
+ * @brief 绘制 S 表刻度标签(S1-S9 及 +dB 刻度)
+ */
 static void UiDriver_DrawSMeterLabels()
 {
 	uchar   i,v_s;
 	char    num[20];
 
-	// Draw top line
+	// 绘制顶部线
 	UiLcdHy28_DrawFullRect((ts.Layout->SM_IND.x +  18),(ts.Layout->SM_IND.y + 20),2,92,White);
 	UiLcdHy28_DrawFullRect((ts.Layout->SM_IND.x +  113),(ts.Layout->SM_IND.y + 20),2,75,Green);
 
-	// Leading text
+	// 起始文本
 	UiLcdHy28_PrintText(((ts.Layout->SM_IND.x + 18) - 12),(ts.Layout->SM_IND.y +  5),"S",  White,Black,4);
 
-	// Trailing text
+	// 结尾文本
 	UiLcdHy28_PrintText((ts.Layout->SM_IND.x + 185),(ts.Layout->SM_IND.y + 5), "dB",Green,Black,4);
 
 
 	num[1] = 0;
-	// Draw s markers on top white line
+	// 在顶部白线上绘制 S 值刻度
 	for(i = 0; i < 10; i++)
 	{
 		num[0] = i + 0x30;
 
-		// Draw s text, only odd numbers
+		// 绘制 S 值文本,仅绘制奇数
 		if(i%2)
 		{
 			UiLcdHy28_PrintText(((ts.Layout->SM_IND.x + 18) - 4 + i*10),(ts.Layout->SM_IND.y + 5),num,White,Black,4);
@@ -2019,30 +2284,34 @@ static void UiDriver_DrawSMeterLabels()
 		else
 			v_s = 3;
 
-		// Lines
+		// 刻度线
 		UiLcdHy28_DrawStraightLineDouble(((ts.Layout->SM_IND.x + 18) + i*10),((ts.Layout->SM_IND.y + 20) - v_s),v_s,LCD_DIR_VERTICAL,White);
 	}
 
 	num[1] = 0x30;
 	num[2] = 0x00;
-	// Draw s markers on top green line
+	// 在顶部绿线上绘制 S 值刻度
 	for(i = 0; i < 4; i++)
 	{
-		// Prepare text
+		// 准备文本
 		num[0] = i*2 + 0x30;
 
 		if(i)
 		{
-			// Draw text
+			// 绘制文本
 			UiLcdHy28_PrintText(((ts.Layout->SM_IND.x + 108) - 6 + i*20),(ts.Layout->SM_IND.y + 5),num,Green,Black,4);
 
-			// Draw vert lines
+			// 绘制竖线
 			UiLcdHy28_DrawStraightLineDouble(((ts.Layout->SM_IND.x + 108) + i*20),(ts.Layout->SM_IND.y + 15),5,LCD_DIR_VERTICAL,Green);
 		}
 	}
 
 }
 
+
+/**
+ * @brief 创建(绘制)表头(S 表/功率表/SWR 表/ALC 表)
+ */
 static void UiDriver_CreateMeters()
 {
 	uchar 	i;
@@ -2064,12 +2333,12 @@ static void UiDriver_CreateMeters()
 	{
 		UiLcdHy28_PrintText(((ts.Layout->SM_IND.x + 18) - 12),(ts.Layout->SM_IND.y + 59 - BTM_MINUS),"SWR",Red2,Black,4);
 
-		// Draw bottom line for SWR indicator
+		// 绘制 SWR 指示的底部线
 		UiLcdHy28_DrawStraightLineDouble((ts.Layout->SM_IND.x + 18),(ts.Layout->SM_IND.y + 55 - BTM_MINUS), 62,LCD_DIR_HORIZONTAL,White);
 		UiLcdHy28_DrawStraightLineDouble((ts.Layout->SM_IND.x + 83),(ts.Layout->SM_IND.y + 55 - BTM_MINUS),105,LCD_DIR_HORIZONTAL,Red);
 		col = White;
 
-		// Draw S markers on middle white line
+		// 在中间白线上绘制 S 值刻度
 		for(i = 0; i < 12; i++)
 		{
 			if(i > 6) col = Red;
@@ -2081,7 +2350,7 @@ static void UiDriver_CreateMeters()
 					num[0] = i/2 + 0x30;
 					num[1] = 0;
 
-					// Text
+					// 文本
 					UiLcdHy28_PrintText(((ts.Layout->SM_IND.x + 18) - 3 + i*10),(ts.Layout->SM_IND.y + 59 - BTM_MINUS),num,White,Black,4);
 
 					UiLcdHy28_DrawStraightLineDouble(((ts.Layout->SM_IND.x + 18) + i*10),((ts.Layout->SM_IND.y + 55 - BTM_MINUS) - 2),2,LCD_DIR_VERTICAL,col);
@@ -2103,7 +2372,7 @@ static void UiDriver_CreateMeters()
 
 		col = White;
 
-		// Draw markers on middle line
+		// 在中线上绘制刻度
 		for(i = 0; i < 17; i++)
 		{
 			if(i > 6) col = Red;
@@ -2112,7 +2381,7 @@ static void UiDriver_CreateMeters()
 				if(i)
 				{
 					snprintf(num,20,"%d",(i*2));
-					// Text
+					// 文本
 					UiLcdHy28_PrintText(((ts.Layout->SM_IND.x + 18) - 3 + i*10),(ts.Layout->SM_IND.y + 59 - BTM_MINUS),num,White,Black,4);
 
 					UiLcdHy28_DrawStraightLineDouble(((ts.Layout->SM_IND.x + 18) + i*10),((ts.Layout->SM_IND.y + 55 - BTM_MINUS) - 2),2,LCD_DIR_VERTICAL,col);
@@ -2128,12 +2397,12 @@ static void UiDriver_CreateMeters()
 	{
 		UiLcdHy28_PrintText(((ts.Layout->SM_IND.x + 18) - 12),(ts.Layout->SM_IND.y + 59 - BTM_MINUS),"AUD",Cyan,Black,4);
 
-		// Draw bottom line for SWR indicator
+		// 绘制 SWR 指示的底部线
 		UiLcdHy28_DrawStraightLineDouble((ts.Layout->SM_IND.x + 18),(ts.Layout->SM_IND.y + 55 - BTM_MINUS), 108,LCD_DIR_HORIZONTAL,White);
 		UiLcdHy28_DrawStraightLineDouble((ts.Layout->SM_IND.x + 129),(ts.Layout->SM_IND.y + 55 - BTM_MINUS),59,LCD_DIR_HORIZONTAL,Red);
 		col = White;
 
-		// Draw markers on middle line
+		// 在中线上绘制刻度
 		for(i = 0; i < 17; i++)
 		{
 			if(i > 10) col = Red;
@@ -2142,7 +2411,7 @@ static void UiDriver_CreateMeters()
 				if(i)
 				{
 					snprintf(num,20,"%d",(i*2)-20);
-					// Text
+					// 文本
 					UiLcdHy28_PrintText(((ts.Layout->SM_IND.x + 18) - 3 + i*10),(ts.Layout->SM_IND.y + 59 - BTM_MINUS),num,White,Black,4);
 
 					UiLcdHy28_DrawStraightLineDouble(((ts.Layout->SM_IND.x + 18) + i*10),((ts.Layout->SM_IND.y + 55 - BTM_MINUS) - 2),2,LCD_DIR_VERTICAL,col);
@@ -2154,7 +2423,7 @@ static void UiDriver_CreateMeters()
 			}
 		}
 	}
-	// Draw meters
+	// 绘制表头
 	UiDriver_UpdateTopMeterA(34);
 	UiDriver_UpdateTopMeterA(0);
 	UiDriver_UpdateBtmMeter(34, 34);
@@ -2163,11 +2432,11 @@ static void UiDriver_CreateMeters()
 }
 
 //*----------------------------------------------------------------------------
-//* Function Name       : UiDriverUpdateTopMeterA
-//* Object              : redraw indicator, same like upper implementation
-//* Input Parameters    : but no hold
-//* Output Parameters   :
-//* Functions called    :
+//* 函数名              : UiDriverUpdateTopMeterA
+//* 功能                : 重绘指示表,与上方实现类似
+//* 输入参数            : 但无保持(hold)功能
+//* 输出参数            :
+//* 调用函数            :
 //*----------------------------------------------------------------------------
 #define SMETER_MAX_LEVEL 33
 
@@ -2186,12 +2455,12 @@ typedef struct MeterState_s
 static MeterState meters[METER_NUM];
 
 /**
- * Displays a horizontal meter bar as dash segments.
+ * @brief 以短划线段形式显示水平表条。
  *
- * @param val value to display. Max value (100%) is SMETER_MAX_LEVEL, higher values are cut off.
- * @param warn At which value shall value is in red color. 0 to disable.
- * @param color_norm default, non-warning color
- * @param meterId index of the meter in the internal meter data storage.
+ * @param val 要显示的值。最大值(100%)为 SMETER_MAX_LEVEL,超出部分将被截断。
+ * @param warn 达到该值时以红色显示。0 表示禁用警告。
+ * @param color_norm 默认(非警告)颜色
+ * @param meterId 表在内部表数据存储中的索引。
  */
 static void UiDriver_UpdateMeter(uchar val, uchar warn, uint32_t color_norm, uint8_t meterId)
 {
@@ -2199,14 +2468,14 @@ static void UiDriver_UpdateMeter(uchar val, uchar warn, uint32_t color_norm, uin
 
 	uint8_t from_warn = 255;
 
-	// limit meter
+	// 限制表值
 	if(val > SMETER_MAX_LEVEL)
 	{
 		val = SMETER_MAX_LEVEL;
 	}
 	if (warn == 0)
 	{
-		warn = SMETER_MAX_LEVEL+1;    // never warn if warn == 0
+		warn = SMETER_MAX_LEVEL+1;    // warn == 0 时永不警告
 	}
 
 	if(warn != meters[meterId].last_warn)
@@ -2226,10 +2495,10 @@ static void UiDriver_UpdateMeter(uchar val, uchar warn, uint32_t color_norm, uin
 	{
 	    uint8_t from, to;
 
-		// decide if we need to draw more boxes or delete some
+		// 判断是需要绘制更多方块还是删除一些方块
 		if (val > meters[meterId].last)
 		{
-			// we will draw more active boxes
+			// 我们将绘制更多激活的方块
 			from = meters[meterId].last;
 			to = val+1;
 
@@ -2244,33 +2513,33 @@ static void UiDriver_UpdateMeter(uchar val, uchar warn, uint32_t color_norm, uin
 			from = from_warn;
 		}
 
-		// Draw indicator
-		// we never draw a zero, so we start from 1 min
+		// 绘制指示表
+		// 我们从不绘制零值,因此最小从 1 开始
 		if (from == 0)
 		{
 			from = 1;
 		}
 
 	    uint32_t col = color_norm;
-	    // at start: use the requested value color
+	    // 开始时:使用请求的颜色值
 
-	    // the code below is responsible for location and size of the dash segments
-        // and the drawing
+	    // 以下代码负责短线段的位置和大小
+        // 以及绘制
 
-        // which of the 2 positions our bar will have
+        // 表条将位于两个位置中的哪一个
         const uint16_t ypos = meterId==METER_TOP?(ts.Layout->SM_IND.y + 28):(ts.Layout->SM_IND.y + 51 - BTM_MINUS);
-        // segment line
-        const uint8_t v_s = 3; // segment length
+        // 线段
+        const uint8_t v_s = 3; // 线段长度
 
 		for(int i = from; i < to; i++)
 		{
 			if (i>val)
 			{
-				col = Grid;    // switch to delete color
+				col = Grid;    // 切换为删除颜色
 			}
-			if((i >= warn) && warn && col != Grid)    // is level above "warning" color? (is "warn" is zero, disable warning)
+			if((i >= warn) && warn && col != Grid)    // 电平是否超过"警告"颜色?("warn"为零时禁用警告)
 			{
-				col = Red2;                 // yes - display values above that color in red
+				col = Red2;                 // 是 - 超过该值的以红色显示
 			}
 
 			UiLcdHy28_DrawStraightLineTriple(((ts.Layout->SM_IND.x + 18) + i*(v_s + 2)),(ypos - v_s),v_s,LCD_DIR_VERTICAL,col);
@@ -2282,21 +2551,26 @@ static void UiDriver_UpdateMeter(uchar val, uchar warn, uint32_t color_norm, uin
 }
 
 
+
+/**
+ * @brief 更新顶部表(S 表)
+ * @param val 要显示的值
+ */
 static void UiDriver_UpdateTopMeterA(uchar val)
 {
-	ulong clr;
+	uint32_t clr;
 	UiMenu_MapColors(ts.meter_colour_up,NULL,&clr);
 	UiDriver_UpdateMeter(val,0,clr,METER_TOP);
 }
 
 /**
- * @brief updates the lower meter
- * @param val the value to display, max value is S_METER_MAX, min is 0, values will be limited to range
- * @param warn the level value from which the meter is going to show warning indication
+ * @brief 更新底部表
+ * @param val 要显示的值,最大值为 S_METER_MAX,最小值为 0,超出范围的值将被限幅
+ * @param warn 达到该电平值后表开始显示警告指示
  */
 static void UiDriver_UpdateBtmMeter(float val, uchar warn)
 {
-	ulong clr;
+	uint32_t clr;
 	UiMenu_MapColors(ts.meter_colour_down,NULL,&clr);
 	if (val < 0)
 	{
@@ -2309,22 +2583,26 @@ static void UiDriver_UpdateBtmMeter(float val, uchar warn)
 	UiDriver_UpdateMeter(val,warn,clr,METER_BTM);
 }
 
-// FIXME: Move to RadioManagement()
+// FIXME: 移到 RadioManagement() 中
+
+/**
+ * @brief 初始化频段集合(根据振荡器频率范围确定可用频段)
+ */
 void UiDriver_InitBandSet()
 {
-    // TODO: Do this setting based on the detected RF board capabilities
-    // set the enabled bands
+    // TODO: 根据检测到的 RF 板功能进行此设置
+    // 设置启用的频段
     uint32_t min_osc = osc->getMinFrequency();
     uint32_t max_osc = osc->getMaxFrequency();
 
-    // first we enabled all bands for rx based on the reported tuning frequency range
-    // please note, that this may enabled bands not really usable
-    // as other limitations of the hardware such as lpf/bpf limits
-    // etc. may apply. For instance, the standard MCHF RF has RX BPF/LPF
-    // limiting RX above 32 Mhz.
+    // 首先,我们根据报告的调谐频率范围为接收启用所有频段
+    // 请注意,这可能启用了实际无法使用的频段,
+    // 因为硬件的其他限制(如 LPF/BPF 限制等)
+    // 可能生效。例如,标准 MCHF RF 的接收 BPF/LPF
+    // 将 32 MHz 以上的接收限制掉了。
 
-    // the PA itself has its own limits which are checked before transmitting
-    // so we don't care here about these limits
+    // PA 本身有自己的限制,在发射前会进行检查,
+    // 因此我们在此不关心这些限制
 
     for(int i = 0; i < MAX_BANDS; i++)
     {
@@ -2338,8 +2616,8 @@ void UiDriver_InitBandSet()
     switch (ts.rf_board)
     {
     case FOUND_RF_BOARD_MCHF:
-        // here you can enable or disable based on additional hardware capabilities
-        // but this should only be used with care
+        // 此处可根据额外的硬件功能启用或禁用,
+        // 但这应谨慎使用
         /*
         band_enabled[BAND_MODE_23] = false;
         band_enabled[BAND_MODE_70] = false;
@@ -2360,7 +2638,7 @@ void UiDriver_InitBandSet()
 
 	const char* test = Board_BootloaderVersion();
 	char res = 0;
-	for (int i=0; i<20;i++)			// find last character in bootloader string
+	for (int i=0; i<20;i++)			// 查找 bootloader 字符串中的最后一个字符
 	{
 		if(test[i] == 0)
 		{
@@ -2368,7 +2646,7 @@ void UiDriver_InitBandSet()
 			break;
 		}
 	}
-	if(res == 0x61)					// if it is an "a" ==> DF8OE version, enable all bands
+	if(res == 0x61)					// 如果是 "a" ==> DF8OE 版本,启用所有频段
 	{
   		for(int i = 0; i < MAX_BANDS; i++)
   		{
@@ -2377,60 +2655,60 @@ void UiDriver_InitBandSet()
 	}
 }
 
-//*----------------------------------------------------------------------------
-//* Function Name       : UiDriverInitFrequency
-//* Object              : set default values, some could be overwritten later
+/**
+ * @brief 初始化频率相关的默认值
+ */
 static void UiDriver_InitFrequency()
 {
-	// Clear band values array
+	// 清除频段值数组
 	for(int i = 0; i < MAX_BANDS; i++)
 	{
-		vfo[VFO_A].band[i].dial_value = 0xFFFFFFFF;	// clear dial values
-		vfo[VFO_A].band[i].decod_mode = DEMOD_USB; 	// clear decode mode
-        vfo[VFO_A].band[i].digital_mode = DigitalMode_None;   // clear digital mode
-		vfo[VFO_B].band[i].dial_value = 0xFFFFFFFF;  // clear dial values
-		vfo[VFO_B].band[i].decod_mode = DEMOD_USB;   // clear decode mode
-        vfo[VFO_B].band[i].digital_mode = DigitalMode_None;   // clear digital mode
+		vfo[VFO_A].band[i].dial_value = 0xFFFFFFFF;	// 清除拨盘值
+		vfo[VFO_A].band[i].decod_mode = DEMOD_USB; 	// 清除解码模式
+        vfo[VFO_A].band[i].digital_mode = DigitalMode_None;   // 清除数字模式
+		vfo[VFO_B].band[i].dial_value = 0xFFFFFFFF;  // 清除拨盘值
+		vfo[VFO_B].band[i].decod_mode = DEMOD_USB;   // 清除解码模式
+        vfo[VFO_B].band[i].digital_mode = DigitalMode_None;   // 清除数字模式
 	}
 
-	// Lower bands default to LSB mode
-	// TODO: This needs to be checked, some even lower bands have higher numbers now
+	// 较低频段默认为 LSB 模式
+	// TODO: 此处需要检查,现在一些更低的频段具有更高的编号
 	for(int i = 0; i < 4; i++)
 	{
 		vfo[VFO_A].band[i].decod_mode = DEMOD_LSB;
 		vfo[VFO_B].band[i].decod_mode = DEMOD_LSB;
 	}
 
-	// Init frequency publics(set diff values so update on LCD will be done)
+	// 初始化频率相关的对外公开状态(设置不同的值以便执行 LCD 更新)
 	df.tune_old 	= 0;
 	df.tune_new 	= 3500001;
-	df.selected_idx = T_STEP_1KHZ_IDX; 		// 1 Khz startup step
+	df.selected_idx = T_STEP_1KHZ_IDX; 		// 1 kHz 启动步进
 	df.tuning_step	= tune_steps[df.selected_idx];
 	df.temp_factor	= 0;
 	df.temp_factor_changed = false;
-	df.temp_enabled = 0;		// startup state of TCXO
+	df.temp_enabled = 0;		// TCXO 的启动状态
 
 	UiDriver_InitBandSet();
 }
 
 /**
- * @brief Checks in which band the current frequency lies and updates display only if changed
+ * @brief 检查当前频率位于哪个频段,仅在变化时更新显示
  *
- * @param freq frequency in Hz
- * @returns band index (0 - (MAX_BANDS-1))
+ * @param freq 频率,单位为 Hz
  */
+
 
 void UiDriver_DisplayBandForFreq(uint32_t freq)
 {
-	// here we maintain our local state of the last band shown
+	// 此处我们维护上次显示频段的本地状态
     const BandInfo* band = RadioManagement_GetBand(freq);
 
-    // yes, did the tx band actually change?
-    // or are we in the generic band (i.e. outside tx bands)
+    // 发射频段是否确实发生了变化?
+    // 或者我们是否处于通用频段(即发射频段之外)
 	if(band != ts.band_effective || RadioManagement_IsGenericBand(band))
 	{
-		UiDriver_DisplayBand(band);    // yes, update the display with the current band
-		UiDriver_HandlePowerLevelChange(band, ts.power_level); // also validate power level if band changes
+		UiDriver_DisplayBand(band);    // 是,用当前频段更新显示
+		UiDriver_HandlePowerLevelChange(band, ts.power_level); // 频段变化时同时校验功率等级
 	}
 	ts.band_effective = band;
 }
@@ -2438,43 +2716,31 @@ void UiDriver_DisplayBandForFreq(uint32_t freq)
 
 
 
-/*
- * @brief Changes the tune frequency according to mode and other settings
- * @param dial_freq The desired dial frequency in Hz (not the tune frequency of the LO)
- * @returns true if the change was executed  (even if it is not tunable freq), false if the change is pending
- */
-/*
- * @brief Check if a frequency is tunable
- * @returns SI570_OK, SI570_LARGE_STEP, SI570_TUNE_LIMITED if ok, SI570_TUNE_IMPOSSIBLE if not OK
- */
-/*
- * @brief Used to update the individual vfo displays, not meant to be called directly except when changing LO
- * @brief parameters (in this case use (true,0)), use UiDriver_FrequencyUpdateLOandDisplay(full_update) instead
+/**
+ * @brief 根据模式和其他设置更改调谐频率:将本振频率更改为与 df.tune_new 频率匹配(根据模式确定),
+ * 同时检查频率是否可调谐,并更新各个 VFO 显示。除更改本振参数外不应直接调用本函数
+ * (此时应使用 (true,0)),请改用 UiDriver_FrequencyUpdateLOandDisplay(full_update)。
  *
- * @param force_update true = unconditionally update synthesizer EVEN IF frequency did not change
- * @param mode  =0 automatic, 1=force large, 2=force small, upper (RX), 3 = small, lower (TX)
+ * @param force_update true = 即使频率未变化也无条件更新合成器
+ * @param mode  =0 自动, 1=强制大显示, 2=强制小显示、上方(RX), 3 = 小显示、下方(TX)
  *
- * WARNING:  If called with "mode = 3", you must ALWAYS call again with "mode = 2" to reset internal variables.
- */
-/*
- * @brief change LO freq to match df.tune_new freq according to mode without updating the ui
- *
- * @param trx_mode The mode which the frequency is being used for (TRX_MODE_TX/TRX_MODE_RX)
+ * @warning 如果以 "mode = 3" 调用,必须始终以 "mode = 2" 再次调用以复位内部变量。
+ * 内部使用 ts.txrx_mode 确定频率用途(TRX_MODE_TX/TRX_MODE_RX)。
  */
 void UiDriver_UpdateFrequency(bool force_update, enum UpdateFrequencyMode_t mode)
 {
 
-	// FIXME: Don't like the handling of lo_result if in Split mode and transmitting
+	// FIXME: 不喜欢处于异频(Split)模式且正在发射时对 lo_result 的处理方式
 	uint32_t		dial_freq;
 	Oscillator_ResultCodes_t       lo_result = OSC_OK;
 	bool        lo_change_not_pending = true;
 
 	if(mode == UFM_SMALL_TX)
-		// are we updating the TX frequency (small, lower display)?
+		// 是否正在更新发射频率(小显示、下方显示)?
 	{
 		dial_freq = RadioManagement_GetTXDialFrequency();
 
-		// we check with the si570 code if the frequency is tunable, we do not tune to it.
+		// 使用 si570 代码检查频率是否可调谐,但不实际调谐到该频率。
 		lo_result = RadioManagement_ValidateFrequencyForTX(dial_freq);
 
 	}
@@ -2483,19 +2749,19 @@ void UiDriver_UpdateFrequency(bool force_update, enum UpdateFrequencyMode_t mode
 		dial_freq = df.tune_new;
 
 		lo_change_not_pending =  RadioManagement_ChangeFrequency(force_update, dial_freq, ts.txrx_mode);
-		lo_result = ts.last_lo_result;   // use last ts.lo_result
+		lo_result = ts.last_lo_result;   // 使用上次的 ts.lo_result
 	}
 
 	if (mode == UFM_SMALL_RX && ts.txrx_mode == TRX_MODE_TX )
-		// we are not going to show the tx frequency here (aka dial_freq) so we cannot use dial_freq
+		// 此处不显示发射频率(即 dial_freq),因此不能使用 dial_freq
 	{
 		dial_freq = RadioManagement_GetRXDialFrequency();
 
-		// we check with the si570 code if the frequency is tunable, we do not tune to it.
+		// 使用 si570 代码检查频率是否可调谐,但不实际调谐到该频率。
 		// lo_result = RadioManagement_ValidateFrequencyForTX(dial_freq);
 	}
 
-	// ALL UI CODE BELOW
+	// 以下全部为 UI 代码
 	{
 		uint32_t clr;
 
@@ -2505,55 +2771,63 @@ void UiDriver_UpdateFrequency(bool force_update, enum UpdateFrequencyMode_t mode
 			if (mode != UFM_SMALL_TX)
 			{
 				UiDriver_DisplayBandForFreq(dial_freq);
-				// check which band in which we are currently tuning and update the display
+				// 检查当前正在调谐的频段并更新显示
 
 				UiDriver_UpdateLcdFreq(RadioManagement_GetRXDialFrequency() ,White, UFM_SECONDARY);
-				// set mode parameter to UFM_SECONDARY to update secondary display (it shows real RX frequency if RIT is being used)
-				// color argument is not being used by secondary display
+				// 将 mode 参数设为 UFM_SECONDARY 以更新副显示(使用 RIT 时显示实际接收频率)
+				// 副显示不使用颜色参数
 			}
 
 			switch(lo_result)
 			{
 			case OSC_TUNE_IMPOSSIBLE:
-				clr = Orange; // Color in orange if there was a problem setting frequency
+				clr = Orange; // 设置频率出现问题时以橙色显示
 				break;
 			case OSC_TUNE_LIMITED:
-				clr = Yellow; // Color in yellow if there was a problem setting frequency exactly
+				clr = Yellow; // 频率无法精确设置时以黄色显示
 				break;
 			case OSC_LARGE_STEP:
 			case OSC_OK:
 				clr = White;
 				break;
 			default:
-				clr = Red; // a serious error happened, i.e. I2C not working etc.
+                clr = Red; // 发生严重错误，例如 I2C 不工作等。
 			}
 		}
 		else
 		{
-			// we did not execute the change, so we show the freq in Blue.
-			// this will turn into the appropriate color the moment the tuning
-			// happens.
-			// Use white in releases, many complained about the  Blue digits
+			// 我们没有执行该变更,因此以蓝色显示频率。
+			// 一旦发生调谐,它就会变成相应的颜色。
+			// 在发布版本中使用白色,许多用户抱怨蓝色数字
 			clr = White; // Blue;
 		}
-		// Update frequency display
+		// 更新频率显示
 		UiDriver_UpdateLcdFreq(dial_freq, clr, mode);
 	}
 }
 
 
 
+
+/**
+ * @brief 更新频率数字显示(逐位绘制)
+ * @param dial_freq 拨盘频率
+ * @param pos_x_loc 显示区域左上角 X 坐标
+ * @param pos_y_loc 显示区域左上角 Y 坐标
+ * @param color 数字颜色
+ * @param digit_font 数字字体
+ */
 static void UiDriver_UpdateFreqDisplay(uint64_t dial_freq, uint32_t pos_x_loc, uint32_t pos_y_loc, uint16_t color, uint8_t digit_font)
 {
     uint8_t digits[MAX_DIGITS];
     uint8_t last_non_zero = 0;
     const uint8_t font_width = UiLcdHy28_TextWidth("0",digit_font);
 
-    // Terminate string for digit
+    // 终止数字字符串
     char digit[2];
     digit[1] = 0;
 
-    // calculate the digits
+    // 计算各位数字
     uint64_t dial_freq_temp = dial_freq;
     for (uint32_t idx = 0; idx < MAX_DIGITS; idx++)
     {
@@ -2569,7 +2843,7 @@ static void UiDriver_UpdateFreqDisplay(uint64_t dial_freq, uint32_t pos_x_loc, u
     for (uint32_t idx = 3; idx < MAX_DIGITS; idx+=3)
     {
         bool noshow = last_non_zero < idx;
-        int digit_group = idx / 3; // we group every 3 digits
+        int digit_group = idx / 3; // 每 3 位数字一组
 
         digit[0] = '.';
         uint32_t dot_clr = noshow?Black:color;
@@ -2585,48 +2859,46 @@ static void UiDriver_UpdateFreqDisplay(uint64_t dial_freq, uint32_t pos_x_loc, u
 
     for (uint32_t idx = 0; idx < MAX_DIGITS; idx++)
     {
-        int digit_group = idx / 3; // we group every 3 digits
+        int digit_group = idx / 3; // 每 3 位数字一组
         int digit_idx = idx % 3;
 
         bool noshow = idx > last_non_zero;
-        // don't show leading zeros, except for the 0th digits
+        // 不显示前导零,第 0 位除外
         digit[0] = noshow?'0':0x30 + (digits[idx] & 0x0F);
         uint32_t digit_clr = noshow?Black:color;
-        // Update segment
+        // 更新该数字段
         UiLcdHy28_PrintText(x_right -  digit_idx * font_width - (digit_group * group_space), pos_y_loc, digit, digit_clr, Black, digit_font);
     }
 }
 
-//*----------------------------------------------------------------------------
-//* Function Name       : UiDriverUpdateLcdFreq
-//* Object              : this function will split LCD freq display control
-//* Object              : and update as it is 7 segments indicator
-//* Input Parameters    : freq=freq (Hz), color=color, mode: 0 = auto, 1= force normal (large digits), 2= force upper, small, 3 = force lower, small, 4 = secondary display
-//* Output Parameters   :
-//* Functions called    :
-//*----------------------------------------------------------------------------
-static void UiDriver_UpdateLcdFreq(uint32_t dial_freq, uint16_t color, uint16_t mode)
+/**
+ * @brief 控制并更新 LCD 频率显示,如同 7 段数码管一样
+ * @param dial_freq 频率(Hz)
+ * @param color 颜色
+ * @param mode 模式: 0 = 自动, 1= 强制普通(大数字), 2= 强制上方小数字, 3 = 强制下方小数字, 4 = 副显示
+ */
+static void UiDriver_UpdateLcdFreq(ulong dial_freq, uint16_t color, uint16_t mode)
 {
 	if(ts.frequency_lock)
 	{
-		// Frequency is locked - change color of display
+		// 频率已锁定 - 更改显示颜色
 		color = Grey;
 	}
 
 	if(mode == UFM_AUTOMATIC)
 	{
 	    mode = is_splitmode() ? UFM_SMALL_RX : UFM_LARGE;
-		// in "split" mode?
-		// yes - update upper, small digits (receive frequency)
-		// no  - large, normal-sized digits
+		// 是否处于"异频(split)"模式?
+		// 是 - 更新上方小数字(接收频率)
+		// 否 - 使用普通大小的大数字
 	}
 
 	uint64_t disp_freq;
 
-	// if in transverter mode, main display shows translated frequencies  in blue2
-	// the secondary display will always show the real untranslated frequency
+	// 如果处于变频器(transverter)模式,主显示以 Blue2 颜色显示转换后的频率
+	// 副显示始终显示真实的未转换频率
 
-	if(RadioManagement_Transverter_IsEnabled() && mode != UFM_SECONDARY)	 	// transverter mode active?
+	if(RadioManagement_Transverter_IsEnabled() && mode != UFM_SECONDARY)	 	// 变频器模式已激活?
 	{
 	    uint8_t txrx_mode = (mode == UFM_LARGE) ?
 	            ts.txrx_mode
@@ -2634,7 +2906,7 @@ static void UiDriver_UpdateLcdFreq(uint32_t dial_freq, uint16_t color, uint16_t 
 	            (mode == UFM_SMALL_TX ? TRX_MODE_TX : TRX_MODE_RX);
 
 		disp_freq = RadioManagement_Transverter_GetFreq(dial_freq, txrx_mode);
-		// scale by LO multiplier and add transverter frequency offset
+		// 按本振倍频缩放并加上变频器频率偏移
 		color = Blue2;
 	}
 	else
@@ -2642,21 +2914,21 @@ static void UiDriver_UpdateLcdFreq(uint32_t dial_freq, uint16_t color, uint16_t 
 	    disp_freq = dial_freq;
 	}
 
-	// Handle frequency display offset in "CW RX" modes
-	if(ts.dmod_mode == DEMOD_CW)	 		// In CW mode?
+	// 处理"CW 接收"模式下的频率显示偏移
+	if(ts.dmod_mode == DEMOD_CW)	 		// 处于 CW 模式?
 	{
 		switch(ts.cw_offset_mode)
 		{
-		case CW_OFFSET_LSB_RX:	// Yes - In an LSB mode with display offset?
-		case CW_OFFSET_USB_RX:	// In a USB mode with display offset?
-		case CW_OFFSET_AUTO_RX:	// in "auto" mode with display offset?
+		case CW_OFFSET_LSB_RX:	// 是 - 处于带显示偏移的 LSB 模式?
+		case CW_OFFSET_USB_RX:	// 处于带显示偏移的 USB 模式?
+		case CW_OFFSET_AUTO_RX:	// 处于带显示偏移的"自动"模式?
 			if(ts.cw_lsb)
 			{
-				disp_freq -= ts.cw_sidetone_freq;		// yes - LSB - lower display frequency by sidetone amount
+				disp_freq -= ts.cw_sidetone_freq;		// 是 - LSB - 显示频率减去侧音量
 			}
 			else
 			{
-				disp_freq += ts.cw_sidetone_freq;		// yes - USB - raise display frequency by sidetone amount
+				disp_freq += ts.cw_sidetone_freq;		// 是 - USB - 显示频率加上侧音量
 			}
 			break;
 		}
@@ -2674,7 +2946,7 @@ static void UiDriver_UpdateLcdFreq(uint32_t dial_freq, uint16_t color, uint16_t 
 		pos_y_loc = ts.Layout->TUNE_FREQ.y;
 		pos_x_loc = ts.Layout->TUNE_SPLIT_FREQ_X;
 		break;
-	case UFM_SMALL_TX:					// small digits in lower location
+	case UFM_SMALL_TX:					// 下方位置的小数字
 		digit_font = 0;
 		pos_y_loc = ts.Layout->TUNE_SPLIT_FREQ_Y_TX;
 		pos_x_loc = ts.Layout->TUNE_SPLIT_FREQ_X;
@@ -2685,7 +2957,7 @@ static void UiDriver_UpdateLcdFreq(uint32_t dial_freq, uint16_t color, uint16_t 
 		pos_x_loc = ts.Layout->TUNE_SFREQ.x;
 		break;
 	case UFM_LARGE:
-	default:			// default:  normal sized (large) digits
+	default:			// 默认:普通大小(大)数字
 #ifdef USE_8bit_FONT
 		digit_font=ts.FreqDisplayFont==0?1:5;
 #else
@@ -2695,8 +2967,8 @@ static void UiDriver_UpdateLcdFreq(uint32_t dial_freq, uint16_t color, uint16_t 
 		pos_x_loc = ts.Layout->TUNE_FREQ.x;
 	}
 
-	// in SAM mode, never display any RIT etc., but
-	// use small display for display of the carrier frequency that the PLL has locked to
+	// 在 SAM 模式下,绝不显示任何 RIT 等,而是
+	// 使用小显示区显示 PLL 已锁定的载波频率
 	if(ts.dmod_mode == DEMOD_SAM && (mode == UFM_SMALL_RX || mode == UFM_SECONDARY))
 	{
 		digit_font = 0;
@@ -2709,13 +2981,10 @@ static void UiDriver_UpdateLcdFreq(uint32_t dial_freq, uint16_t color, uint16_t 
     UiDriver_UpdateFreqDisplay(disp_freq, pos_x_loc, pos_y_loc, color, digit_font);
 }
 
-//*----------------------------------------------------------------------------
-//* Function Name       : UiDriverChangeTuningStep
-//* Object              : Change tunning step
-//* Input Parameters    :
-//* Output Parameters   :
-//* Functions called    :
-//*----------------------------------------------------------------------------
+/**
+ * @brief 更改调谐步进
+ * @param is_up 非零表示增大步进,零表示减小步进
+ */
 void UiDriver_ChangeTuningStep(uchar is_up)
 {
     const int8_t step = is_up ? +1 : -1;
@@ -2726,13 +2995,13 @@ void UiDriver_ChangeTuningStep(uchar is_up)
 
 	if((!ts.xvtr_adjust_flag) && (!ts.xverter_mode))
 	{
-		// are we NOT in "transverter adjust" or transverter mode *NOT* on?
+		// 是否"不处于"变频器调整模式且变频器模式*未*开启?
 		idx_limit = T_STEP_1MHZ_IDX;
 	}
 
 	idx = (idx + step + idx_limit) % idx_limit;
 
-	// 9kHz step only on MW and LW, skip otherwise
+	// 9kHz 步进仅用于 MW 和 LW,其他情况下跳过
 	if(idx == T_STEP_9KHZ_IDX && ((df.tune_old) > 1600001))
 	{
 			idx+= step;
@@ -2741,16 +3010,20 @@ void UiDriver_ChangeTuningStep(uchar is_up)
 	df.tuning_step	= tune_steps[idx];
 	df.selected_idx = idx;
 
-	// Update step on screen
+	// 更新屏幕上的步进显示
 	UiDriver_DisplayFreqStepSize();
 
 }
 
+
+/**
+ * @brief 显示发射错误消息(无输出功率或偏置为零时提示操作员)
+ */
 static void UiDriver_ShowTxErrorMessages()
 {
-    // if there is no power factor ( == no output power)
-    // or effective bias is 0 (== no or very distorted output)
-    // inform operator
+    // 如果功率因子为零(== 无输出功率)
+    // 或有效偏置为 0(== 无输出或输出严重失真),
+    // 则告知操作员
 	const bool no_tx_power = ts.tx_power_factor == 0.0;
 	const bool no_bias = (ts.dmod_mode != DEMOD_CW && ts.pa_bias == 0) || (ts.dmod_mode == DEMOD_CW && ts.pa_cw_bias == 0 && ts.pa_bias == 0);
 	
@@ -2779,10 +3052,10 @@ static void UiDriver_ShowTxErrorMessages()
 		
 		if(ts.menu_mode)
 		{
-			// we assume tune is used for power calibration when in menu mode
+			// 我们假定在菜单模式下 tune 用于功率校准
 			if (ts.tune)
 			{
-				// we disable display of error message if bias is set.
+				// 如果已设置偏置,则禁用错误消息显示。
 				if (no_bias == false)
 				{
 					txp = NULL;
@@ -2794,7 +3067,7 @@ static void UiDriver_ShowTxErrorMessages()
 			}
 			else
 			{
-				// shorter display time 
+				// 更短的显示时间
 				display_time = 1000;
 			}
 		}
@@ -2809,20 +3082,25 @@ static void UiDriver_ShowTxErrorMessages()
     }
 }
 
-/*----------------------------------------------------------------------------
- * @brief Scans buttons 0-16:  0-15 are normal buttons, 16 is power button, 17 touch
- * @param button_num - 0-BUTTON_NUM - 1
- * @returns true if button is pressed
+/**
+ * @brief 扫描按键 0-16:0-15 为普通按键,16 为电源键,17 为触摸
+ * @param button_num 按键编号,0 到 BUTTON_NUM - 1
+ * @return 按键被按下时返回 true
  */
 
-static bool UiDriver_IsButtonPressed(uint32_t button_num)
+static bool UiDriver_IsButtonPressed(ulong button_num)
 {
-	// FIXME: This is fragile code, as it depends on being called multiple times in short periods (ms)
-	// This works, since regularily the button matrix is queried.
+	// FIXME: 这段代码很脆弱,因为它依赖于在短时间(ms 级)内被多次调用。
+	// 由于会定期查询按键矩阵,这种方式是可行的。
 	UiLcdHy28_TouchscreenDetectPress();
 	return Keypad_IsKeyPressed(button_num);
 }
 
+
+/**
+ * @brief 阻塞等待指定按键被按下
+ * @param button_num 按键编号
+ */
 static void UiDriver_WaitForButtonPressed(uint32_t button_num)
 {
     while (true)
@@ -2836,25 +3114,29 @@ static void UiDriver_WaitForButtonPressed(uint32_t button_num)
     }
 }
 
+
+/**
+ * @brief 处理旧的按键单击事件(按键状态机)
+ */
 void UiDriver_KeyboardProcessOldClicks()
 {
     static uchar press_hold_release_delay = 0;
 
-    Keypad_Scan(); // update all key states
+    Keypad_Scan(); // 更新所有按键状态
 
-    // State machine - processing old click
+    // 状态机 - 处理旧的单击
     if(ks.button_processed == false)
     {
-        // State machine - click or release(debounce filter)
+        // 状态机 - 单击或释放(去抖滤波)
         if(ks.button_pressed == false)
         {
-            // Scan logical button inputs (the result of the HW keypad scan)
-            // this algorithm favors the pressed button with the lowest number
+            // 扫描逻辑按键输入(硬件按键扫描的结果),
+            // 该算法优先选择编号最小的被按下按键
             for(int i = 0; i < BUTTON_NUM; i++)
             {
                 if(UiDriver_IsButtonPressed(i))
                 {
-                    // Change state to clicked
+                    // 将状态更改为已单击
                     ks.button_id      = i;
                     ks.button_pressed = true;
                     ks.button_released    = 0;
@@ -2863,47 +3145,47 @@ void UiDriver_KeyboardProcessOldClicks()
                     ks.debounce_check_complete    = 0;
                     ks.press_hold         = 0;
                     //printf("button_pressed %02x\n\r",ks.button_id);
-                    // Exit, we process just one click at a time
+                    // 退出；每次仅处理一次点击
                     break;
                 }
             }
         }
         else if((ks.debounce_time >= BUTTON_PRESS_DEBOUNCE) && (!ks.debounce_check_complete))
         {
-            if(UiDriver_IsButtonPressed(ks.button_id))        // button still pressed?
+            if(UiDriver_IsButtonPressed(ks.button_id))        // 按键仍被按下?
             {
-                ks.button_just_pressed = 1; // yes!
-                ks.debounce_check_complete = 1; // indicate that the debounce check was completed
+                ks.button_just_pressed = 1; // 是!
+                ks.debounce_check_complete = 1; // 指示去抖检查已完成
             }
             else
             {
-                ks.button_pressed = false;          // debounce incomplete, button released - cancel detection
+                ks.button_pressed = false;          // 去抖未完成,按键已释放 - 取消检测
             }
         }
-        else if((ks.debounce_time >= BUTTON_HOLD_TIME) && (!ks.press_hold))     // press-and-hold processing
+        else if((ks.debounce_time >= BUTTON_HOLD_TIME) && (!ks.press_hold))     // 按住(长按)处理
         {
-            ks.button_processed = 1;                      // indicate that a button was processed
-            ks.button_just_pressed = 0;                   // clear this flag so that the release (below) won't be detected
+            ks.button_processed = 1;                      // 指示按键已被处理
+            ks.button_just_pressed = 0;                   // 清除此标志,使下面的释放不会被检测到
             ks.press_hold = 1;
-            press_hold_release_delay = PRESS_HOLD_RELEASE_DELAY_TIME; // Set up a bit of delay for when press-and-hold is released
+            press_hold_release_delay = PRESS_HOLD_RELEASE_DELAY_TIME; // 为按住释放后设置一点延时
         }
-        else if(ks.press_hold && (!UiDriver_IsButtonPressed(ks.button_id)))     // was there a press-and-hold and the button is now released?
+        else if(ks.press_hold && (!UiDriver_IsButtonPressed(ks.button_id)))     // 曾经按住且现在按键已释放?
         {
-            if(press_hold_release_delay)                  // press-and-hold delay expired?
+            if(press_hold_release_delay)                  // 按住延时已到期?
             {
-                press_hold_release_delay--;                 // no - continue counting down before cancelling "press-and-hold" mode
+                press_hold_release_delay--;                 // 否 - 在取消"按住"模式之前继续倒计时
             }
-            else                              // Press-and-hold mode time expired!
+            else                              // 按住模式的延时已到!
             {
-                ks.button_pressed = 0;          // reset and exit press-and-hold mode, this to prevent extraneous button-presses when using multiple buttons
+                ks.button_pressed = 0;          // 复位并退出按住模式,以防使用多个按键时出现多余的按键按下
                 ks.button_released = 0;
                 ks.press_hold = 0;
                 ks.button_just_pressed = 0;
             }
         }
-        else if(!UiDriver_IsButtonPressed(ks.button_id) && (!ks.press_hold))        // button released and had been debounced?
+        else if(!UiDriver_IsButtonPressed(ks.button_id) && (!ks.press_hold))        // 按键已释放且已完成去抖?
         {
-            // Change state from click to released, and processing flag on - if the button had been held down adequately
+            // 如果按键已被充分按住,则将状态从单击改为已释放,并置位处理标志
             ks.button_pressed     = 0;
             ks.button_released    = 1;
             ks.button_processed   = 1;
@@ -2911,12 +3193,12 @@ void UiDriver_KeyboardProcessOldClicks()
             //printf("button_released %02x\n\r",ks.button_id);
         }
         //
-        // Handle press-and-hold tuning step adjustment
+        // 处理按住调谐步进调整
         //
-        if((ts.tune_step != STEP_PRESS_OFF) && (!ks.press_hold))     // are we in press-and-hold step size mode and did the button get released?
+        if((ts.tune_step != STEP_PRESS_OFF) && (!ks.press_hold))     // 我们处于按住步进模式且按键已被释放?
         {
-            ts.tune_step = STEP_PRESS_OFF;                        // yes, cancel offset
-            df.selected_idx = ts.tune_step_idx_holder;            // restore previous setting
+            ts.tune_step = STEP_PRESS_OFF;                        // 是,取消偏移
+            df.selected_idx = ts.tune_step_idx_holder;            // 恢复先前的设置
             df.tuning_step    = tune_steps[df.selected_idx];
             UiDriver_DisplayFreqStepSize();
         }
@@ -2925,6 +3207,10 @@ void UiDriver_KeyboardProcessOldClicks()
 
 
 
+
+/**
+ * @brief 收发状态(TRX 状态机状态)
+ */
 enum TRX_States_t
 {
 	TRX_STATE_TX_TO_RX,
@@ -2933,11 +3219,16 @@ enum TRX_States_t
 	TRX_STATE_TX,
 };
 
+
+/**
+ * @brief 接收/发射状态切换时的 UI 更新
+ * @param state 目标 TRX 状态
+ */
 static void UiDriver_TxRxUiSwitch(enum TRX_States_t state)
 {
-	static uchar enc_one_mode =     ENC_ONE_MODE_AUDIO_GAIN;  // stores modes of encoder when we enter TX
-	static uchar enc_two_mode =     ENC_TWO_MODE_RF_GAIN;    // stores modes of encoder when we enter TX
-	static uchar enc_three_mode =   ENC_THREE_MODE_CW_SPEED;    // stores modes of encoder when we enter TX
+	static uchar enc_one_mode =     ENC_ONE_MODE_AUDIO_GAIN;  // 进入发射时保存编码器的模式
+	static uchar enc_two_mode =     ENC_TWO_MODE_RF_GAIN;    // 进入发射时保存编码器的模式
+	static uchar enc_three_mode =   ENC_THREE_MODE_CW_SPEED;    // 进入发射时保存编码器的模式
 
 
 	{
@@ -2947,15 +3238,15 @@ static void UiDriver_TxRxUiSwitch(enum TRX_States_t state)
 			UiDriver_DeleteSMeterLabels();
 			UiDriver_DrawPowerMeterLabels();
 
-			if((ts.flags1 & FLAGS1_TX_AUTOSWITCH_UI_DISABLE) == false)                // If auto-switch on TX/RX is enabled
+			if((ts.flags1 & FLAGS1_TX_AUTOSWITCH_UI_DISABLE) == false)                // 如果启用了发射/接收自动切换
 			{
-				// change display related to encoder one to TX mode (e.g. Sidetone gain or Compression level)
+				// 将与编码器一相关的显示更改为发射模式(例如侧音增益或压缩电平)
 				enc_one_mode = ts.enc_one_mode;
 				enc_two_mode = ts.enc_two_mode;
 				enc_three_mode = ts.enc_thr_mode;
 
-				// we reconfigure the encoders according to the currently selected mode
-				// for now this is only relevant for CW
+				// 我们根据当前选择的模式重新配置编码器,
+				// 目前这仅与 CW 相关
 				if (ts.dmod_mode == DEMOD_CW)
 				{
 					ts.enc_one_mode = ENC_ONE_MODE_ST_GAIN;
@@ -2966,18 +3257,18 @@ static void UiDriver_TxRxUiSwitch(enum TRX_States_t state)
 					ts.enc_one_mode = ENC_ONE_MODE_ST_GAIN;
 					ts.enc_thr_mode = ENC_THREE_MODE_PSK_SPEED;
 				}
-				else // for all other modes we activate the compressor setting and input gain control
+				else // 对于所有其他模式,我们激活压缩器设置和输入增益控制
 				{
 					ts.enc_one_mode = ENC_ONE_MODE_CMP_LEVEL;
 					ts.enc_thr_mode = ENC_THREE_MODE_INPUT_CTRL;
 				}
 			}
 
-			// force redisplay of Encoder boxes and values
+			// 强制重新显示编码器框和数值
 			UiDriver_RefreshEncoderDisplay();
 
-			// if there is a need to tell the operator something related to
-			// the tx mode (such as PA not configured correctly) we do this now.
+			// 如果需要向操作员提示与发射模式相关的信息
+			// (例如 PA 未正确配置),我们在此时执行。
 			UiDriver_ShowTxErrorMessages();
 		}
 		else if (state == TRX_STATE_TX_TO_RX)
@@ -2985,46 +3276,46 @@ static void UiDriver_TxRxUiSwitch(enum TRX_States_t state)
 
 			UiDriver_DeleteSMeterLabels();
 			UiDriver_DrawSMeterLabels();
-			if((ts.flags1 & FLAGS1_TX_AUTOSWITCH_UI_DISABLE) == false)                // If auto-switch on TX/RX is enabled
+			if((ts.flags1 & FLAGS1_TX_AUTOSWITCH_UI_DISABLE) == false)                // 如果启用了发射/接收自动切换
 			{
 				ts.enc_one_mode = enc_one_mode;
 				ts.enc_two_mode = enc_two_mode;
 				ts.enc_thr_mode = enc_three_mode;
 			}
 
-			// force redisplay of Encoder boxes and values
+			// 强制重新显示编码器框和数值
 			UiDriver_RefreshEncoderDisplay();
 		}
 	}
 
-	UiDriver_UpdateBtmMeter(0,0);        // clear bottom meter of any outstanding indication when going back to RX
-	if((ts.menu_mode))              // update menu when we are (or WERE) in MENU mode
+	UiDriver_UpdateBtmMeter(0,0);        // 返回接收时清除底部表上的所有残留指示
+	if((ts.menu_mode))              // 当我们处于(或曾处于)菜单模式时更新菜单
 	{
 		UiMenu_RenderMenu(MENU_RENDER_ONLY);
 	}
 }
 
 /**
- * adjust volume and return to RX from TX and other time-related functions,
- * has to be called regularly
+ * @brief 调整音量、从发射返回接收以及其他与时间相关的功能,
+ * 必须定期调用
  */
 static void UiDriver_TimeScheduler()
 {
 	static bool	 audio_spkr_volume_update_request = true;
 	static bool  audio_spkr_delayed_unmute_active = false;
 
-	static bool old_squelch = 0;	// used to detect change-of-state of squelch
-	static bool old_tone_det = 0;	// used to detect change-of-state of tone decoder
-	static bool old_tone_det_enable = 0;	// used to detect change-of-state of tone decoder enabling
-	static bool old_burst_active = 0;		// used to detect state of change of tone burst generator
+	static bool old_squelch = 0;	// 用于检测静噪状态变化
+	static bool old_tone_det = 0;	// 用于检测音调解码器状态变化
+	static bool old_tone_det_enable = 0;	// 用于检测音调解码器启用状态变化
+	static bool old_burst_active = 0;		// 用于检测亚音突发发生器状态变化
 	static bool startup_done_flag = 0;
-	static enum TRX_States_t last_state = TRX_STATE_RX; // we assume everything is
+	static enum TRX_States_t last_state = TRX_STATE_RX; // 我们假定一切均
 	enum TRX_States_t state;
 
 
 
-	// let us figure out if we are in a stable state or if this
-	// is the first run after a mode change
+	// 让我们判断当前是否处于稳定状态,
+	// 或者这是模式切换后的首次运行
 	if (ts.txrx_mode == TRX_MODE_TX)
 	{
 		if (last_state != TRX_STATE_TX)
@@ -3051,7 +3342,7 @@ static void UiDriver_TimeScheduler()
 	}
 
 
-	/*** RX MODE ***/
+	/*** 接收模式 ***/
 	if(ts.txrx_mode == TRX_MODE_RX)
 	{
 		if (state == TRX_STATE_TX_TO_RX)
@@ -3059,7 +3350,7 @@ static void UiDriver_TimeScheduler()
 			audio_spkr_delayed_unmute_active = true;
 		}
 
-		if(audio_spkr_delayed_unmute_active  && ts.audio_spkr_unmute_delay_count == 0)	 	// did timer hit zero
+		if(audio_spkr_delayed_unmute_active  && ts.audio_spkr_unmute_delay_count == 0)	 	// 定时器是否已归零
 		{
 			audio_spkr_delayed_unmute_active = false;
 			audio_spkr_volume_update_request = true;
@@ -3070,114 +3361,114 @@ static void UiDriver_TimeScheduler()
 		audio_spkr_volume_update_request |= ts.rx_gain[RX_AUDIO_SPKR].value != ts.rx_gain[RX_AUDIO_SPKR].value_old;
 
 
-		if( audio_spkr_volume_update_request)	 	// in normal mode - calculate volume normally
+		if( audio_spkr_volume_update_request)	 	// 正常模式下 - 正常计算音量
 		{
 
 			ts.rx_gain[RX_AUDIO_SPKR].value_old = ts.rx_gain[RX_AUDIO_SPKR].value;
-			ts.rx_gain[RX_AUDIO_SPKR].active_value = 1;		// software gain not active - set to unity
-			if(ts.rx_gain[RX_AUDIO_SPKR].value <= CODEC_SPEAKER_MAX_VOLUME)  				// Note:  Gain > 16 adjusted in audio_driver.c via software
+			ts.rx_gain[RX_AUDIO_SPKR].active_value = 1;		// 软件增益未激活 - 设为单位增益
+			if(ts.rx_gain[RX_AUDIO_SPKR].value <= CODEC_SPEAKER_MAX_VOLUME)  				// 注意:增益 > 16 时在 audio_driver.c 中通过软件调整
 			{
 				Codec_VolumeSpkr((ts.rx_gain[RX_AUDIO_SPKR].value));
 
 			}
-			else  	// are we in the "software amplification" range?
+			else  	// 我们是否处于"软件放大"范围?
 			{
-				Codec_VolumeSpkr(CODEC_SPEAKER_MAX_VOLUME);		// set to fixed "maximum" gain
-				ts.rx_gain[RX_AUDIO_SPKR].active_value = (((float32_t)ts.rx_gain[RX_AUDIO_SPKR].value)/2.5)-5.35;	// to float
+				Codec_VolumeSpkr(CODEC_SPEAKER_MAX_VOLUME);		// 设置为固定的"最大"增益
+				ts.rx_gain[RX_AUDIO_SPKR].active_value = (((float32_t)ts.rx_gain[RX_AUDIO_SPKR].value)/2.5)-5.35;	// 转换为浮点数
 			}
 
 			audio_spkr_volume_update_request = false;
 		}
 
-		// update the on-screen indicator of squelch/tone detection (the "FM" mode text) if there is a change of state of squelch/tone detection
+		// 如果静噪/亚音检测状态发生变化,则更新屏幕上的静噪/亚音检测指示("FM"模式文本)
 		if((old_squelch != ads.fm_conf.squelched)
 				|| (old_tone_det != ads.fm_conf.subaudible_tone_detected)
-				|| (old_tone_det_enable != (bool)ts.fm_subaudible_tone_det_select))       // did the squelch or tone detect state just change?
+				|| (old_tone_det_enable != (bool)ts.fm_subaudible_tone_det_select))       // 静噪或亚音检测状态是否刚刚发生变化?
 		{
 
-			UiDriver_DisplayDemodMode();                           // yes - update on-screen indicator to show that squelch is open/closed
+			UiDriver_DisplayDemodMode();                           // 是 - 更新屏幕指示以显示静噪打开/关闭
 			old_squelch = ads.fm_conf.squelched;
 			old_tone_det = ads.fm_conf.subaudible_tone_detected;
 			old_tone_det_enable = (bool)ts.fm_subaudible_tone_det_select;
 		}
 	}
 
-	/*** TX MODE ONLY ***/
+	/*** 仅发射模式 ***/
 	if(ts.txrx_mode == TRX_MODE_TX)
 	{
 
 		if((state == TRX_STATE_RX_TO_TX))
 		{
-			// we just switched to TX
-			if((ts.dmod_mode != DEMOD_CW))        // did we just enter TX mode in voice mode?
+			// 我们刚切换到发射
+			if((ts.dmod_mode != DEMOD_CW))        // 我们是否刚以语音模式进入发射模式?
 			{
-				ads.alc_val = 1;    // re-init AGC value
-				ads.peak_audio = 0; // clear peak reading of audio meter
+				ads.alc_val = 1;    // 重新初始化 AGC 值
+				ads.peak_audio = 0; // 清除音频表的峰值读数
 			}
 		}
 
 
-		// Has the timing for the tone burst expired?
+		// 亚音突发的定时是否已到期?
 		if(ts.sysclock > ts.fm_tone_burst_timing)
 		{
-			ads.fm_conf.tone_burst_active = 0;               // yes, turn the tone off
+			ads.fm_conf.tone_burst_active = 0;               // 是,关闭亚音
 		}
 
-		if(ads.fm_conf.tone_burst_active != old_burst_active)       // did the squelch or tone detect state just change?
+		if(ads.fm_conf.tone_burst_active != old_burst_active)       // 静噪或亚音检测状态是否刚刚发生变化?
 		{
-			UiDriver_DisplayDemodMode();                           // yes - update on-screen indicator to show that tone burst is on/off
+			UiDriver_DisplayDemodMode();                           // 是 - 更新屏幕指示以显示亚音突发开/关
 			old_burst_active = ads.fm_conf.tone_burst_active;
 		}
 	}
 
-	/*** TX+RX STATE CHANGE ONLY ***/
-	// if we do change modes, some visuals need an update
+	/*** 仅发射+接收状态切换 ***/
+	// 如果我们切换了模式,部分视觉元素需要更新
 	if(state == TRX_STATE_RX_TO_TX || state == TRX_STATE_TX_TO_RX)
 	{
-		// now update display according to the changed state
+		// 现在根据变化的状态更新显示
 		UiDriver_TxRxUiSwitch(state);
 	}
 
-	/*** ALWAYS ***/
+	/*** 始终执行 ***/
 	UiDriver_LcdBlankingProcessTimer();
 
 
-	// This delays the start-up of the DSP for several seconds to minimize the likelihood that the LMS function will get "jammed"
-	// and stop working.
+	// 这将 DSP 的启动延迟几秒,以最大程度降低 LMS 功能被"卡住"
+	// 并停止工作的可能性。
 
-	/*** ONCE AFTER STARTUP DELAY ***/
-	if( startup_done_flag == false && (ts.sysclock > DSP_STARTUP_DELAY))       // has it been long enough after startup?
+	/*** 启动延时后仅执行一次 ***/
+	if( startup_done_flag == false && (ts.sysclock > DSP_STARTUP_DELAY))       // 启动后是否已经过了足够长的时间?
 	{
-		startup_done_flag = true;                  // set flag so that we do this only once
+		startup_done_flag = true;                  // 置位标志以确保此操作仅执行一次
 
 		UiDriver_DisplayEncoderTwoMode();
 
-		audio_spkr_volume_update_request = 1;      // set unmute flag to force audio to be un-muted - just in case it starts up muted!
-		Codec_MuteDAC(false);                      // make sure that audio is un-muted
+		audio_spkr_volume_update_request = 1;      // 置位取消静音标志以强制取消音频静音 - 以防启动时处于静音状态!
+		Codec_MuteDAC(false);                      // 确保取消音频静音
 	}
 }
 
 
 /*
- * Tells you which SSB Demod Mode is the preferred one for a given frequency in Hertz
+ * 告知给定频率(赫兹)下首选的 SSB 解调模式
  */
-//*----------------------------------------------------------------------------
-//* Function Name       : UiDriverChangeDemodMode
-//* Object              : change demodulator mode
-//* Input Parameters    : "noskip", if TRUE, disabled modes are to be included
-//* Output Parameters   :
-//* Functions called    :
-//*----------------------------------------------------------------------------
+/**
+ * @brief 更改解调器模式
+ * @param new_mode 新的解调模式;内部参数 "noskip" 为 TRUE 时包含已禁用的模式
+ */
 
 /**
- * This function is responsible for make the changes to the UI layout
- * as required for a give new mode, such as enabling the right set of encoder boxes etc.
+ * @brief 本函数负责按给定的新模式对 UI 布局进行所需的更改,
+ * 例如启用正确的编码器框组合等。
  */
 typedef struct
 {
 	int16_t encoder_modes[3];
 } encoder_mode_store_t;
 
+/**
+ * @brief 函数：执行相关界面驱动操作
+ */
 void UiDriver_SetDemodMode(uint8_t new_mode)
 {
 	RadioManagement_SetDemodMode(new_mode);
@@ -3244,9 +3535,14 @@ void UiDriver_SetDemodMode(uint8_t new_mode)
 	UiDriver_UpdateDisplayAfterParamChange();
 }
 
+
+/**
+ * @brief 切换到下一个解调模式
+ * @param select_alternative_mode 为 true 时选择备用模式序列中的下一个
+ */
 static void UiDriver_ChangeToNextDemodMode(bool select_alternative_mode)
 {
-	uint8_t new_mode = ts.dmod_mode;	// copy to local, so IRQ is not affected
+	uint8_t new_mode = ts.dmod_mode;	// 复制到局部变量,避免影响中断
 	if (select_alternative_mode)
 	{
 		new_mode = RadioManagement_NextAlternativeDemodMode(new_mode);
@@ -3256,16 +3552,16 @@ static void UiDriver_ChangeToNextDemodMode(bool select_alternative_mode)
 		new_mode = RadioManagement_NextNormalDemodMode(new_mode);
 	}
 
-	// TODO: We call this always, since we may have switched sidebands or the digital mode
-	// if we would remember that, we would decide if to call this.
+	// TODO: 由于可能切换了边带或数字模式,我们始终调用此函数;
+	// 如果能记住是否切换了,就可以决定是否调用。
 	UiDriver_SetDemodMode(new_mode);
 }
 
 /**
- * @brief band memory switch. Sets VFO to use the values of specified band memory. Does not store "old" values.
+ * @brief 切换频段内存。设置 VFO 使用指定频段内存的值。不保存"旧"值。
  *
- * @param vfo_sel	which VFO A/B to use
- * @param new_band_index
+ * @param vfo_sel	使用的 VFO A/B
+ * @param new_band_index 新的频段索引
  */
 void UiDriver_SelectBandMemory(uint16_t vfo_sel, uint8_t new_band_index)
 {
@@ -3274,8 +3570,8 @@ void UiDriver_SelectBandMemory(uint16_t vfo_sel, uint8_t new_band_index)
 			return;
 		}
 
-		// TODO: There is a strong similarity to code in UiDriverProcessFunctionKeyClick around line 2053
-		df.tune_new = vfo[vfo_sel].band[new_band_index].dial_value;	// Load value from VFO
+		// TODO: 与 UiDriverProcessFunctionKeyClick 中约第 2053 行的代码非常相似
+		df.tune_new = vfo[vfo_sel].band[new_band_index].dial_value;	// 从 VFO 加载值
 
 		bool new_lsb = RadioManagement_CalculateCWSidebandMode();
 
@@ -3285,46 +3581,46 @@ void UiDriver_SelectBandMemory(uint16_t vfo_sel, uint8_t new_band_index)
 		bool isNewDigitalMode = ts.digital_mode != new_digital_mode && new_dmod_mode == DEMOD_DIGI;
 
 
-		// we need to mute here since changing bands may cause audible click/pops
+		// 由于切换频段可能产生可闻的咔哒/噗声,此处需要静音
 		RadioManagement_MuteTemporarilyRxAudio();
 
 		ts.digital_mode = new_digital_mode;
 
 		if(ts.dmod_mode != new_dmod_mode || (new_dmod_mode == DEMOD_CW && ts.cw_lsb != new_lsb) || isNewDigitalMode)
 		{
-			// Update mode
+			// 更新模式
 			ts.cw_lsb = new_lsb;
 			RadioManagement_SetDemodMode(new_dmod_mode);
 		}
 
-		// Finally update public flag by setting the
-		// appropriate bandInfo
+		// 最后通过设置相应的 bandInfo 来更新
+		// 对外公开标志
 		ts.band = RadioManagement_GetBandInfo(new_band_index);
 
-		UiDriver_UpdateDisplayAfterParamChange();    // because mode/filter may have changed
-		UiVk_Redraw();		//virtual keypads call (refresh purpose)
+		UiDriver_UpdateDisplayAfterParamChange();    // 因为模式/滤波器可能已改变
+		UiVk_Redraw();		//调用虚拟键盘(用于刷新)
 }
 
 /**
- * @brief initiate band change.
- * @param is_up select the next higher band, otherwise go to the next lower band
+ * @brief 发起频段切换。
+ * @param is_up 选择下一个更高的频段,否则切换到下一个更低的频段
  */
 static void UiDriver_ChangeBand(bool is_up)
 {
 
-	// Do not allow band change during TX
+	// 发射期间不允许切换频段
 	if(ts.txrx_mode != TRX_MODE_TX)
 	{
 
 		vfo_name_t vfo_sel = get_active_vfo();
 
-		uint8_t curr_band_index = ts.band->band_mode; // index in band table of currently selected band
+		uint8_t curr_band_index = ts.band->band_mode; // 当前所选频段在频段表中的索引
 
 
-		// Save old band values
+		// 保存旧频段值
 		if(curr_band_index < (MAX_BANDS) && ts.cat_band_index == 255)
 		{
-			// Save dial, but only if we are not in "CAT mode"
+			// 保存拨盘值,但仅在不处于"CAT 模式"时
 			vfo[vfo_sel].band[curr_band_index].dial_value = df.tune_old;
 			vfo[vfo_sel].band[curr_band_index].decod_mode = ts.dmod_mode;
 			vfo[vfo_sel].band[curr_band_index].digital_mode = ts.digital_mode;
@@ -3334,18 +3630,18 @@ static void UiDriver_ChangeBand(bool is_up)
 			ts.cat_band_index = 255;
 		}
 
-		uint8_t   new_band_index = curr_band_index;     // index of the new selected band
-		// in case of no other band enabled, we stay in this band
+		uint8_t   new_band_index = curr_band_index;     // 新选频段的索引
+		// 如果没有启用其他频段,则保持在当前频段
 
-		// we start checking the index following (is_up) or preceding (!is_up) the current one
-		// until we reach an enabled band
+		// 从当前频段的后一个(is_up)或前一个(!is_up)索引开始检查,
+		// 直到找到已启用的频段
 		for (int idx  = 1; idx <= MAX_BANDS; idx++)
 		{
 		    uint32_t test_idx = (curr_band_index + ((is_up == true) ? idx : (MAX_BANDS-idx)))% MAX_BANDS;
 		    if (band_enabled[test_idx])
 		    {
 		        new_band_index = test_idx;
-		        break; // we found the first enabled band following the current one
+		        break; // 找到当前频段之后第一个已启用的频段
 		    }
 		}
 
@@ -3355,16 +3651,16 @@ static void UiDriver_ChangeBand(bool is_up)
 
 
 /**
- * @brief Read out the changes in the frequency encoder and initiate frequency change by setting a global variable.
+ * @brief 读取频率编码器的变化,并通过设置全局变量发起频率变更。
  *
- * @returns true if a frequency change was detected and a new tuning frequency was set in a global variable.
+ * @return 检测到频率变更并已在全局变量中设置新调谐频率时返回 true。
  */
 static bool UiDriver_CheckFrequencyEncoder()
 {
 	int 		pot_diff;
 	bool		retval = false;
 	int		enc_multiplier;
-	static float 	enc_speed_avg = 0.0;  //keeps the averaged encoder speed
+	static float 	enc_speed_avg = 0.0;  //保存平均后的编码器速度
 	int		delta_t, enc_speed;
 
 	pot_diff = UiDriverEncoderRead(ENCFREQ);
@@ -3372,10 +3668,10 @@ static bool UiDriver_CheckFrequencyEncoder()
 
 	if (pot_diff != 0)
 	{
-		delta_t = ts.audio_int_counter;  // get ticker difference since last enc. change
-		ts.audio_int_counter = 0;		 //reset tick counter
+		delta_t = ts.audio_int_counter;  // 获取自上次编码器变化以来的节拍差
+		ts.audio_int_counter = 0;		 //复位节拍计数器
 
-		UiDriver_LcdBlankingStartTimer();	// calculate/process LCD blanking timing
+		UiDriver_LcdBlankingStartTimer();	// 计算/处理 LCD 熄屏定时
 
 	}
 	if (pot_diff != 0 &&
@@ -3383,86 +3679,86 @@ static bool UiDriver_CheckFrequencyEncoder()
 			&& ks.button_just_pressed == false
 			&& ts.frequency_lock == false)
 	{
-		// allow tuning only if in rx mode, no freq lock,
+		// 仅在接收模式、未锁频时允许调谐,
 		if (delta_t > 300)
 		{
-			enc_speed_avg = 0;    //when leaving speedy turning set avg_speed to 0
+			enc_speed_avg = 0;    //离开快速旋转时将平均速度置 0
 		}
 
-		enc_speed = div(4000,delta_t).quot*pot_diff;  // app. 4000 tics per second -> calc. enc. speed.
+		enc_speed = div(4000,delta_t).quot*pot_diff;  // 约每秒 4000 个节拍 -> 计算编码器速度
 
 		if (enc_speed > 500)
 		{
-			enc_speed = 500;    //limit calculated enc. speed
+			enc_speed = 500;    //限制计算出的编码器速度
 		}
 		if (enc_speed < -500)
 		{
 			enc_speed = -500;
 		}
 
-		enc_speed_avg = 0.1*enc_speed + 0.9*enc_speed_avg; // averaging to smooth encoder speed
+		enc_speed_avg = 0.1*enc_speed + 0.9*enc_speed_avg; // 取平均以平滑编码器速度
 
-		enc_multiplier = 1; //set standard speed
+		enc_multiplier = 1; //设置标准速度
 
-		if (ts.flags1 & FLAGS1_DYN_TUNE_ENABLE)   // check if dynamic tuning has been activated by touchscreen
+		if (ts.flags1 & FLAGS1_DYN_TUNE_ENABLE)   // 检查动态调谐是否已由触摸屏激活
 		{
-		    if (!(ts.expflags1 & EXPFLAGS1_SMOOTH_DYNAMIC_TUNE))        // Smooth dynamic tune is OFF
+		    if (!(ts.expflags1 & EXPFLAGS1_SMOOTH_DYNAMIC_TUNE))        // 平滑动态调谐关闭
 			{
 				if ((enc_speed_avg > 80) || (enc_speed_avg < (-80)))
 				{
-					enc_multiplier = 10;    // turning medium speed -> increase speed by 10
+					enc_multiplier = 10;    // 中速旋转 -> 速度提高 10 倍
 				}
 
 				if ((enc_speed_avg > 160) || (enc_speed_avg < (-160)))
 				{
-					enc_multiplier = 40;    //turning fast speed -> increase speed by 100
+					enc_multiplier = 40;    //快速旋转 -> 速度提高 100 倍
 				}
 
 				if ((enc_speed_avg > 300) || (enc_speed_avg < (-300)))
 				{
-					enc_multiplier = 100;    //turning fast speed -> increase speed by 100
+					enc_multiplier = 100;    //快速旋转 -> 速度提高 100 倍
 				}
 			}
             else
             {
                 if      ((enc_speed_avg > 350) || (enc_speed_avg < (-350)))
                 {
-                    enc_multiplier = 100;    // turning medium speed -> increase speed by 100
+                    enc_multiplier = 100;    // 中速旋转 -> 速度提高 100 倍
                 }
                 else if ((enc_speed_avg > 250) || (enc_speed_avg < (-250)))
                 {
-                    enc_multiplier =  50;    //turning fast speed -> increase speed by 50
+                    enc_multiplier =  50;    //快速旋转 -> 速度提高 50 倍
                 }
                 else if ((enc_speed_avg > 180) || (enc_speed_avg < (-180)))
                 {
-                    enc_multiplier =  12;    //turning fast speed -> increase speed by 12
+                    enc_multiplier =  12;    //快速旋转 -> 速度提高 12 倍
                 }
                 else if ((enc_speed_avg >  90) || (enc_speed_avg < (- 90)))
                 {
-                    enc_multiplier =   6;    //turning fast speed -> increase speed by 6
+                    enc_multiplier =   6;    //快速旋转 -> 速度提高 6 倍
                 }
                 else if ((enc_speed_avg >  45) || (enc_speed_avg < (- 45)))
                 {
-                    enc_multiplier =   3;    //turning fast speed -> increase speed by 3
+                    enc_multiplier =   3;    //快速旋转 -> 速度提高 3 倍
                 }
                 else if ((enc_speed_avg >  30) || (enc_speed_avg < (- 30)))
                 {
-                    enc_multiplier =   2;    //turning fast speed -> increase speed by 2
+                    enc_multiplier =   2;    //快速旋转 -> 速度提高 2 倍
                 }
 			}
 
 			if ((df.tuning_step == 10000) && (enc_multiplier > 10))
 			{
-				enc_multiplier = 10;    //limit speed to 100000kHz/step
+				enc_multiplier = 10;    //限制速度为 100000kHz/步
 			}
 			if ((df.tuning_step == 100000) && (enc_multiplier > 1))
 			{
-				enc_multiplier = 1;    //limit speed to 100000kHz/step
+				enc_multiplier = 1;    //限制速度为 100000kHz/步
 			}
 		}
 
 
-		// Finally convert to frequency incr/decr
+		// 最后转换为频率增/减量
 		const uint32_t frequency_delta = df.tuning_step * enc_multiplier;
 		bool frequency_limited = false;
 
@@ -3479,7 +3775,7 @@ static bool UiDriver_CheckFrequencyEncoder()
 				df.tune_new += frequency_delta;
 			}
 			//itoa(enc_speed,num,6);
-			//UiSpectrumClearDisplay();			// clear display under spectrum scope
+			//UiSpectrumClearDisplay();			// 清除频谱示波下方的显示
 			//UiLcdHy28_PrintText(110,156,num,Cyan,Black,0);
 		}
 		else
@@ -3497,7 +3793,7 @@ static bool UiDriver_CheckFrequencyEncoder()
 
 		if (enc_multiplier != 1 && !frequency_limited)
 		{
-			df.tune_new = enc_multiplier*df.tuning_step * div((df.tune_new),enc_multiplier*df.tuning_step).quot;    // keep last digit to zero
+			df.tune_new = enc_multiplier*df.tuning_step * div((df.tune_new),enc_multiplier*df.tuning_step).quot;    // 保持末位数字为零
 		}
 
 		retval = true;
@@ -3507,13 +3803,9 @@ static bool UiDriver_CheckFrequencyEncoder()
 
 
 
-//*----------------------------------------------------------------------------
-//* Function Name       : UiDriverCheckEncoderOne
-//* Object              :
-//* Input Parameters    :
-//* Output Parameters   :
-//* Functions called    :
-//*----------------------------------------------------------------------------
+/**
+ * @brief 检查编码器一的变化并执行相应操作
+ */
 static void UiDriver_CheckEncoderOne()
 {
 	int32_t pot_diff = UiDriverEncoderRead(ENC1);
@@ -3522,17 +3814,17 @@ static void UiDriver_CheckEncoderOne()
 	{
 		int8_t pot_diff_step = pot_diff < 0?-1:1;
 
-		UiDriver_LcdBlankingStartTimer();	// calculate/process LCD blanking timing
-		// Take appropriate action
+		UiDriver_LcdBlankingStartTimer();	// 计算/处理 LCD 熄屏定时
+		// 采取相应操作
 		switch(ts.enc_one_mode)
 		{
 		case ENC_ONE_MODE_RTTY_SPEED:
-			// Convert to Audio Gain incr/decr
+			// 转换为音频增益增/减
 			rtty_ctrl_config.speed_idx = change_and_limit_int(rtty_ctrl_config.speed_idx,pot_diff_step,0,RTTY_SPEED_NUM-1);
 			Rtty_Modem_Init(ts.samp_rate);
 			UiDriver_DisplayRttySpeed(true);
 			break;
-			// Update audio volume
+			// 更新音频音量
 		case ENC_ONE_MODE_AUDIO_GAIN:
 			ts.rx_gain[RX_AUDIO_SPKR].value = change_and_limit_uint(ts.rx_gain[RX_AUDIO_SPKR].value,pot_diff_step,0,ts.rx_gain[RX_AUDIO_SPKR].max);
 			UiDriver_DisplayAfGain(1);
@@ -3540,9 +3832,9 @@ static void UiDriver_CheckEncoderOne()
 		case ENC_ONE_MODE_ST_GAIN:
 			ts.cw_sidetone_gain = change_and_limit_uint(ts.cw_sidetone_gain,pot_diff_step,0,SIDETONE_MAX_GAIN);
 
-			// we only set a side tone if it would have an effect in the current mode
-			// TODO: Should we even disable changes or at least display the box differently if  side tone is not support in currently
-			// active mode?
+			// 仅当当前模式中侧音设置会产生效果时才进行设置
+            // TODO: 如果当前模式不支持侧音，是否应禁用更改，或以不同方式显示该框？
+            // 当前模式中侧音不受支持。
 			if (RadioManagement_UsesTxSidetone())
 			{
 			    Codec_TxSidetoneSetgain(ts.txrx_mode);
@@ -3551,8 +3843,8 @@ static void UiDriver_CheckEncoderOne()
 			break;
 		case ENC_ONE_MODE_CMP_LEVEL:
 			ts.tx_comp_level = change_and_limit_int(ts.tx_comp_level,pot_diff_step,TX_AUDIO_COMPRESSION_MIN,TX_AUDIO_COMPRESSION_MAX);
-			AudioManagement_CalcTxCompLevel();		// calculate values for selection compression level
-			UiDriver_DisplayCmpLevel(true);	// update on-screen display
+			AudioManagement_CalcTxCompLevel();		// 计算压缩等级选择所需的数值
+			UiDriver_DisplayCmpLevel(true);	// 更新屏幕显示
 			break;
 		default:
 			break;
@@ -3567,13 +3859,16 @@ static void UiDriver_CheckEncoderOne()
 //* Output Parameters   :
 //* Functions called    :
 //*----------------------------------------------------------------------------
+/**
+ * @brief 函数：执行相关界面驱动操作
+ */
 static void UiDriver_CheckEncoderTwo()
 {
 	int32_t pot_diff = UiDriverEncoderRead(ENC2);
 
 	if (pot_diff != 0)
 	{
-		UiDriver_LcdBlankingStartTimer();	// calculate/process LCD blanking timing
+        UiDriver_LcdBlankingStartTimer();	// 计算/处理 LCD 熄屏计时
 
 		if(ts.menu_mode)
 		{
@@ -3587,78 +3882,78 @@ static void UiDriver_CheckEncoderTwo()
 			if(ts.txrx_mode == TRX_MODE_RX)
 			{
 
-				// dynamic encoder speed , used for notch and peak
-				static float    enc_speed_avg = 0.0;  //keeps the averaged encoder speed
+                // 用于陷波和峰值的动态编码器速度
+                static float    enc_speed_avg = 0.0;  // 保持平均编码器速度
 				int     delta_t, enc_speed;
 				float32_t   enc_multiplier;
 
-				delta_t = ts.audio_int_counter;  // get ticker difference since last enc. change
-				ts.audio_int_counter = 0;        //reset tick counter
+                delta_t = ts.audio_int_counter;  // 获取自上次编码器变化以来的计时差
+                ts.audio_int_counter = 0;        // 重置计时器
 
 				if (delta_t > 300)
 				{
-					enc_speed_avg = 0;    //when leaving speedy turning set avg_speed to 0
+                    enc_speed_avg = 0;    // 离开快速转动时将平均速度设为 0
 				}
 
-				enc_speed = div(4000,delta_t).quot*pot_diff;  // app. 4000 tics per second -> calc. enc. speed.
+                enc_speed = div(4000,delta_t).quot*pot_diff;  // 约每秒 4000 个计时单位 -> 计算编码器速度。
 
 				if (enc_speed > 500)
 				{
-					enc_speed = 500;    //limit calculated enc. speed
+                    enc_speed = 500;    // 限制计算出的编码器速度
 				}
 				if (enc_speed < -500)
 				{
 					enc_speed = -500;
 				}
 
-				enc_speed_avg = 0.1*enc_speed + 0.9*enc_speed_avg; // averaging to smooth encoder speed
+                enc_speed_avg = 0.1*enc_speed + 0.9*enc_speed_avg; // 对速度取平均以平滑编码器
 
-				enc_multiplier = 1; //set standard speed
+                enc_multiplier = 1; // 设置标准速度
 
-				if (!(ts.expflags1 & EXPFLAGS1_SMOOTH_DYNAMIC_TUNE))        // Smooth dynamic tune is OFF
+                if (!(ts.expflags1 & EXPFLAGS1_SMOOTH_DYNAMIC_TUNE))        // 平滑动态调谐已关闭
 				{
 					if ((enc_speed_avg > 80) || (enc_speed_avg < (-80)))
 					{
-						enc_multiplier = 10;    // turning medium speed -> increase speed by 10
-					}
-					if ((enc_speed_avg > 150) || (enc_speed_avg < (-150)))
-					{
-						enc_multiplier = 30;    //turning fast speed -> increase speed by 100
-					}
-					if ((enc_speed_avg > 300) || (enc_speed_avg < (-300)))
-					{
-						enc_multiplier = 100;    //turning fast speed -> increase speed by 100
+                        enc_multiplier = 10;    // 中速转动 -> 速度提高 10 倍
+                    }
+                    if ((enc_speed_avg > 150) || (enc_speed_avg < (-150)))
+                    {
+                        enc_multiplier = 30;    // 快速转动 -> 速度提高 30 倍
+                    }
+                    if ((enc_speed_avg > 300) || (enc_speed_avg < (-300)))
+                    {
+                        enc_multiplier = 100;    // 快速转动 -> 速度提高 100 倍
 					}
 				}
                 else
                 {
                     if      ((enc_speed_avg > 350) || (enc_speed_avg < (-350)))
                     {
-                        enc_multiplier = 100;    // turning medium speed -> increase speed by 100
+                        enc_multiplier = 100;    // 中速转动 -> 速度提高 100 倍
                     }
                     else if ((enc_speed_avg > 250) || (enc_speed_avg < (-250)))
                     {
-                        enc_multiplier =  50;    //turning fast speed -> increase speed by 50
+                        enc_multiplier =  50;    // 快速转动 -> 速度提高 50 倍
                     }
                     else if ((enc_speed_avg > 180) || (enc_speed_avg < (-180)))
                     {
-                        enc_multiplier =  12;    //turning fast speed -> increase speed by 12
+                        enc_multiplier =  12;    // 快速转动 -> 速度提高 12 倍
                     }
                     else if ((enc_speed_avg >  90) || (enc_speed_avg < (- 90)))
                     {
-                        enc_multiplier =   6;    //turning fast speed -> increase speed by 6
+                        enc_multiplier =   6;    // 快速转动 -> 速度提高 6 倍
                     }
                     else if ((enc_speed_avg >  45) || (enc_speed_avg < (- 45)))
                     {
-                        enc_multiplier =   3;    //turning fast speed -> increase speed by 3
+                        enc_multiplier =   3;    // 快速转动 -> 速度提高 3 倍
                     }
                     else if ((enc_speed_avg >  30) || (enc_speed_avg < (- 30)))
                     {
-                        enc_multiplier =   2;    //turning fast speed -> increase speed by 2
+                        enc_multiplier =   2;    // 快速转动 -> 速度提高 2 倍
                     }
 				}
 
-				// used for notch and peak
+                // 用于陷波和峰值
 				float32_t MAX_FREQ = 5000.0;
 
 				if (ts.filters_p->sample_rate_dec == RX_DECIMATION_RATE_24KHZ)
@@ -3680,39 +3975,39 @@ static void UiDriver_CheckEncoderTwo()
 					UiDriver_DisplayRttyShift(1);
 					break;
 				case ENC_TWO_MODE_RF_GAIN:
-					if(ts.dmod_mode != DEMOD_FM)	 	// is this *NOT* FM?  Change RF gain
+                    if(ts.dmod_mode != DEMOD_FM)	 	// 当前不是 FM？更改射频增益
 					{
 
 							agc_wdsp_conf.thresh = change_and_limit_int(agc_wdsp_conf.thresh,pot_diff_step,-20,120);
 							AudioDriver_AgcWdsp_Set();
 					}
-					else	 		// it is FM - change squelch setting
+                    else	 	// 当前为 FM——更改静噪设置
 					{
 						ts.fm_sql_threshold = change_and_limit_uint(ts.fm_sql_threshold,pot_diff_step,0,FM_SQUELCH_MAX);
 					}
 
-					UiDriver_DisplayRfGain(1);    // change on screen
+					UiDriver_DisplayRfGain(1);    // 更新屏幕显示
 					break;
 
-					// Update DSP/NB setting
-				case ENC_TWO_MODE_SIG_PROC:
-						// Signal processor setting
-						// this is AGC setting OR noise blanker setting
-						if(is_dsp_nb()) // noise blanker is active (ts.nb_setting > 0)
+                    // 更新 DSP/NB 设置
+                case ENC_TWO_MODE_SIG_PROC:
+                        // 信号处理器设置
+                        // 这是 AGC 设置或噪声抑制器设置
+                        if(is_dsp_nb()) // 噪声抑制器已启用（ts.nb_setting > 0）
 						{
 							ts.dsp.nb_setting = change_and_limit_uint(ts.dsp.nb_setting,pot_diff_step,0,MAX_NB_SETTING);
 						}
-						else // AGC mode setting
-						{
+                        else // AGC 模式设置
+                        {
 							//                    ts.agc_wdsp.tau_decay = change_and_limit_int(ts.agc_wdsp.tau_decay,pot_diff_step * 100,100,5000);
 							agc_wdsp_conf.mode = change_and_limit_uint(agc_wdsp_conf.mode,pot_diff_step,0,5);
-							agc_wdsp_conf.switch_mode = 1; // set flag, so that mode switching really takes place in AGC_prep
+							agc_wdsp_conf.switch_mode = 1; // 设置标志，以便 AGC_prep 真正执行模式切换
 							AudioDriver_AgcWdsp_Set();
 						}
 					UiDriver_DisplayNoiseBlanker(1);
 					break;
 				case ENC_TWO_MODE_NR:
-					if (is_dsp_nr())        // only allow adjustment if DSP NR is active
+                    if (is_dsp_nr())        // 仅当 DSP 降噪已启用时允许调整
 					{	//
 				    	uint8_t nr_step = DSP_NR_STRENGTH_STEP;
 				    	if(ts.dsp.nr_strength >= 190 || ts.dsp.nr_strength <= 10)
@@ -3731,14 +4026,14 @@ static void UiDriver_CheckEncoderTwo()
 
 						// this causes considerable noise
 						//AudioDriver_SetRxAudioProcessing(ts.dmod_mode, false);
-						// we do this instead
+                        // 改为执行此操作
 					    nr_params.alpha = 0.799 + ((float32_t)ts.dsp.nr_strength / 1000.0);
 					}
 					// Signal processor setting
 					UiDriver_DisplayDSPMode(1);
 					break;
 				case ENC_TWO_MODE_NOTCH_F:
-					if (is_dsp_mnotch())   // notch f is only adjustable when notch is enabled
+                    if (is_dsp_mnotch())   // 仅当陷波已启用时允许调整陷波频率
 					{
 						if(pot_diff < 0)
 						{
@@ -3757,29 +4052,29 @@ static void UiDriver_CheckEncoderTwo()
 						{
 							ts.dsp.notch_frequency = MIN_PEAK_NOTCH_FREQ;
 						}
-						// display notch frequency
-						// set notch filter instance
+						// 显示陷波频率
+                        // 设置陷波滤波器实例
 						AudioDriver_SetProcessingChain(ts.dmod_mode, false);
 						UiDriver_DisplayDSPMode(1);
 					}
 					break;
 				case ENC_TWO_MODE_BASS_GAIN:
 					ts.dsp.bass_gain = change_and_limit_int(ts.dsp.bass_gain,pot_diff_step,MIN_BASS,MAX_BASS);
-					// set filter instance
+                    // 设置滤波器实例
 					AudioDriver_SetProcessingChain(ts.dmod_mode, false);
-					// display bass gain
+					// 显示低音增益
 					UiDriver_DisplayTone(true);
 					break;
 				case ENC_TWO_MODE_TREBLE_GAIN:
 					ts.dsp.treble_gain = change_and_limit_int(ts.dsp.treble_gain,pot_diff_step,MIN_TREBLE,MAX_TREBLE);
-					// set filter instance
+                    // 设置滤波器实例
 					AudioDriver_SetProcessingChain(ts.dmod_mode, false);
-					// display treble gain
+					// 显示高音增益
 					UiDriver_DisplayTone(true);
 					break;
 
 				case ENC_TWO_MODE_PEAK_F:
-					if (is_dsp_mpeak())   // peak f is only adjustable when peak is enabled
+                    if (is_dsp_mpeak())   // 仅当峰值滤波已启用时允许调整峰值频率
 					{
 						if(pot_diff < 0)
 						{
@@ -3797,9 +4092,9 @@ static void UiDriver_CheckEncoderTwo()
 						{
 							ts.dsp.peak_frequency = MIN_PEAK_NOTCH_FREQ;
 						}
-						// set notch filter instance
+                        // 设置陷波滤波器实例
 						AudioDriver_SetProcessingChain(ts.dmod_mode, false);
-						// display peak frequency
+						// 显示峰值频率
 						UiDriver_DisplayDSPMode(1);
 					}
 					break;
@@ -3807,23 +4102,23 @@ static void UiDriver_CheckEncoderTwo()
 					break;
 				}
 			}
-			else { // in TX case only bass & treble gain can be adjusted with encoder TWO
+            else { // 发射时编码器二只能调整低音和高音增益
 
-				// Take appropriate action
+				// 执行相应操作
 				switch(ts.enc_two_mode)
 				{
 				case ENC_TWO_MODE_BASS_GAIN:
 					ts.dsp.tx_bass_gain = change_and_limit_int(ts.dsp.tx_bass_gain,pot_diff_step,MIN_TX_BASS,MAX_TX_BASS);
-					// set filter instance
+                    // 设置滤波器实例
 					AudioDriver_SetProcessingChain(ts.dmod_mode, false);
-					// display bass gain
+					// 显示低音增益
 					UiDriver_DisplayTone(true);
 					break;
 				case ENC_TWO_MODE_TREBLE_GAIN:
 					ts.dsp.tx_treble_gain = change_and_limit_int(ts.dsp.tx_treble_gain,pot_diff_step,MIN_TX_TREBLE,MAX_TX_TREBLE);
-					// set filter instance
+                    // 设置滤波器实例
 					AudioDriver_SetProcessingChain(ts.dmod_mode, false);
-					// display treble gain
+					// 显示高音增益
 					UiDriver_DisplayTone(true);
 					break;
 				default:
@@ -3842,6 +4137,9 @@ static void UiDriver_CheckEncoderTwo()
 //* Output Parameters   :
 //* Functions called    :
 //*----------------------------------------------------------------------------
+/**
+ * @brief 函数：执行相关界面驱动操作
+ */
 static void UiDriver_CheckEncoderThree()
 {
 	int 	pot_diff;
@@ -3853,13 +4151,13 @@ static void UiDriver_CheckEncoderThree()
 	{
 		int8_t pot_diff_step = pot_diff < 0?-1:1;
 
-		UiDriver_LcdBlankingStartTimer();	// calculate/process LCD blanking timing
+        UiDriver_LcdBlankingStartTimer(); // 计算/处理 LCD 熄屏计时
 		if (filter_path_change)
 		{
 			AudioFilter_NextApplicableFilterPath(PATH_ALL_APPLICABLE | (pot_diff < 0?PATH_DOWN:PATH_UP),AudioFilter_GetFilterModeFromDemodMode(ts.dmod_mode),ts.filter_path);
-			// we store the new filter in the current active filter location
-			AudioDriver_SetProcessingChain(ts.dmod_mode, false);
-			// we activate it (in fact the last used one, which is the newly selected one);
+            // 将新滤波器保存到当前活动滤波器位置
+            AudioDriver_SetProcessingChain(ts.dmod_mode, false);
+            // 激活该滤波器（实际上是最后使用的、刚选中的滤波器）；
 
 			UiDriver_UpdateDisplayAfterParamChange();
 		}
@@ -3872,7 +4170,7 @@ static void UiDriver_CheckEncoderThree()
 			// Take appropriate action
 			switch(ts.enc_thr_mode)
 			{
-			// Update RIT value
+            // 更新 RIT 值
 			case ENC_THREE_MODE_RIT:
 				if(ts.txrx_mode == TRX_MODE_RX)
 				{
@@ -3881,15 +4179,15 @@ static void UiDriver_CheckEncoderThree()
 
 					ts.dial_moved = ts.rit_value != old_rit_value;
 
-					// Update RIT
+                    // 更新 RIT
 					UiDriver_DisplayRit(1);
-					// Change frequency
+					// 改变频率
 					UiDriver_FrequencyUpdateLOandDisplay(false);
 				}
 				break;
 				// Keyer speed
 			case ENC_THREE_MODE_CW_SPEED:
-				// Convert to Audio Gain incr/decr
+                // 转换为音频增益增减
 				ts.cw_keyer_speed = change_and_limit_int(ts.cw_keyer_speed,pot_diff_step,CW_KEYER_SPEED_MIN,CW_KEYER_SPEED_MAX);
 				CwGen_SetSpeed();
 				UiDriver_DisplayKeyerSpeed(1);
@@ -3900,9 +4198,9 @@ static void UiDriver_CheckEncoderThree()
 				Psk_Modem_Init(ts.samp_rate);
 				UiDriver_DisplayPskSpeed(true);
 				break;
-				// Update audio volume
+                // 更新音量
 			case ENC_THREE_MODE_INPUT_CTRL:
-				// in voice mode, adjust audio input gain
+				// 语音模式下调整音频输入增益
 			{
 				uint16_t gain_max = ts.tx_audio_source == TX_AUDIO_MIC?MIC_GAIN_MAX:LINE_GAIN_MAX;
 				uint16_t gain_min = ts.tx_audio_source == TX_AUDIO_MIC?MIC_GAIN_MIN:LINE_GAIN_MIN;
@@ -3923,13 +4221,16 @@ static void UiDriver_CheckEncoderThree()
 	}
 }
 
+/**
+ * @brief 函数：执行相关界面驱动操作
+ */
 static bool UiDriver_IsApplicableEncoderOneMode(uint8_t mode)
 {
 	bool retval = true;
 	switch(mode)
 	{
 	case ENC_ONE_MODE_RTTY_SPEED:
-		// only switch to rtty adjustment, if rtty enabled!
+		// 仅在启用 RTTY 时切换到 RTTY 调整
 		retval = is_demod_rtty();
 		break;
 	case ENC_ONE_MODE_ST_GAIN:
@@ -3943,6 +4244,9 @@ static bool UiDriver_IsApplicableEncoderOneMode(uint8_t mode)
 }
 
 
+/**
+ * @brief 函数：执行相关界面驱动操作
+ */
 static void UiDriver_DisplayEncoderOneMode()
 {
 	// upper box
@@ -3961,7 +4265,7 @@ static void UiDriver_DisplayEncoderOneMode()
 		UiDriver_DisplayCmpLevel(1);
 		break;
 	default:
-		// what to display if lower box is not active
+        // 下方框未激活时显示的内容
         if ( RadioManagement_UsesTxSidetone())
         {
             UiDriver_DisplaySidetoneGain( false );
@@ -3977,13 +4281,16 @@ static void UiDriver_DisplayEncoderOneMode()
 	}
 }
 
+/**
+ * @brief 函数：执行相关界面驱动操作
+ */
 static bool UiDriver_IsApplicableEncoderTwoMode(uint8_t mode)
 {
 	bool retval = true;
 	switch(mode)
 	{
 	case ENC_TWO_MODE_RTTY_SHIFT:
-		// only switch to rtty adjustment, if rtty enabled!
+		// 仅在启用 RTTY 时切换到 RTTY 调整
 		retval = is_demod_rtty();
 		break;
 	case ENC_TWO_MODE_NOTCH_F:
@@ -3997,11 +4304,14 @@ static bool UiDriver_IsApplicableEncoderTwoMode(uint8_t mode)
 }
 
 
+/**
+ * @brief 函数：执行相关界面驱动操作
+ */
 static void UiDriver_DisplayEncoderTwoMode()
 {
 
 	uint8_t inactive = ts.menu_mode?0:1;
-	// we use this to disable all active displays once in menu mode
+	// 用于进入菜单模式后禁用所有活动显示
 	switch(ts.enc_two_mode)
 	{
 	case ENC_TWO_MODE_RF_GAIN:
@@ -4045,6 +4355,9 @@ static void UiDriver_DisplayEncoderTwoMode()
 }
 
 
+/**
+ * @brief 函数：执行相关界面驱动操作
+ */
 static bool UiDriver_IsApplicableEncoderThreeMode(uint8_t mode)
 {
 	bool retval = true;
@@ -4065,6 +4378,9 @@ static bool UiDriver_IsApplicableEncoderThreeMode(uint8_t mode)
 }
 
 
+/**
+ * @brief 函数：执行相关界面驱动操作
+ */
 static void UiDriver_DisplayEncoderThreeMode()
 {
 	// upper box
@@ -4083,7 +4399,7 @@ static void UiDriver_DisplayEncoderThreeMode()
 		UiDriver_DisplayLineInModeAndGain(1);
 		break;
 	default:
-		// this defines what is shown if the lower box is not actively selected
+        // 定义下方框未被主动选中时显示的内容
 		if (ts.dmod_mode == DEMOD_CW)
 		{
 			UiDriver_DisplayKeyerSpeed(0);
@@ -4103,12 +4419,12 @@ static void UiDriver_DisplayEncoderThreeMode()
 
 
 /**
- * Handles the execution of the change encoder logic for the 3 encoders
+ * 处理三个编码器的模式切换逻辑
  */
 
 static void UiDriver_ChangeEncoderMode(volatile uint8_t* mode_ptr, uint8_t num_modes, bool (*is_applicable_f)(uint8_t), void(*display_encoder_f)())
 {
-	if(ts.menu_mode == false)   // changes only when not in menu mode
+	if(ts.menu_mode == false)   // 仅在非菜单模式下切换
 	{
 		uint8_t new_enc_mode = *mode_ptr;
 		do
@@ -4124,23 +4440,32 @@ static void UiDriver_ChangeEncoderMode(volatile uint8_t* mode_ptr, uint8_t num_m
 	}
 }
 
+/**
+ * @brief 函数：执行相关界面驱动操作
+ */
 static void UiDriver_ChangeEncoderOneMode()
 {
 	UiDriver_ChangeEncoderMode(&ts.enc_one_mode, ENC_ONE_NUM_MODES, UiDriver_IsApplicableEncoderOneMode, UiDriver_DisplayEncoderOneMode);
 }
 
+/**
+ * @brief 函数：执行相关界面驱动操作
+ */
 static void UiDriver_ChangeEncoderTwoMode()
 {
 	UiDriver_ChangeEncoderMode(&ts.enc_two_mode, ENC_TWO_NUM_MODES, UiDriver_IsApplicableEncoderTwoMode, UiDriver_DisplayEncoderTwoMode);
 }
 
+/**
+ * @brief 函数：执行相关界面驱动操作
+ */
 static void UiDriver_ChangeEncoderThreeMode()
 {
 	UiDriver_ChangeEncoderMode(&ts.enc_thr_mode, ENC_THREE_NUM_MODES, UiDriver_IsApplicableEncoderThreeMode, UiDriver_DisplayEncoderThreeMode);
 }
 
 /**
- * @brief Displays audio speaker volume
+ * @brief 显示音频扬声器音量
  */
 static void UiDriver_DisplayAfGain(bool encoder_active)
 {
@@ -4148,7 +4473,7 @@ static void UiDriver_DisplayAfGain(bool encoder_active)
 }
 
 /**
- * @brief Display CW Sidetone gain (used during CW TX or training)
+ * @brief 显示 CW 侧音增益（CW 发射或训练期间使用）
  */
 static void UiDriver_DisplaySidetoneGain(bool encoder_active)
 {
@@ -4156,7 +4481,7 @@ static void UiDriver_DisplaySidetoneGain(bool encoder_active)
 }
 
 /**
- * @brief Display TX Compressor Level
+ * @brief 显示发射压缩器等级
  */
 static void UiDriver_DisplayCmpLevel(bool encoder_active)
 {
@@ -4168,25 +4493,31 @@ static void UiDriver_DisplayCmpLevel(bool encoder_active)
 	{
 		outs ="OFF";
 	}
-	else if(ts.tx_comp_level < TX_AUDIO_COMPRESSION_MAX)	 	// 	display numbers for all but the highest value
+    else if(ts.tx_comp_level < TX_AUDIO_COMPRESSION_MAX)   // 除最高值外显示所有数值
 	{
 		snprintf(temp,5," %02d",ts.tx_comp_level);
 		outs = temp;
 	}
 	else
 	{
-		color = Yellow; // Custom value - use yellow
+        color = Yellow; // 自定义值——使用黄色
 		outs ="CUS";
 	}
 
 	UiDriver_EncoderDisplay(1,0,"CMP" , encoder_active, outs, color);
 }
 
+/**
+ * @brief 函数：执行相关界面驱动操作
+ */
 uint32_t UiDriver_GetActiveDSPFunctions()
 {
 	return ts.dsp.active & (DSP_NOTCH_ENABLE|DSP_NR_ENABLE|DSP_MNOTCH_ENABLE|DSP_MPEAK_ENABLE);
 }
 
+/**
+ * @brief 函数：执行相关界面驱动操作
+ */
 static void UiDriver_DisplayDSPMode(bool encoder_active)
 {
 	uint32_t clr = White;
@@ -4199,7 +4530,7 @@ static void UiDriver_DisplayDSPMode(bool encoder_active)
 	//uint32_t dsp_functions_active = ts.dsp.active & (DSP_NOTCH_ENABLE|DSP_NR_ENABLE|DSP_MNOTCH_ENABLE|DSP_MPEAK_ENABLE);
 	uint32_t dsp_functions_active =UiDriver_GetActiveDSPFunctions();
 
-	UiVk_Redraw();			//virtual keypads call (refresh purpose)
+    UiVk_Redraw(); // 虚拟键盘调用（用于刷新）
 
 	switch (dsp_functions_active)
 	{
@@ -4234,7 +4565,7 @@ static void UiDriver_DisplayDSPMode(bool encoder_active)
 		txt[1] = val_txt;
 		txt_is_value = true;
 		break;
-	default: // unsupported combination of DSP functions yield error display now
+    default: // DSP 功能组合不受支持，当前显示错误
 		clr = Grey2;
 		txt[1] = "ERROR";
 		break;
@@ -4244,6 +4575,9 @@ static void UiDriver_DisplayDSPMode(bool encoder_active)
 }
 
 
+/**
+ * @brief 函数：执行相关界面驱动操作
+ */
 static void UiDriver_DisplayKeyerSpeed(bool encoder_active)
 {
 	uint16_t 	color = encoder_active?White:Grey;
@@ -4256,18 +4590,27 @@ static void UiDriver_DisplayKeyerSpeed(bool encoder_active)
 	UiDriver_EncoderDisplay(1,2,txt, encoder_active, txt_buf, color);
 }
 
+/**
+ * @brief 函数：执行相关界面驱动操作
+ */
 static void UiDriver_DisplayRttySpeed(bool encoder_active)
 {
 	uint16_t  color = encoder_active?White:Grey;
 	UiDriver_EncoderDisplay(1,0,"BD", encoder_active, rtty_speeds[rtty_ctrl_config.speed_idx].label, color);
 }
 
+/**
+ * @brief 函数：执行相关界面驱动操作
+ */
 static void UiDriver_DisplayPskSpeed(bool encoder_active)
 {
 	uint16_t  color = encoder_active?White:Grey;
 	UiDriver_EncoderDisplay(1,2,"PSK", encoder_active, psk_speeds[psk_ctrl_config.speed_idx].label, color);
 }
 
+/**
+ * @brief 函数：执行相关界面驱动操作
+ */
 static void UiDriver_DisplayRttyShift(bool encoder_active)
 {
 	uint16_t  color = encoder_active?White:Grey;
@@ -4275,6 +4618,9 @@ static void UiDriver_DisplayRttyShift(bool encoder_active)
 }
 
 
+/**
+ * @brief 函数：执行相关界面驱动操作
+ */
 static void UiDriver_DisplayLineInModeAndGain(bool encoder_active)
 {
 	ushort 	color = encoder_active?White:Grey;
@@ -4282,7 +4628,7 @@ static void UiDriver_DisplayLineInModeAndGain(bool encoder_active)
 	char  txt_buf[5];
 
 	bool gain_external_control = false;
-	// if true, gain is controlled externally and ENC3 encoder does not do anything.
+	// 为 true 时增益由外部控制，ENC3 编码器不执行操作。
 
 	switch (ts.tx_audio_source)
 	{
@@ -4319,19 +4665,22 @@ static void UiDriver_DisplayLineInModeAndGain(bool encoder_active)
 	UiDriver_EncoderDisplay(1,2,txt, encoder_active, txt_buf, color);
 }
 
+/**
+ * @brief 函数：执行相关界面驱动操作
+ */
 static void UiDriver_DisplayRfGain(bool encoder_active)
 {
 	uint32_t color = encoder_active?White:Grey;
 
 	char	temp[5];
 	const char* label = "???";
-	int32_t value;
+	long value;
 	if(ts.dmod_mode != DEMOD_FM) // NOT FM
 	{
 		label = "AGC";
 		value = agc_wdsp_conf.thresh;
 	}
-	else // use SQL for FM
+    else // FM 使用静噪
 	{
 		label = "SQL";
 		value = ts.fm_sql_threshold;
@@ -4342,18 +4691,21 @@ static void UiDriver_DisplayRfGain(bool encoder_active)
 
 }
 
+/**
+ * @brief 函数：执行相关界面驱动操作
+ */
 uint32_t UiDriver_GetNBColor()
 {
     uint32_t retval;
 
     if(ts.dsp.nb_setting >= NB_WARNING3_SETTING)
-        retval = Red;        // above this value, make it red
+        retval = Red;        // 超过此值时显示红色
     else if(ts.dsp.nb_setting >= NB_WARNING2_SETTING)
-        retval = Orange;     // above this value, make it orange
+        retval = Orange;     // 超过此值时显示橙色
     else if(ts.dsp.nb_setting >= NB_WARNING1_SETTING)
-        retval = Yellow;     // above this value, make it yellow
+        retval = Yellow;     // 超过此值时显示黄色
     else
-        retval = White;      // Otherwise, make it white
+        retval = White;      // 否则显示白色
 
     return retval;
 }
@@ -4364,6 +4716,9 @@ uint32_t UiDriver_GetNBColor()
 //* Output Parameters   :
 //* Functions called    :
 //*----------------------------------------------------------------------------
+/**
+ * @brief 函数：执行相关界面驱动操作
+ */
 static void UiDriver_DisplayNoiseBlanker(bool encoder_active)
 {
 	uint32_t 	color = encoder_active?White:Grey;
@@ -4375,9 +4730,9 @@ static void UiDriver_DisplayNoiseBlanker(bool encoder_active)
 	//    label = "DEC";
 //#if 0
 		//
-		// Noise blanker settings display
-		//
-		if(is_dsp_nb())	 	// is noise blanker to be displayed
+        // 噪声抑制器设置显示
+        //
+        if(is_dsp_nb()) // 是否显示噪声抑制器
 		{
 			if(encoder_active)
 			{
@@ -4432,6 +4787,9 @@ static void UiDriver_DisplayNoiseBlanker(bool encoder_active)
 //* Output Parameters   :
 //* Functions called    :
 //*----------------------------------------------------------------------------
+/**
+ * @brief 函数：执行相关界面驱动操作
+ */
 static void UiDriver_DisplayTone(bool encoder_active)
 {
 
@@ -4441,7 +4799,7 @@ static void UiDriver_DisplayTone(bool encoder_active)
 	char temp[5];
 	int bas,tre;
 
-	if(ts.txrx_mode == TRX_MODE_TX) // if in TX_mode, display TX bass gain instead of RX_bass gain!
+    if(ts.txrx_mode == TRX_MODE_TX) // 发射模式下，显示发射低音增益而不是接收低音增益！
 	{
 		bas = ts.dsp.tx_bass_gain;
 		tre = ts.dsp.tx_treble_gain;
@@ -4454,7 +4812,7 @@ static void UiDriver_DisplayTone(bool encoder_active)
 
 	snprintf(temp,5,"%3d", bas);
 
-	// use 2,1 for placement below existing boxes
+    // 使用 2,1 放置在现有框下方
 	UiDriver_EncoderDisplay(0,1,"BAS", enable && encoder_active, temp, White);
 
 
@@ -4462,7 +4820,7 @@ static void UiDriver_DisplayTone(bool encoder_active)
 
 	snprintf(temp,5,"%3d", tre);
 
-	// use 2,2 for placement below existing boxes
+    // 使用 2,2 放置在现有框下方
 	UiDriver_EncoderDisplay(1,1,"TRB", enable && encoder_active, temp, White);
 
 } // end void UiDriverDisplayBass
@@ -4475,6 +4833,9 @@ static void UiDriver_DisplayTone(bool encoder_active)
 //* Output Parameters   :
 //* Functions called    :
 //*----------------------------------------------------------------------------
+/**
+ * @brief 函数：执行相关界面驱动操作
+ */
 static void UiDriver_DisplayRit(bool encoder_active)
 {
 	char	temp[5];
@@ -4486,6 +4847,9 @@ static void UiDriver_DisplayRit(bool encoder_active)
 	UiDriver_EncoderDisplay(0,2,"RIT", encoder_active, temp, color);
 }
 
+/**
+ * @brief 函数：执行相关界面驱动操作
+ */
 static void UiDriver_DisplayModulationType()
 {
 
@@ -4522,7 +4886,7 @@ static void UiDriver_DisplayModulationType()
 		txt = txt_empty;
 	}
 
-	// Draw line for box
+    // 绘制框线
 	UiLcdHy28_DrawStraightLine(ts.Layout->DIGMODE.x,(ts.Layout->DIGMODE.y - 1),ts.Layout->DIGMODE.w,LCD_DIR_HORIZONTAL,bgclr);
 	UiLcdHy28_PrintTextCentered(ts.Layout->DIGMODE.x,ts.Layout->DIGMODE.y,ts.Layout->DIGMODE.w,txt,color,bgclr,0);
 	if(disp_resolution!=RESOLUTION_320_240)
@@ -4558,6 +4922,9 @@ void UiDriver_Power2String(char* txt, size_t txt_len,uint32_t power_mW)
     }
 }
 
+/**
+ * @brief 函数：执行相关界面驱动操作
+ */
 static void UiDriver_DisplayPowerLevel()
 {
     uint16_t fg_clr = White;
@@ -4569,27 +4936,30 @@ static void UiDriver_DisplayPowerLevel()
 
     if (RadioManagement_IsTxDisabled() == true)
     {
-        // we'll not transmit, power is irrelevant
+        // 我们不会发射，功率无关
         bg_clr = Grey;
     }
     else if (ts.tx_power_factor == 0)
     {
-        // no output at all will be generate with power factor 0
-        // probably not calibrated PA
+        // 功率因数为 0 时不会产生任何输出
+        // 可能是 PA 未校准
         bg_clr = Red;
     }
     else if (ts.power_modified == true)
     {
-        // transmit p, power is irrelevant
+        // 发射功率 p，功率无关
         bg_clr = Orange;
     }
 
 	UiLcdHy28_PrintTextCentered((ts.Layout->PW_IND.x),(ts.Layout->PW_IND.y),ts.Layout->PW_IND.w,txt,fg_clr,bg_clr,0);
 }
 
+/**
+ * @brief 函数：执行相关界面驱动操作
+ */
 static void UiDriver_DisplayDbm()
 {
-    // TODO: Move to UI Driver
+    // TODO: 移至 UI 驱动程序
     bool display_something = false;
     static long oldVal=99999;
     static uint8_t dBmShown=0;
@@ -4618,17 +4988,17 @@ static void UiDriver_DisplayDbm()
             snprintf(txt,12,"%4ld      ", val);
             UiLcdHy28_PrintText(ts.Layout->DisplayDbm.x,ts.Layout->DisplayDbm.y,txt,White,Blue,0);
             UiLcdHy28_PrintText(ts.Layout->DisplayDbm.x+SMALL_FONT_WIDTH * 4,ts.Layout->DisplayDbm.y,unit_label,White,Blue,4);
-            oldVal=val;     //this will prevent from useless redrawing the same
-            dBmShown=1;     //for indicate that dms are shown and erase function may it clear when needed
+            oldVal=val;     // 防止对相同内容进行无用重绘
+            dBmShown=1;     // 表示已显示 dBm，擦除函数需要时可将其清除
         }
     }
 
-    // clear the display since we are not showing dBm or dBm/Hz or we are in TX mode
+    // 清除显示，因为当前未显示 dBm 或 dBm/Hz，或者处于发射模式
     if ((display_something == false) && (dBmShown==1))
     {
         UiLcdHy28_DrawFullRect(ts.Layout->DisplayDbm.x, ts.Layout->DisplayDbm.y, 15, SMALL_FONT_WIDTH * 10 , Black);
-        dBmShown=0;     //just to indicate that dbm is erased
-        oldVal=99999;   //some value that will enforce refresh when user enable display dbm
+        dBmShown=0;     // 表示 dBm 已擦除
+        oldVal=99999;   // 强制在用户启用 dBm 显示时刷新
     }
 }
 
@@ -4641,7 +5011,7 @@ void RadioManagement_HandleIqGainAndSMeter()
     {
         RadioManagement_HandleRxIQSignalCodecGain();
 
-        // lowpass IIR filter
+        // 低通 IIR 滤波器
         // Wheatley 2011: two averagers with two time constants
         // IIR filter with one element analog to 1st order RC filter
         // but uses two different time constants (ALPHA = 1 - e^(-T/Tau)) depending on
@@ -4679,50 +5049,53 @@ void RadioManagement_HandleIqGainAndSMeter()
     }
 }
 
+/**
+ * @brief 函数：执行相关界面驱动操作
+ */
 static void UiDriver_HandleSMeter()
 {
 
-	// Only in RX mode
+	// 仅在接收模式下
 	if(ts.txrx_mode == TRX_MODE_RX)
 	{
-		// This makes a portion of the S-meter go red if A/D clipping occurs
-		//
+        // A/D 发生削波时，使 S 表的一部分变红
+        //
 		{
 			static bool         clip_indicate = 0;
 
 			const float *S_Meter_Cal_Ptr = S_Meter_Cal_dbm;
 			uint32_t s_count = 0;
 
-			// find corresponding signal level
+            // 查找对应的信号电平
 			for (
 					s_count = 1;
 					(sm.dbm >= S_Meter_Cal_Ptr[s_count]) && (s_count < S_Meter_Cal_Size);
 					s_count++)
 			{
-				// nothing to do here
+                // 此处无需操作
 			}
 
-			sm.s_count = s_count; // preserve value for CAT level reading
+            sm.s_count = s_count; // 保留该值供 CAT 电平读取
 
-			if(ads.adc_clip)	 		// did clipping occur?
+            if(ads.adc_clip) // 是否发生削波？
 			{
-				if(!clip_indicate)	 	// have we seen it clip before?
+                if(!clip_indicate) // 此前是否已检测到削波？
 				{
-					UiDriver_DrawSMeter(Red);		// No, make the first portion of the S-meter red to indicate A/D overload
-					clip_indicate = true;		// set flag indicating that we saw clipping and changed the screen (prevent continuous redraw)
+                    UiDriver_DrawSMeter(Red); // 将 S 表第一部分设为红色，以指示 A/D 过载
+                    clip_indicate = true; // 设置标志，表示检测到削波并已更改屏幕（防止连续重绘）
 				}
-				ads.adc_clip = false;		// reset clip detect flag
+                ads.adc_clip = false; // 重置削波检测标志
 			}
-			else	 		// clipping NOT occur?
+            else // 未发生削波？
 			{
-				if(clip_indicate)	 	// had clipping occurred since we last visited this code?
-				{
-					UiDriver_DrawSMeter(White);					// yes - restore the S meter to a white condition
-					clip_indicate = false;							// clear the flag that indicated that clipping had occurred
+                if(clip_indicate) // 自上次执行此代码以来是否发生过削波？
+                {
+                    UiDriver_DrawSMeter(White); // 是——恢复 S 表为白色
+                    clip_indicate = false; // 清除表示发生过削波的标志
 				}
 			}
 
-			// make sure that the S meter always reads something!
+            // 确保 S 表始终显示某个值！
 			UiDriver_UpdateTopMeterA((s_count>0) ? s_count : 1);
             UiDriver_DisplayDbm();
 		}
@@ -4737,10 +5110,10 @@ static void UiDriver_HandleSMeter()
  */
 static void UiDriver_HandleTXMeters()
 {
-	// Only in TX mode
+	// 仅在发射模式下
 	if(ts.txrx_mode != TRX_MODE_TX)
 	{
-		swrm.vswr_dampened = 0;		// reset averaged readings when not in TX mode
+        swrm.vswr_dampened = 0; // 不在发射模式时重置平均读数
 		swrm.fwd_pwr_avg = -1;
 		swrm.rev_pwr_avg = -1;
 
@@ -4759,28 +5132,28 @@ static void UiDriver_HandleTXMeters()
 			Board_RedLed(LED_STATE_TOGGLE);
 		}
 
-		// display FWD, REV power, in milliwatts - used for calibration - IF ENABLED
+        // 显示正向和反向功率（毫瓦）——用于校准（若已启用）
 		if(swrm.pwr_meter_disp)
 		{
-			if((swrm.fwd_pwr_avg < 0) || (ts.power_level != old_power_level))  	// initialize with current value if it was zero (e.g. reset) or power level changed
+            if((swrm.fwd_pwr_avg < 0) || (ts.power_level != old_power_level)) // 若为零（例如复位）或功率等级改变，则用当前值初始化
 			{
 				swrm.fwd_pwr_avg = swrm.fwd_pwr;
 			}
 			else
 			{
-				swrm.fwd_pwr_avg = (swrm.fwd_pwr_avg * (1-PWR_DAMPENING_FACTOR)) + swrm.fwd_pwr * PWR_DAMPENING_FACTOR;	// apply IIR smoothing to forward power reading
+                swrm.fwd_pwr_avg = (swrm.fwd_pwr_avg * (1-PWR_DAMPENING_FACTOR)) + swrm.fwd_pwr * PWR_DAMPENING_FACTOR; // 对正向功率读数应用 IIR 平滑
 			}
 
-			if((swrm.rev_pwr_avg < 0) || (ts.power_level != old_power_level))  	// initialize with current value if it was zero (e.g. reset) or power level changed
+            if((swrm.rev_pwr_avg < 0) || (ts.power_level != old_power_level)) // 若为零（例如复位）或功率等级改变，则用当前值初始化
 			{
 				swrm.rev_pwr_avg = swrm.rev_pwr;
 			}
 			else
 			{
-				swrm.rev_pwr_avg = (swrm.rev_pwr_avg * (1-PWR_DAMPENING_FACTOR)) + swrm.rev_pwr * PWR_DAMPENING_FACTOR; // apply IIR smoothing to reverse power reading
+                swrm.rev_pwr_avg = (swrm.rev_pwr_avg * (1-PWR_DAMPENING_FACTOR)) + swrm.rev_pwr * PWR_DAMPENING_FACTOR; // 对反向功率读数应用 IIR 平滑
 			}
 
-			old_power_level = ts.power_level;		// update power level change detector
+        old_power_level = ts.power_level; // 更新功率等级变化检测器
 		}
 
 		{
@@ -4788,14 +5161,14 @@ static void UiDriver_HandleTXMeters()
 			const char* txp = NULL;
 			if (swrm.pwr_meter_disp)
 			{
-				snprintf(txt,16, "%5d,%5d", (int)(swrm.fwd_pwr_avg*1000), (int)(swrm.rev_pwr_avg*1000));		// scale to display power in milliwatts
-				txp = txt;
-				swrm.pwr_meter_was_disp = 1;	// indicate the power meter WAS displayed
-			}
-			else if(swrm.pwr_meter_was_disp)	// had the numerical display been enabled - and it is now disabled?
-			{
-				txp = "           ";            // yes - overwrite location of numerical power meter display to blank it
-				swrm.pwr_meter_was_disp = 0;	// clear flag so we don't do this again
+                snprintf(txt,16, "%5d,%5d", (int)(swrm.fwd_pwr_avg*1000), (int)(swrm.rev_pwr_avg*1000)); // 缩放为毫瓦以显示功率
+                txp = txt;
+                swrm.pwr_meter_was_disp = 1; // 表示功率表曾经显示
+            }
+            else if(swrm.pwr_meter_was_disp) // 数值显示之前是否启用、现在又禁用了？
+            {
+                txp = "           ";            // 是——用空格覆盖数值功率表显示区域
+                swrm.pwr_meter_was_disp = 0; // 清除标志，避免再次执行
 			}
 			if (txp != NULL)
 			{
@@ -4811,10 +5184,10 @@ static void UiDriver_HandleTXMeters()
 
 		if(ts.tx_meter_mode == METER_SWR)
 		{
-			if(swrm.fwd_pwr >= SWR_MIN_CALC_POWER)	 		// is the forward power high enough for valid VSWR calculation?
-			{
-				// (Do nothing/freeze old data if below this power level)
-				if(swrm.vswr_dampened < 1)	// initialize averaging if this is the first time (e.g. VSWR <1 = just returned from RX)
+            if(swrm.fwd_pwr >= SWR_MIN_CALC_POWER) // 正向功率是否足够高以进行有效 VSWR 计算？
+            {
+                // 低于此功率等级时不执行操作/冻结旧数据
+                if(swrm.vswr_dampened < 1) // 首次进入时初始化平均值（例如 VSWR < 1，刚从发射返回接收）
 				{
 					swrm.vswr_dampened = swrm.vswr;
 				}
@@ -4822,41 +5195,44 @@ static void UiDriver_HandleTXMeters()
 				{
 					swrm.vswr_dampened = swrm.vswr_dampened * (1 - VSWR_DAMPENING_FACTOR) + swrm.vswr * VSWR_DAMPENING_FACTOR;
 				}
-				btm_mtr_val = swrm.vswr_dampened * 4;		// yes - four dots per unit of VSWR
+                btm_mtr_val = swrm.vswr_dampened * 4; // 每个 VSWR 单位对应四个点
 			}
 		}
 		else if(ts.tx_meter_mode == METER_ALC)
 		{
-			btm_mtr_val = ads.alc_val;		// get TX ALC value
-			btm_mtr_val *= btm_mtr_val;		// square the value
-			btm_mtr_val = log10f(btm_mtr_val);	// get the log10
-			btm_mtr_val *= -10;		// convert it to DeciBels and switch sign and then scale it for the meter
+            btm_mtr_val = ads.alc_val; // 获取发射 ALC 值
+            btm_mtr_val *= btm_mtr_val; // 求平方
+            btm_mtr_val = log10f(btm_mtr_val); // 获取 log10
+            btm_mtr_val *= -10; // 转换为分贝并反转符号，然后缩放到表值
 		}
 		else if(ts.tx_meter_mode == METER_AUDIO)
 		{
-			btm_mtr_val = ads.peak_audio/10000;		// get a copy of the peak TX audio (maximum reference = 30000)
-			ads.peak_audio = 0;					// reset the peak detect
-			btm_mtr_val *= btm_mtr_val;			// square the value
-			btm_mtr_val = log10f(btm_mtr_val);	// get the log10
-			btm_mtr_val *= 10;					// convert to DeciBels and scale for the meter
-			btm_mtr_val += 11;					// offset for meter
+            btm_mtr_val = ads.peak_audio/10000; // 获取发射音频峰值副本（最大参考值 = 30000）
+            ads.peak_audio = 0; // 重置峰值检测
+            btm_mtr_val *= btm_mtr_val; // 求平方
+            btm_mtr_val = log10f(btm_mtr_val); // 获取 log10
+            btm_mtr_val *= 10; // 转换为分贝并缩放到表值
+            btm_mtr_val += 11; // 表值偏移
 
-			btm_mtr_red_level = 22;	// setting the "red" threshold
+            btm_mtr_red_level = 22; // 设置“红色”阈值
 		}
 
-		// calculate and display RF power reading
-		UiDriver_UpdateTopMeterA(swrm.fwd_pwr * 3);
-		// show selected bottom meter value
-		UiDriver_UpdateBtmMeter(btm_mtr_val, btm_mtr_red_level);   // update the meter, setting the "red" threshold
+        // 计算并显示射频功率读数
+        UiDriver_UpdateTopMeterA(swrm.fwd_pwr * 3);
+        // 显示选定的底部表值
+        UiDriver_UpdateBtmMeter(btm_mtr_val, btm_mtr_red_level);   // 更新电平表并设置“红色”阈值
 	}
 }
 
 
 static void UiDriver_CreateVoltageDisplay() {
-	// Create voltage
+	// 创建电压显示
 	UiLcdHy28_PrintTextCentered (ts.Layout->PWR_IND.x,ts.Layout->PWR_IND.y,ts.Layout->LEFTBOXES_IND.w,   "--.- V",  COL_PWR_IND,Black,0);
 }
 
+/**
+ * @brief 函数：执行相关界面驱动操作
+ */
 static bool UiDriver_SaveConfiguration()
 {
 	bool savedConfiguration = true;
@@ -4882,7 +5258,7 @@ static bool UiDriver_SaveConfiguration()
 
 	if (savedConfiguration)
 	{
-		// save settings
+		// 保存设置
 		if (UiConfiguration_SaveEepromValues() == 0)
 		{
 			txp = "Saving settings finished";
@@ -4901,19 +5277,19 @@ static bool UiDriver_SaveConfiguration()
 
 
 /*
- * @brief displays the visual information that power down is being executed and saves EEPROM if requested
+ * @brief 显示正在执行关机并在需要时保存 EEPROM
  */
 static void UiDriver_PowerDownCleanup(bool saveConfiguration)
 {
 	const char* txp;
-	// Power off all - high to disable main regulator
+	// 关闭所有电源；置高电平以禁用主稳压器
 
-	ts.powering_down = 1;   // indicate that we should be powering down
+    ts.powering_down = 1;   // 表示正在执行关机
 
-	UiSpectrum_Clear();   // clear display under spectrum scope
+    UiSpectrum_Clear();   // 清除频谱示波器下方的显示
 
-	// hardware based mute
-	Codec_MuteDAC(true);  // mute audio when powering down
+    // 硬件静音
+    Codec_MuteDAC(true);  // 关机时静音
 
 	txp = " ";
 
@@ -4933,7 +5309,7 @@ static void UiDriver_PowerDownCleanup(bool saveConfiguration)
 
 	if(saveConfiguration)
 	{
-		UiConfiguration_SaveEepromValues();     // save EEPROM values
+		UiConfiguration_SaveEepromValues();     // 保存 EEPROM 数值
 	}
 
 	HAL_Delay(3000);
@@ -4942,14 +5318,14 @@ static void UiDriver_PowerDownCleanup(bool saveConfiguration)
 
 
 /*
- * @brief Display external voltage
+ * @brief 显示外部电压
  */
 static void UiDriver_DisplayVoltage()
 {
 	uint32_t low_power_threshold = ((ts.low_power_config & LOW_POWER_THRESHOLD_MASK) + LOW_POWER_THRESHOLD_OFFSET) * 10;
-	// did we detect a voltage change?
+	// 是否检测到电压变化？
 
-	uint32_t col = COL_PWR_IND;  // Assume normal voltage, so Set normal color
+	uint32_t col = COL_PWR_IND;  // 假定电压正常，因此设置正常颜色
 
 	if (pwmt.voltage < low_power_threshold + 50)
 	{
@@ -4965,7 +5341,7 @@ static void UiDriver_DisplayVoltage()
 	}
 
 	static uint8_t voltage_blink = 0;
-	// in case of low power shutdown coming, we let the voltage blink with 1hz
+	// 即将因低电压关机时，让电压以 1 Hz 闪烁
 	if (pwmt.undervoltage_detected == true && voltage_blink < 1 )
 	{
 		col = Black;
@@ -4982,28 +5358,28 @@ static void UiDriver_DisplayVoltage()
 }
 
 /**
- * @brief Measures Voltage and controls undervoltage detection
- * @returns true if display update is required, false if not
+ * @brief 测量电压并控制欠压检测
+ * @returns 若需要更新显示则返回 true，否则返回 false
  */
 static bool UiDriver_HandleVoltage()
 {
 	bool retval = false;
-	// if this is set to true, we should update the display because something relevant for the user happened.
+    // 若设为 true，表示发生了与用户相关的事件，应更新显示。
 
-	// Collect samples
+	// 收集采样值
 	if(pwmt.p_curr < POWER_SAMPLES_CNT)
 	{
-		// Add to accumulator
+        // 加入累加器
 		pwmt.pwr_aver = pwmt.pwr_aver + HAL_ADC_GetValue(&hadc1);
 		pwmt.p_curr++;
 	}
 	else
 	{
 
-		// Get average
+        // 获取平均值
 		uint32_t val_p  = ((pwmt.pwr_aver/POWER_SAMPLES_CNT) * (ts.voltmeter_calibrate + 900))/2500;
 
-		// Reset accumulator
+		// 重置累加器
 		pwmt.p_curr     = 0;
 		pwmt.pwr_aver   = 0;
 
@@ -5018,13 +5394,13 @@ static bool UiDriver_HandleVoltage()
 
 		if (low_power_shutdown_enabled && (val_p < low_power_threshold ))
 		{
-			// okay, voltage is too low, we should indicate
+            // 电压过低，需要进行指示
 			pwmt.undervoltage_detected = true;
 			retval = true;
 
 			if (ts.txrx_mode == TRX_MODE_RX)
 			{
-				if (ts.sysclock > ts.low_power_shutdown_time )         // only allow power-off in RX mode
+                if (ts.sysclock > ts.low_power_shutdown_time )         // 仅在接收模式下允许关机
 				{
 					UiDriver_PowerDownCleanup(true);
 				}
@@ -5032,8 +5408,8 @@ static bool UiDriver_HandleVoltage()
 			else
 			{
 				ts.low_power_shutdown_time = ts.sysclock + LOW_POWER_SHUTDOWN_DELAY_TIME;
-				// in tx mode, we extend the waiting time during the transmit, so that we don't switch off
-				// right after a transmit but let the battery some time to "regenerate"
+                // 发射模式下延长等待时间，避免关机
+                // 发射刚结束就关机，并给电池一些“恢复”时间
 			}
 		}
 		else
@@ -5053,7 +5429,7 @@ static bool UiDriver_HandleVoltage()
 
 #if 0
 /*
- * @brief Displays temp compensation value in a bar
+ * @brief 在条形图中显示温度补偿值
  */
 static void UiDriverUpdateLoMeter(uchar val,uchar active)
 {
@@ -5095,12 +5471,15 @@ static void UiDriverUpdateLoMeter(uchar val,uchar active)
 #endif
 
 /**
- * \brief draws the the TCXO temperature display, has to be called once
+ * \\brief 绘制 TCXO 温度显示，必须调用一次
  *
- * @param create set to true in order to draw the static parts of the UI too.
- * @param enabled set to true in order to enable actual display of temperature
+ * @param create 设为 true 以同时绘制界面的静态部分。
+ * @param enabled 设为 true 以启用实际温度显示
  */
 #define TEMP_DATA 43
+/**
+ * @brief 函数：执行相关界面驱动操作
+ */
 void UiDriver_CreateTemperatureDisplay()
 {
 	const char *label, *txt;
@@ -5111,7 +5490,7 @@ void UiDriver_CreateTemperatureDisplay()
 	label = "TCXO";
 	label_color = Black;
 
-	// Top part - name and temperature display
+    // 顶部区域——名称和温度显示
 	UiLcdHy28_DrawEmptyRect(ts.Layout->TEMP_IND.x, ts.Layout->TEMP_IND.y,13,109,Grey);
 
 	if (enabled)
@@ -5133,15 +5512,15 @@ void UiDriver_CreateTemperatureDisplay()
 		}
 	}
 
-	// Label
-	UiLcdHy28_PrintText((ts.Layout->TEMP_IND.x + 1), (ts.Layout->TEMP_IND.y + 1),label,label_color,Grey,0);
-	// Lock Indicator
-	UiLcdHy28_PrintText(ts.Layout->TEMP_IND.x + TEMP_DATA,(ts.Layout->TEMP_IND.y + 1), txt,txt_color,Black,0);	// show base string
+    // 标签
+    UiLcdHy28_PrintText((ts.Layout->TEMP_IND.x + 1), (ts.Layout->TEMP_IND.y + 1),label,label_color,Grey,0);
+    // 锁定指示器
+    UiLcdHy28_PrintText(ts.Layout->TEMP_IND.x + TEMP_DATA,(ts.Layout->TEMP_IND.y + 1), txt,txt_color,Black,0); // 显示基础字符串
 }
 
 /**
- * @brief display measured temperature and current state of TCXO
- * @param temp in tenth of degrees Celsius (10 == 1 degree C)
+ * @brief 显示测得的温度和 TCXO 当前状态
+ * @param temp 以摄氏度十分之一为单位的温度（10 = 1 摄氏度）
  */
 static void UiDriver_DisplayTemperature(int temp)
 {
@@ -5154,7 +5533,7 @@ static void UiDriver_DisplayTemperature(int temp)
 	{
 		char out[10];
 		char* txt_ptr;
-		if((temp < 0) || (temp > 1000))  // is the temperature out of range?
+		if((temp < 0) || (temp > 1000))  // 温度是否超出范围？
 		{
 			txt_ptr = "RANGE!";
 		}
@@ -5164,7 +5543,7 @@ static void UiDriver_DisplayTemperature(int temp)
 			int32_t ttemp = last_disp_temp;
 			if(RadioManagement_TcxoIsFahrenheit())
 			{
-				ttemp = ((ttemp *9)/5) + 320;			// multiply by 1.8 and add 32 degrees
+			ttemp = ((ttemp *9)/5) + 320;			// 乘以 1.8 并加上 32 度
 			}
 			snprintf(out,10,"%3ld.%1ld",ttemp/10,(ttemp)%10);
 			txt_ptr = out;
@@ -5175,16 +5554,19 @@ static void UiDriver_DisplayTemperature(int temp)
 
 //*----------------------------------------------------------------------------
 //* Function Name       : UiDriverHandleLoTemperature
-//* Object              : display LO temperature and compensate drift
+//* Object              : 显示 LO 温度并补偿漂移
 //* Input Parameters    :
 //* Output Parameters   :
 //* Functions called    :
 //*----------------------------------------------------------------------------
+/**
+ * @brief 函数：执行相关界面驱动操作
+ */
 static void UiDriver_HandleLoTemperature()
 {
 	if (SoftTcxo_HandleLoTemperatureDrift())
 	{
-		UiDriver_DisplayTemperature(lo.temp/1000); // precision is 0.1 represent by lowest digit
+		UiDriver_DisplayTemperature(lo.temp/1000); // 精度为 0.1，由最低位表示
 	}
 }
 
@@ -5309,6 +5691,9 @@ typedef enum
 } CONFIG_DEFAULTS;
 
 
+/**
+ * @brief 函数：执行相关界面驱动操作
+ */
 static void UiDriver_WaitForBandMAndBandPorPWR()
 {
     while((((UiDriver_IsButtonPressed(BUTTON_BNDM_PRESSED)) && (UiDriver_IsButtonPressed(BUTTON_BNDP_PRESSED))) == false) && UiDriver_IsButtonPressed(BUTTON_PWR_PRESSED) == false)
@@ -5320,8 +5705,8 @@ static void UiDriver_WaitForBandMAndBandPorPWR()
 
 
 /*
- * @brief Handles the loading of the configuration at startup (including the load of defaults if requested)
- * @returns false if it is a normal startup, true if defaults have been loaded
+ * @brief 处理启动时的配置加载（包括按请求加载默认值）
+ * @returns 正常启动返回 false，已加载默认值返回 true
  */
 static bool UiDriver_LoadSavedConfigurationAtStartup()
 {
@@ -5340,8 +5725,8 @@ static bool UiDriver_LoadSavedConfigurationAtStartup()
 
 	if(load_mode != CONFIG_DEFAULTS_KEEP)
 	{
-		// let us make sure, the user knows what he/she is doing
-		// in case of change of mindes, do normal configuration load
+		// 确保用户知道自己正在执行的操作
+		// 如果改变主意，则执行正常配置加载
 
 		uint32_t clr_fg = White, clr_bg = Black;
 		const char* top_line = "";
@@ -5363,8 +5748,8 @@ static bool UiDriver_LoadSavedConfigurationAtStartup()
 		}
 
 
-		UiLcdHy28_LcdClear(clr_bg);							// clear the screen
-		// now do all of the warnings, blah, blah...
+		UiLcdHy28_LcdClear(clr_bg);							// 清空屏幕
+		// 现在显示所有警告信息
 		UiLcdHy28_PrintTextCentered(2,05, 316, top_line,clr_fg,clr_bg,1);
 		UiLcdHy28_PrintTextCentered(2,35, 316, "-> LOAD REQUEST <-",clr_fg,clr_bg,1);
 
@@ -5377,10 +5762,10 @@ static bool UiDriver_LoadSavedConfigurationAtStartup()
 				"press and hold BAND+ AND BAND-.\n"
 				"Settings will be saved at POWEROFF",clr_fg,clr_bg,0);
 
-		// On screen delay									// delay a bit...
+		// 屏幕延时
 		HAL_Delay(5000);
 
-		// add this for emphasis
+		// 添加此步骤以强调提示
 		UiLcdHy28_PrintTextCentered(2,195, 316,
 				"Press BAND+ and BAND-\n"
 				"to confirm loading",clr_fg,clr_bg,0);
@@ -5391,7 +5776,7 @@ static bool UiDriver_LoadSavedConfigurationAtStartup()
 
 		if(UiDriver_IsButtonPressed(BUTTON_PWR_PRESSED))
 		{
-			clr_bg = Black;							// clear the screen
+			clr_bg = Black;							// 清空屏幕
 			clr_fg = White;
 			txp = "...performing normal start...";
 
@@ -5401,11 +5786,11 @@ static bool UiDriver_LoadSavedConfigurationAtStartup()
 		else
 		{
 			txp = "...loading defaults in progress...";
-			// call function to load values - default instead of EEPROM
+			// 调用函数加载默认值，而不是 EEPROM 中的值
 			retval = true;
 			ts.menu_var_changed = true;
 		}
-		UiLcdHy28_LcdClear(clr_bg);                         // clear the screen
+		UiLcdHy28_LcdClear(clr_bg);                         // 清空屏幕
 		UiLcdHy28_PrintTextCentered(2,108,316,txp,clr_fg,clr_bg,0);
 		HAL_Delay(5000);
 	}
@@ -5415,7 +5800,7 @@ static bool UiDriver_LoadSavedConfigurationAtStartup()
 	switch (load_mode)
 	{
 	case CONFIG_DEFAULTS_LOAD_ALL:
-		load_eeprom_defaults = true;                           // yes, set flag to indicate that defaults will be loaded instead of those from EEPROM
+		load_eeprom_defaults = true;                           // 设置标志，表示将加载默认值而不是 EEPROM 中的值
 		break;
 	case CONFIG_DEFAULTS_LOAD_FREQ:
 		load_freq_mode_defaults = true;
@@ -5440,6 +5825,9 @@ static bool UiDriver_LoadSavedConfigurationAtStartup()
 //  Comments            : is being pressed.  If multiple keys are being pressed, only the one with the highest precedence is displayed.  The order of decreasing
 //  Comments            : precedence is:  M2, G3, G2, BNDM, G4, M3, STEPM, STEPP, M1, M3, F1, F2, F4, BNDP, F5, G1 and POWER.  [KA7OEI October, 2015]
 //*----------------------------------------------------------------------------
+/**
+ * @brief 函数：执行相关界面驱动操作
+ */
 static void UiDriver_KeyTestScreen()
 {
 	ushort p_o_state = 0, rb_state = 0, new_state = 0;
@@ -5449,23 +5837,22 @@ static void UiDriver_KeyTestScreen()
 
 	uint32_t keyScanState = 0;
 
-    Keypad_Scan(); // read and map the keys to their logical buttons
-    // not all keys may have a button or some keys may go to the same button
+    Keypad_Scan(); // 读取按键并映射为逻辑按钮
+    // 并非所有按键都有对应按钮，有些按键可能映射到同一按钮
 
 	if (UiDriver_IsButtonPressed(TOUCHSCREEN_ACTIVE))
 	{
 	    UiLcdHy28_TouchscreenHasProcessableCoordinates();
-	    // touchscreen was pressed:
-	    // wait a little and see if touch is still pressed
-	    // some TRX seem to see touchscreen events even if not pressed
+    // 触摸屏已按下：
+    // 稍等片刻，确认触摸是否仍处于按下状态
+    // 某些收发信机即使未按下也可能检测到触摸屏事件
 	    HAL_Delay(500);
 	}
 
 	Keypad_Scan();
 
-    keyScanState = Keypad_KeyStates();	// remember which one was pressed
-
-	if(Keypad_IsAnyKeyPressed()) {			// at least one button was pressed
+    keyScanState = Keypad_KeyStates(); // 记住被按下的按键
+	if(Keypad_IsAnyKeyPressed()) { // 至少有一个按钮被按下
 
         char txt_buf[40];
         const char* txt;
@@ -5473,20 +5860,19 @@ static void UiDriver_KeyTestScreen()
         const uint32_t clr_fg = White;
         const uint32_t clr_bg = Blue;
 
-		UiLcdHy28_LcdClear(Blue);							// clear the screen
+		UiLcdHy28_LcdClear(Blue);							// 清空屏幕
         UiLcdHy28_PrintTextCentered(2,05,ts.Layout->Size.x-4,"INPUT TEST SCREEN",clr_fg,clr_bg,1);
-
+        UiLcdHy28_PrintTextCentered(0,70,ts.Layout->Size.x,"press & hold POWER button to poweroff\npress & hold BAND- button to reboot",White,Blue,0);
 		snprintf(txt_buf,40,"Keys Initial: %08lx",keyScanState);
 		UiLcdHy28_PrintTextCentered(0,30,ts.Layout->Size.x,txt_buf,White,Blue,0);
 
 		UiLcdHy28_PrintTextCentered(0,70,ts.Layout->Size.x,"press & hold POWER button to poweroff\npress & hold BAND- button to reboot",White,Blue,0);
 
-		for(;;)	 		// get stuck here for test duration
+		for(;;) // 在测试期间停留在此循环
 		{
-			uint32_t idxFirstPressedButton = 99;		// load with flag value
+			uint32_t idxFirstPressedButton = 99; // 加载标志值
 			uint32_t numOfPressedButtons = 0;
-
-			// we slow down the loop a bit so that our wait counters take some time to go down.
+			// 稍微降低循环速度，使等待计数器有时间递减。
             HAL_Delay(10);
 
 	        Keypad_Scan();
@@ -5578,7 +5964,7 @@ static void UiDriver_KeyTestScreen()
 				{
 
 					snprintf(txt_buf,40,"x/y: %04d/%04d x/y raw: %04x/%04x",ts.tp->hr_x,ts.tp->hr_y,ts.tp->xraw,ts.tp->yraw);	//show touched coordinates
-					UiLcdHy28_PrintTextCentered(2,216,ts.Layout->Size.x-4,txt_buf,White,Blue,0);           // identify button on screen
+					UiLcdHy28_PrintTextCentered(2,216,ts.Layout->Size.x-4,txt_buf,White,Blue,0);           // 在屏幕上标识按键
 					UiLcdHy28_DrawColorPoint(ts.tp->hr_x,ts.tp->hr_y,White);
 
 					txt = "Touch";
@@ -5619,11 +6005,11 @@ static void UiDriver_KeyTestScreen()
 
 			if(txt != NULL)
 			{
-				UiLcdHy28_PrintTextCentered(0,120,ts.Layout->Size.x,txt,White,Blue,1);			// identify button on screen
+				UiLcdHy28_PrintTextCentered(0,120,ts.Layout->Size.x,txt,White,Blue,1);			// 在屏幕上标识按键
 			}
 
 			snprintf(txt_buf,40, "# of buttons pressed: %ld  ", numOfPressedButtons);
-			UiLcdHy28_PrintTextCentered(0,160,ts.Layout->Size.x,txt_buf,White,Blue,0);			// show number of buttons pressed on screen
+			UiLcdHy28_PrintTextCentered(0,160,ts.Layout->Size.x,txt_buf,White,Blue,0);			// 在屏幕上显示按下的按键数量
 
 			if(ts.tp->present)			// show translation of touchscreen if present
 			{
@@ -5657,6 +6043,9 @@ static void UiDriver_KeyTestScreen()
 //cross size definitions, must be odd
 #define CrossSizeH 11
 #define CrossSizeV 11
+/**
+ * @brief 函数：执行相关界面驱动操作
+ */
 static void DrawCross(int16_t* coord,uint16_t color)
 {
 	UiLcdHy28_DrawStraightLine(coord[0]-(CrossSizeH/2), coord[1],CrossSizeH,        LCD_DIR_HORIZONTAL,color);
@@ -5672,6 +6061,9 @@ static void DrawCross(int16_t* coord,uint16_t color)
 #define ARM_MATH_MATRIX_CHECK
 #define Touch_ShowTestscreen
 
+/**
+ * @brief 计算触摸屏校准矩阵并保存校准参数。
+ */
 static void UiDriver_TouchscreenCalibrationRun()
 {
     UiLcdHy28_TouchscreenReadCoordinates();
@@ -5687,7 +6079,7 @@ static void UiDriver_TouchscreenCalibrationRun()
             { MAX_X/2, MAX_Y/2,0,0},
     };
 
-    //reset calibration coefficients before acquiring points
+    // 获取点之前重置校准系数
     for(int16_t m=0; m<6; m++)
     {
         ts.tp->cal[m]=0;
@@ -5701,18 +6093,17 @@ static void UiDriver_TouchscreenCalibrationRun()
         UiDriver_DoCrossCheck(cross[idx]);
     }
 
-    //calibration algorithm based on publication:
-    //"Calibration in touch-screen systems" Texas Instruments
-    //Analog Applications Journal 3Q 2007
+    // 校准算法基于出版物《触摸屏系统中的校准》，Texas Instruments，
+    // Analog Applications Journal 2007 年第三季度。
 
-    /*//test vectors
+    /*// 测试向量
     int16_t cross[0][4] = {     128,     384,1698,2258};
     int16_t cross[1][4] = {      64,     192, 767,1149};
     int16_t cross[2][4] = {     192,     192,2807,1327};
     int16_t cross[3][4] = {     192,     576,2629,3367};
     int16_t cross[4][4] = {      64,     576, 588,3189};*/
 
-    //matrices field definitions
+    // 矩阵字段定义
     float mA[3*5];
     float mAT[3*5];
     float mATAinv[3*3];
@@ -5723,7 +6114,7 @@ static void UiDriver_TouchscreenCalibrationRun()
     float mABC[3];
     float mDEF[3];
 
-    //matrix data init
+    // 初始化矩阵数据
     for (int m=0; m < 5; m++)
     {
         mA[3*m+0]=cross[m][2];
@@ -5733,10 +6124,10 @@ static void UiDriver_TouchscreenCalibrationRun()
         mY[m]= cross[m][1];
     }
 
-    //create matrices instances
+    // 创建矩阵实例
     arm_matrix_instance_f32 m_A,m_AT,m_ATAinv,m_X,m_Y,m_ABC,m_DEF,m_buff,m_com;
 
-    //init of matrices
+    // 初始化矩阵
     arm_mat_init_f32(&m_A,5,3,mA);
     arm_mat_init_f32(&m_AT,3,5,mAT);
     arm_mat_init_f32(&m_ATAinv,3,3,mATAinv);
@@ -5747,16 +6138,16 @@ static void UiDriver_TouchscreenCalibrationRun()
     arm_mat_init_f32(&m_buff,3,3,mbuff);
     arm_mat_init_f32(&m_com,3,5,mcom);
 
-    //real computation
-    arm_mat_trans_f32(&m_A,&m_AT);           //A^T           size 5x3 -> 3x5
-    arm_mat_mult_f32(&m_AT,&m_A,&m_buff);        //A^T x A   size 3x5 * 5x3 -> 3x3
-    arm_mat_inverse_f32(&m_buff,&m_ATAinv);  //(A^T x A)^-1  size 3x3
-    arm_mat_mult_f32(&m_ATAinv,&m_AT,&m_com);//(A^T x A)^-1 x A^T   m_com is common matrix for estimating coefficients for X and Y      size 3x3 * 3x5 -> 3x5
+    // 执行矩阵计算
+    arm_mat_trans_f32(&m_A,&m_AT);           // A^T，尺寸 5x3 -> 3x5
+    arm_mat_mult_f32(&m_AT,&m_A,&m_buff);        // A^T x A，尺寸 3x5 * 5x3 -> 3x3
+    arm_mat_inverse_f32(&m_buff,&m_ATAinv);  // (A^T x A)^-1，尺寸 3x3
+    arm_mat_mult_f32(&m_ATAinv,&m_AT,&m_com);// (A^T x A)^-1 x A^T，尺寸 3x3 * 3x5 -> 3x5
 
-    arm_mat_mult_f32(&m_com,&m_X,&m_ABC);   //calculating the coefficients for X data    size 3x5 * 5x1  -> 3x1
-    arm_mat_mult_f32(&m_com,&m_Y,&m_DEF);   //calculating the coefficients for Y data    size 3x5 * 5x1  -> 3x1
+    arm_mat_mult_f32(&m_com,&m_X,&m_ABC);   // 计算 X 数据的系数，尺寸 3x5 * 5x1 -> 3x1
+    arm_mat_mult_f32(&m_com,&m_Y,&m_DEF);   // 计算 Y 数据的系数，尺寸 3x5 * 5x1 -> 3x1
 
-    //store cal parameters
+    // 保存校准参数
     for (int m=0; m < 3; m++)
     {
         ts.tp->cal[m]=mABC[m]*65536;
@@ -5764,6 +6155,11 @@ static void UiDriver_TouchscreenCalibrationRun()
     }
 }
 
+/**
+ * @brief 执行触摸屏校准流程。
+ *
+ * @return 正常启动时返回 false；完成触摸屏校准时返回 true。
+ */
 static bool UiDriver_TouchscreenCalibration()
 {
 	bool retval = false;
@@ -5779,7 +6175,7 @@ static bool UiDriver_TouchscreenCalibration()
     //if (UiDriver_IsButtonPressed(TOUCHSCREEN_ACTIVE) && UiDriver_IsButtonPressed(BUTTON_F5_PRESSED))
     if (UiDriver_IsButtonPressed(TOUCHSCREEN_ACTIVE))
     {
-        //wait for a moment to filter out some unwanted spikes
+        // 等待片刻以滤除不需要的尖峰
         HAL_Delay(500);
         Keypad_Scan();
 
@@ -5790,17 +6186,17 @@ static bool UiDriver_TouchscreenCalibration()
 
             if (ts.tp->present)
             {
-                // now do all of the warnings, blah, blah...
+                // 现在显示所有警告信息
                 UiLcdHy28_PrintTextCentered(2,05,MAX_X-4,"TOUCH CALIBRATION",clr_fg,clr_bg,1);
                 UiLcdHy28_PrintTextCentered(2, 70, MAX_X-4, "If you don't want to do this\n"
                         "press POWER button to start normally.\n"
                         " Settings will be saved at POWEROFF"
                         ,clr_fg,clr_bg,0);
 
-                // delay a bit...
+                // 稍作延时
                 HAL_Delay(3000);
 
-                // add this for emphasis
+                // 添加此步骤以强调提示
                 UiLcdHy28_PrintTextCentered(2, 195, MAX_X-4, "Press BAND+ and BAND-\n"
                         "to start calibration",clr_fg,clr_bg,0);
 
@@ -5808,7 +6204,7 @@ static bool UiDriver_TouchscreenCalibration()
 
                 if (UiDriver_IsButtonPressed(BUTTON_PWR_PRESSED))
                 {
-                    UiLcdHy28_LcdClear(Black);							// clear the screen
+                    UiLcdHy28_LcdClear(Black);							// 清空屏幕
                     UiLcdHy28_PrintTextCentered(2,108,MAX_X-4,"      ...performing normal start...",White,Black,0);
                     HAL_Delay(3000);
                 }
@@ -5824,7 +6220,7 @@ static bool UiDriver_TouchscreenCalibration()
                         "but no touchscreen controller found\n"
                         "Calibration cannot be executed!"
                         ,clr_fg,clr_bg,0);
-                // delay a bit...
+                // 稍作延时
                 HAL_Delay(3000);
             }
 		}
@@ -5862,7 +6258,7 @@ static bool UiDriver_TouchscreenCalibration()
 
 	    if (UiDriver_IsButtonPressed(BUTTON_PWR_PRESSED))
 	    {
-	        UiLcdHy28_LcdClear(Black);                          // clear the screen
+	        UiLcdHy28_LcdClear(Black);                          // 清空屏幕
 	        UiLcdHy28_PrintTextCentered(2,108,MAX_X-4,"      ...performing normal start...",White,Black,0);
 	    }
 	    else
@@ -5881,7 +6277,7 @@ static bool UiDriver_TouchscreenCalibration()
 
                 if(UiDriver_IsButtonPressed(BUTTON_PWR_PRESSED) == true)
                 {
-                    UiLcdHy28_LcdClear(Black);                          // clear the screen
+                    UiLcdHy28_LcdClear(Black);                          // 清空屏幕
                     UiLcdHy28_PrintTextCentered(2,108,MAX_X-4,"      ...performing normal start...",White,Black,0);
                     break;
                 }
@@ -5904,6 +6300,11 @@ static bool UiDriver_TouchscreenCalibration()
 }
 
 #define CrossCheckCount 3
+/**
+ * @brief 采集触摸屏校准十字位置的坐标样本。
+ *
+ * @param cross 十字位置及校准数据数组。
+ */
 void UiDriver_DoCrossCheck(int16_t cross[])
 {
 	uint16_t MAX_X=ts.Layout->Size.x;
@@ -5935,17 +6336,17 @@ void UiDriver_DoCrossCheck(int16_t cross[])
 				*xt_corr += ts.tp->hr_x;
 				*yt_corr += ts.tp->hr_y;
 				clr_fg = Green;
-				snprintf(txt_buf,40,"Try (%d) error: x = %+d / y = %+d",datavalid,ts.tp->hr_x-cross[0],ts.tp->hr_y-cross[1]);	//show misajustments
+				snprintf(txt_buf,40,"Try (%d) error: x = %+d / y = %+d",datavalid,ts.tp->hr_x-cross[0],ts.tp->hr_y-cross[1]);	// 显示偏差
 			/*}
 			else
 			{
 				clr_fg = Red;
-				snprintf(txt_buf,40,"Try (%d) BIG error: x = %+d / y = %+d",samples,ts.tp->hr_x-cross[0],ts.tp->hr_y-cross[1]);	//show misajustments
+				snprintf(txt_buf,40,"Try (%d) BIG error: x = %+d / y = %+d",samples,ts.tp->hr_x-cross[0],ts.tp->hr_y-cross[1]);	// 显示偏差
 			}*/
 			samples++;
 			UiLcdHy28_PrintTextCentered(2,70,MAX_X-4,txt_buf,clr_fg,clr_bg,0);
 
-			snprintf(txt_buf,40,"RAW: x = %+d / y = %+d",ts.tp->xraw,ts.tp->yraw);	//show misajustments
+			snprintf(txt_buf,40,"RAW: x = %+d / y = %+d",ts.tp->xraw,ts.tp->yraw);	// 显示偏差
 			UiLcdHy28_PrintTextCentered(2,85,MAX_X-4,txt_buf,clr_fg,clr_bg,0);
 			ts.tp->state = TP_DATASETS_PROCESSED;
 		}
@@ -5954,7 +6355,7 @@ void UiDriver_DoCrossCheck(int16_t cross[])
 
 	UiLcdHy28_PrintTextCentered(2,100,MAX_X-4,"Wait one moment please...",Yellow,clr_bg,0);
 
-	*xt_corr/=CrossCheckCount; //average the data
+	*xt_corr/=CrossCheckCount; // 对数据取平均
 	*yt_corr/=CrossCheckCount;
 
 	HAL_Delay(2000);
@@ -5965,11 +6366,12 @@ static uint16_t startUpScreen_nextLineY;
 static bool startUpError = false;
 
 /**
- * @brief use this method to report initialization problems on splash screen, may only be used during splash screen presence (!)
+ * @brief 在启动画面上报告初始化问题。
  *
- * @param isProblem if set to true, the problem is reported on screen, otherwise nothing is done
- * @param txt pointer to a text string characterizing the problem detected
+ * 只能在启动画面显示期间调用。
  *
+ * @param isProblem 为 true 时在屏幕上报告问题，否则不执行操作。
+ * @param txt 描述检测到问题的文本字符串。
  */
 void UiDriver_StartupScreen_LogIfProblem(bool isProblem, const char* txt)
 {
@@ -5980,31 +6382,33 @@ void UiDriver_StartupScreen_LogIfProblem(bool isProblem, const char* txt)
 	}
 }
 
-static uint16_t fw_version_number_major = 0;    // save new F/W version
+static uint16_t fw_version_number_major = 0;    // 保存新的固件版本
 static uint16_t fw_version_number_release = 0;
 static uint16_t fw_version_number_minor = 0;
 
 /**
- * @returns true if the firmware version is different from version in loaded configuration settings.
+ * @brief 检查运行中的固件版本是否与已加载配置中的版本不同。
+ *
+ * @return 固件版本不同时返回 true。
  */
 static bool UiDriver_FirmwareVersionCheck()
 {
 
-	fw_version_number_major = atoi(UHSDR_VER_MAJOR);    // save new F/W version
+	fw_version_number_major = atoi(UHSDR_VER_MAJOR);    // 保存新的固件版本
 	fw_version_number_release = atoi(UHSDR_VER_RELEASE);
 	fw_version_number_minor = atoi(UHSDR_VER_MINOR);
 
-	return ((ts.version_number_major != fw_version_number_major) || (ts.version_number_release != fw_version_number_release) || (ts.version_number_minor != fw_version_number_minor));        // Yes - check for new version
+	return ((ts.version_number_major != fw_version_number_major) || (ts.version_number_release != fw_version_number_release) || (ts.version_number_minor != fw_version_number_minor));        // 是——检查是否有新版本
 }
 /**
- * @brief basically does nothing but settiSng the firmware number of configuration to number of running fw
+ * @brief 将配置中的固件版本号更新为当前运行固件的版本号。
  */
 static void UiDriver_FirmwareVersionUpdateConfig()
 {
 
 	if (UiDriver_FirmwareVersionCheck())
 	{
-		ts.version_number_major = fw_version_number_major;    // save new F/W version
+		ts.version_number_major = fw_version_number_major;    // 保存新的固件版本
 		ts.version_number_release = fw_version_number_release;
 		ts.version_number_minor = fw_version_number_minor;
 
@@ -6039,13 +6443,16 @@ void UiDriver_StartUpScreenInit()
 
 	nextY = UiLcdHy28_PrintTextCentered(ts.Layout->StartUpScreen_START.x, nextY + 3, 320, "" UHSDR_LICENCE "\n" UHSDR_REPO, White, Black, 0);
 
-	// show important error status
-	startUpScreen_nextLineY = nextY + 10; // reset y coord to first line of error messages
+    // 显示重要错误状态
+    startUpScreen_nextLineY = nextY + 10; // 将 y 坐标重置为错误消息的第一行
 
 	UiLcdHy28_BacklightEnable(true);
 
 }
 
+/**
+ * @brief 函数：执行相关界面驱动操作
+ */
 void UiDriver_StartUpScreenFinish()
 {
 	const char* txp;
@@ -6080,8 +6487,8 @@ void UiDriver_StartUpScreenFinish()
 			"SWR Bridge resistor mod NOT completed!");
 	}
 
-	// we report this problem only if we are theoretically able to transmit
-	// and tx was not disabled such as in a RX only device
+    // 仅当理论上能够发射且未禁用发射（例如仅接收设备）时，才报告此问题
+    //
     if (RadioManagement_IsTxDisabled() == false && osc_present_problem == false)
     {
         bool pa_bias_problem = ts.pa_bias == 0;
@@ -6122,15 +6529,17 @@ void UiDriver_StartUpScreenFinish()
 	UiDriver_CreateDesktop();
 }
 
-// UiAction_... are typically small functions to execute a specific ui function initiate by a key press or touch event
-// they take no argument and return nothing. If possible, try to keep the function atomic and independent from the
-// key or touch region it is assigned to. I.e. it is better not to implement 2 functions based on menu mode or not here
-// this logic should done separately so that the resulting action is reusable in different activation scenarios (touch or key or even CAT)
-// If execution of an action is not applicable all the times it is necessary to check if the function should check that
-// by itself and become a "No operation" or even issues a message, or if this is to be implicitly handled by the use of the
-// function only in certain modes of operation through the modes tables.
+// UiAction_... 通常是执行特定界面功能的小函数，由按键或触摸事件触发
+// 它们不接受参数且不返回值。应尽量保持函数原子性，并独立于所分配的按键或触摸区域。
+// 也就是说，这里最好不要根据菜单模式与否实现两个函数
+// 相关逻辑应单独处理，使操作可在不同触发场景（触摸、按键甚至 CAT）中复用
+// 如果某操作并非始终适用，应检查函数是否需要自行处理并成为“无操作”或显示消息，
+// 或通过模式表仅在特定工作模式下调用该函数来隐式处理。
 
 // TODO: Make Atomic
+/**
+ * @brief 函数：执行相关界面驱动操作
+ */
 static void UiAction_ChangeLowerMeterDownOrSnap()
 {
 
@@ -6142,6 +6551,9 @@ static void UiAction_ChangeLowerMeterDownOrSnap()
 //	UiDriver_CreateMeters();    // redraw meter
 }
 
+/**
+ * @brief 函数：执行相关界面驱动操作
+ */
 void UiAction_ChangeLowerMeterUp()
 {
 	incr_wrap_uint8(&ts.tx_meter_mode,0,METER_MAX-1);
@@ -6158,34 +6570,33 @@ static bool UiDriver_IsDspModePermitted(dsp_mode_t dsp_mode)
 {
     bool neg_retval = dsp_mode >= DSP_SWITCH_MAX;
 
-    // prevent NR AND NOTCH or NOTCH, when in CW
+    // CW 模式下禁止 NR 与陷波或仅陷波
     neg_retval |= ts.dmod_mode == DEMOD_CW && ( dsp_mode == DSP_SWITCH_NR_AND_NOTCH || dsp_mode == DSP_SWITCH_NOTCH);
 
-    // prevent NR AND NOTCH, when in AM and decimation rate equals 2 --> high CPU load)
+    // AM 模式且抽取率为 2 时禁止 NR 与陷波（CPU 负载过高）
     neg_retval |= (dsp_mode == DSP_SWITCH_NR_AND_NOTCH) && (ts.dmod_mode == DEMOD_AM) && (ads.decimated_freq >= 24000);
 
-    // prevent using a mode not enabled in the dsp mode selection (i.e. user configured it to be not used, although available)
+    // 禁止使用 DSP 模式选择中未启用的模式（即用户配置为不使用但该模式可用）
     neg_retval |= (ts.dsp.mode_mask&(1<<dsp_mode)) == 0;
 
-    // not forbidden, so return true;
+    // 未被禁止，因此返回 true；
     return neg_retval == false;
 }
 
 /**
- * Request a dsp mode to be activated. If the request mode is not valid, try to find the "next" valid one. In worst case this
- * is "DSP OFF" which is always permitted.
- * @param new_dsp_mode request new dsp mode, can be any value, too large values cause starting at lowest mode
+ * 请求激活某个 DSP 模式。如果请求模式无效，则尝试查找“下一个”有效模式；最坏情况下使用始终允许的“DSP 关闭”。
+ * @param new_dsp_mode 请求的新 DSP 模式，也可以是任意值；过大的值会从最低模式开始
  */
 void UiDriver_UpdateDSPmode(uint8_t new_dsp_mode)
 {
 
-	//loop for detection of first possible DSP function to switch it on if others are disabled/not allowed
+    // 循环检测第一个可用的 DSP 功能；如果其他功能被禁用或不允许，则切换到该功能
 	for(int i=0; i < DSP_SWITCH_MAX; i++)
 	{
 
 		if (new_dsp_mode >= DSP_SWITCH_MAX)
 		{
-		    new_dsp_mode = DSP_SWITCH_OFF; // flip round
+            new_dsp_mode = DSP_SWITCH_OFF; // 循环回到起点
 		}
 
 		if (UiDriver_IsDspModePermitted(new_dsp_mode))
@@ -6195,7 +6606,7 @@ void UiDriver_UpdateDSPmode(uint8_t new_dsp_mode)
 		}
 		else
 		{
-		    // try next mode
+		    // 尝试下一个模式
 		    new_dsp_mode++;
 		}
 	}
@@ -6233,14 +6644,17 @@ void UiDriver_UpdateDSPmode(uint8_t new_dsp_mode)
 	}
 
 	ts.dsp.active_toggle = ts.dsp.active;  // save update in "toggle" variable
-	// reset DSP NR coefficients
-	AudioDriver_SetProcessingChain(ts.dmod_mode, true);        // update DSP/filter settings
+	// 重置 DSP NR 系数
+	AudioDriver_SetProcessingChain(ts.dmod_mode, true);        // 更新 DSP/滤波器设置
 	UiDriver_DisplayEncoderTwoMode();         // DSP control is mapped to column 2
 }
 
+/**
+ * @brief 函数：执行相关界面驱动操作
+ */
 static void UiAction_ChangeToNextDspMode()
 {
-	if(ts.dmod_mode != DEMOD_FM)	  // allow selection/change of DSP only if NOT in FM
+	if(ts.dmod_mode != DEMOD_FM)	  // 仅非 FM 模式允许选择或更改 DSP
 	{
 		//
 		// I think we should alter this to use a counter
@@ -6256,6 +6670,9 @@ static void UiAction_ChangeToNextDspMode()
 }
 
 
+/**
+ * @brief 函数：执行相关界面驱动操作
+ */
 void UiAction_ChangeSpectrumSize()
 {
     ts.menu_var_changed = 1;
@@ -6272,6 +6689,9 @@ void UiAction_ChangeSpectrumSize()
 }
 
 
+/**
+ * @brief 函数：执行相关界面驱动操作
+ */
 void UiAction_ChangeSpectrumZoomLevelDown()
 {
 	ts.menu_var_changed = 1;
@@ -6280,6 +6700,9 @@ void UiAction_ChangeSpectrumZoomLevelDown()
 	UiDriver_SpectrumChangeLayoutParameters();
 }
 
+/**
+ * @brief 函数：执行相关界面驱动操作
+ */
 void UiAction_ChangeSpectrumZoomLevelUp()
 {
 	ts.menu_var_changed = 1;
@@ -6287,12 +6710,18 @@ void UiAction_ChangeSpectrumZoomLevelUp()
 	UiDriver_SpectrumChangeLayoutParameters();
 }
 
+/**
+ * @brief 函数：执行相关界面驱动操作
+ */
 void UiAction_ChangeFrequencyToNextKhz()
 {
-	df.tune_new = floor(df.tune_new / 1000) * 1000;	// set last three digits to "0"
+	df.tune_new = floor(df.tune_new / 1000) * 1000;	// 将末三位设置为“0”
 	UiDriver_FrequencyUpdateLOandDisplay(true);
 }
 
+/**
+ * @brief 函数：执行相关界面驱动操作
+ */
 void UiAction_ToggleWaterfallScopeDisplay()
 {
     SpectrumMode_t temp = UiDriver_GetSpectrumMode();
@@ -6307,24 +6736,33 @@ void UiAction_ToggleWaterfallScopeDisplay()
     temp++;
     UiDriver_SetSpectrumMode(temp);
     UiSpectrum_ResetSpectrum();
-    UiSpectrum_Init();   // init spectrum display
+    UiSpectrum_Init();   // 初始化频谱显示
 }
 
+/**
+ * @brief 函数：执行相关界面驱动操作
+ */
 void UiAction_ChangeDemodMode()
 {
-	if((!ts.tune) && (ts.txrx_mode == TRX_MODE_RX))	 	// do NOT allow mode change in TUNE mode or transmit mode
+	if((!ts.tune) && (ts.txrx_mode == TRX_MODE_RX))	 	// 调谐模式或发射模式下不允许切换模式
 	{
 		UiDriver_ChangeToNextDemodMode(0);
 	}
 }
+/**
+ * @brief 函数：执行相关界面驱动操作
+ */
 static void UiAction_ChangeDemodModeToAlternativeMode()
 {
-	if((!ts.tune) && (ts.txrx_mode == TRX_MODE_RX))	 	// do NOT allow mode change in TUNE mode or transmit mode
+	if((!ts.tune) && (ts.txrx_mode == TRX_MODE_RX))	 	// 调谐模式或发射模式下不允许切换模式
 	{
 		UiDriver_ChangeToNextDemodMode(1);
 	}
 }
 
+/**
+ * @brief 函数：执行相关界面驱动操作
+ */
 void UiAction_ChangePowerLevel()
 {
     uint8_t pl = ts.power_level;
@@ -6333,6 +6771,9 @@ void UiAction_ChangePowerLevel()
 
 }
 
+/**
+ * @brief 函数：执行相关界面驱动操作
+ */
 void UiAction_ChangeAudioSource()
 {
 	if(ts.dmod_mode != DEMOD_CW)
@@ -6345,16 +6786,25 @@ void UiAction_ChangeAudioSource()
 
 // TODO: Decide if we really want to switch
 // order like for the normal buttons
+/**
+ * @brief 函数：执行相关界面驱动操作
+ */
 void UiAction_ChangeBandDownOrUp()
 {
 	UiDriver_HandleBandButtons(BUTTON_BNDM);
 }
 
+/**
+ * @brief 函数：执行相关界面驱动操作
+ */
 void UiAction_ChangeBandUpOrDown()
 {
 	UiDriver_HandleBandButtons(BUTTON_BNDP);
 }
 
+/**
+ * @brief 函数：执行相关界面驱动操作
+ */
 static void UiAction_SaveConfigurationToMemory()
 {
 	if(ts.txrx_mode == TRX_MODE_RX)	 				// only allow EEPROM write in receive mode
@@ -6369,6 +6819,9 @@ static void UiAction_SaveConfigurationToMemory()
 	}
 }
 
+/**
+ * @brief 函数：执行相关界面驱动操作
+ */
 static void UiDriver_DrawGraticule_Rect(bool show)
 {
 	uint16_t pos_y=sd.Slayout->graticule.y;
@@ -6382,7 +6835,7 @@ static void UiDriver_DrawGraticule_Rect(bool show)
 	}
 	else
 	{
-		//clear the graticule area
+        // 清除刻度区域
 		UiLcdHy28_DrawFullRect(sd.Slayout->graticule.x+1,pos_y+1,sd.Slayout->graticule.h-2,sd.Slayout->graticule.w-2,Black);
 	}
 }
@@ -6410,6 +6863,9 @@ void UiAction_CheckSpectrumTouchActions()
 
 //SpectrumVirtualKeys_flag
 
+/**
+ * @brief 函数：执行相关界面驱动操作
+ */
 void UiAction_ChangeFrequencyByTouch()
 {
 	if (ts.frequency_lock == false)
@@ -6449,14 +6905,20 @@ void UiAction_ChangeFrequencyByTouch()
 	}
 }
 
+/**
+ * @brief 函数：执行相关界面驱动操作
+ */
 void UiAction_ChangeDigitalMode()
 {
 	incr_wrap_uint8(&ts.digital_mode,0,DigitalMode_Num_Modes-1);
-	// We limit the reachable modes to the ones truly available
-	// which is FreeDV1, RTTY, BPSK for now
+    // 将可访问的模式限制为当前真正可用的模式
+    // 当前为 FreeDV1、RTTY、BPSK
 	UiDriver_ToggleDigitalMode();
 }
 
+/**
+ * @brief 函数：执行相关界面驱动操作
+ */
 void UiAction_ChangeDynamicTuning()
 {
 	if (!(ts.flags1 & FLAGS1_DYN_TUNE_ENABLE))			// is it off??
@@ -6471,11 +6933,17 @@ void UiAction_ChangeDynamicTuning()
 	UiDriver_DisplayFreqStepSize();
 }
 
+/**
+ * @brief 函数：执行相关界面驱动操作
+ */
 void UiAction_ChangeDebugInfoDisplay()
 {
 	UiDriver_DebugInfo_DisplayEnable(!ts.show_debug_info);
 }
 
+/**
+ * @brief 函数：执行相关界面驱动操作
+ */
 static void UiAction_ChangeFilterBW()
 {
 	if(!ts.tune)
@@ -6497,24 +6965,36 @@ static void UiAction_ChangeFilterBW()
 	}
 }
 
+/**
+ * @brief 函数：执行相关界面驱动操作
+ */
 static void UiAction_ChangeTuningStepDownOrUp()
 {
 	UiDriver_ChangeTuningStep(ts.freq_step_config & FREQ_STEP_SWAP_BTN? true: false);
 }
 
+/**
+ * @brief 函数：执行相关界面驱动操作
+ */
 static void UiAction_ChangeTuningStepUpOrDown()
 {
 	UiDriver_ChangeTuningStep(ts.freq_step_config & FREQ_STEP_SWAP_BTN? false: true);
 }
 
+/**
+ * @brief 函数：执行相关界面驱动操作
+ */
 static void UiAction_ChangeBacklightBrightness()
 {
 	incr_wrap_uint8(&ts.lcd_backlight_brightness,LCD_DIMMING_LEVEL_MIN,LCD_DIMMING_LEVEL_MAX);
 }
 
+/**
+ * @brief 函数：执行相关界面驱动操作
+ */
 static void UiAction_ToggleTxDisable()
 {
-	if(ts.txrx_mode == TRX_MODE_RX)			// do NOT allow mode change in TUNE mode or transmit mode
+	if(ts.txrx_mode == TRX_MODE_RX)			// 调谐模式或发射模式下不允许切换模式
 	{
 		if( RadioManagement_IsTxDisabledBy(TX_DISABLE_USER) == false)
 		{
@@ -6528,17 +7008,23 @@ static void UiAction_ToggleTxDisable()
 	}
 }
 
+/**
+ * @brief 函数：执行相关界面驱动操作
+ */
 static void UiAction_ToggleVfoMem()
 {
 	RadioManagement_ToggleVfoMem();
 	UiDriver_FButton_F3MemSplit();
 }
 
+/**
+ * @brief 函数：执行相关界面驱动操作
+ */
 static void UiAction_ToggleDspEnable()
 {
-	if(ts.dmod_mode != DEMOD_FM)	 		// do not allow change of mode when in FM
+	if(ts.dmod_mode != DEMOD_FM)			// do not allow change of mode when in FM
 	{
-		if(is_dsp_nr()|| is_dsp_notch() || is_dsp_mnotch() || is_dsp_mpeak())	 			// is any DSP function active?
+		if(is_dsp_nr()|| is_dsp_notch() || is_dsp_mnotch() || is_dsp_mpeak())					// is any DSP function active?
 		{
 			ts.dsp.active_toggle = ts.dsp.active;	// save setting for future toggling
 
@@ -6546,9 +7032,9 @@ static void UiAction_ToggleDspEnable()
 
 			ts.enc_two_mode = ENC_TWO_MODE_RF_GAIN;
 		}
-		else	 		// neither notch or NR was active
+		else		// neither notch or NR was active
 		{
-			if(ts.dsp.active_toggle != 0xff)	 	// has this holder been used before?
+			if(ts.dsp.active_toggle != 0xff)		// has this holder been used before?
 			{
 				ts.dsp.active = ts.dsp.active_toggle;	// yes - load value
 			}
@@ -6559,6 +7045,9 @@ static void UiAction_ToggleDspEnable()
 }
 
 // TODO: Split into separate actions and a composition
+/**
+ * @brief 函数：执行相关界面驱动操作
+ */
 static void UiAction_ChangeRxFilterOrFmToneBurst()
 {
 	if((!ts.tune) && (ts.txrx_mode == TRX_MODE_RX))	  // only allow in receive mode and when NOT in FM
@@ -6577,12 +7066,18 @@ static void UiAction_ChangeRxFilterOrFmToneBurst()
 	}
 }
 
+/**
+ * @brief 函数：执行相关界面驱动操作
+ */
 static void UiAction_ToggleNoiseblanker()
 {
 	ts.dsp.active ^= DSP_NB_ENABLE;	// toggle whether or not DSP or NB is to be displayed
 	UiDriver_DisplayEncoderTwoMode();
 }
 
+/**
+ * @brief 函数：执行相关界面驱动操作
+ */
 static void UiAction_ToggleTuneMode()
 {
 	ts.tune = RadioManagement_Tune(!ts.tune);
@@ -6590,6 +7085,9 @@ static void UiAction_ToggleTuneMode()
 	UiDriver_FButton_F5Tune();
 }
 
+/**
+ * @brief 函数：执行相关界面驱动操作
+ */
 static void UiAction_PlayKeyerBtnN(int8_t n)
 {
 	uint8_t* pmacro;
@@ -6654,21 +7152,33 @@ static void UiAction_PlayKeyerBtnN(int8_t n)
 	UiDriver_CreateFunctionButtons( false );
 }
 
+/**
+ * @brief 函数：执行相关界面驱动操作
+ */
 static void UiAction_PlayKeyerBtn1()
 {
 	UiAction_PlayKeyerBtnN(KEYER_BUTTON_1);
 }
 
+/**
+ * @brief 函数：执行相关界面驱动操作
+ */
 static void UiAction_PlayKeyerBtn2()
 {
 	UiAction_PlayKeyerBtnN(KEYER_BUTTON_2);
 }
 
+/**
+ * @brief 函数：执行相关界面驱动操作
+ */
 static void UiAction_PlayKeyerBtn3()
 {
 	UiAction_PlayKeyerBtnN(KEYER_BUTTON_3);
 }
 
+/**
+ * @brief 函数：执行相关界面驱动操作
+ */
 static void UiAction_RecordKeyerBtnN(int8_t n)
 {
 	if (ts.keyer_mode.button_recording == KEYER_BUTTON_NONE
@@ -6688,27 +7198,42 @@ static void UiAction_RecordKeyerBtnN(int8_t n)
 	}
 }
 
+/**
+ * @brief 函数：执行相关界面驱动操作
+ */
 static void UiAction_RecordKeyerBtn1()
 {
 	UiAction_RecordKeyerBtnN(KEYER_BUTTON_1);
 }
 
+/**
+ * @brief 函数：执行相关界面驱动操作
+ */
 static void UiAction_RecordKeyerBtn2()
 {
 	UiAction_RecordKeyerBtnN(KEYER_BUTTON_2);
 }
 
+/**
+ * @brief 函数：执行相关界面驱动操作
+ */
 static void UiAction_RecordKeyerBtn3()
 {
 	UiAction_RecordKeyerBtnN(KEYER_BUTTON_3);
 }
 
+/**
+ * @brief 函数：执行相关界面驱动操作
+ */
 static void UiAction_ToggleBufferedTXMode()
 {
 	ts.buffered_tx = ! ts.buffered_tx;
 	UiDriver_FButton_F5Tune();
 }
 
+/**
+ * @brief 函数：执行相关界面驱动操作
+ */
 static void UiAction_ToggleTxRx()
 {
 	if(ts.txrx_mode == TRX_MODE_RX)
@@ -6722,6 +7247,9 @@ static void UiAction_ToggleTxRx()
 	UiDriver_FButton_F5Tune();
 }
 
+/**
+ * @brief 函数：执行相关界面驱动操作
+ */
 static void UiAction_ToggleSplitModeOrToggleMemMode()
 {
 	if(!ts.vfo_mem_flag)	 		// update screen if in VFO (not memory) mode
@@ -6739,6 +7267,9 @@ static void UiAction_ToggleSplitModeOrToggleMemMode()
 	}
 }
 
+/**
+ * @brief 函数：执行相关界面驱动操作
+ */
 static void UiAction_ToggleMenuMode()
 {
 	if(!ts.mem_disp)	 			// allow only if NOT in memory display mode
@@ -6780,12 +7311,18 @@ static void UiAction_ToggleMenuMode()
 	}
 }
 
+/**
+ * @brief 函数：执行相关界面驱动操作
+ */
 static void UiAction_ToggleKeyerMode()
 {
 	ts.keyer_mode.active = !ts.keyer_mode.active;
 	UiDriver_CreateFunctionButtons(false);
 }
 
+/**
+ * @brief 函数：执行相关界面驱动操作
+ */
 static void UiAction_BandMinusHold()
 {
 	if(UiDriver_IsButtonPressed(BUTTON_PWR_PRESSED))	 	// and POWER button pressed-and-held at the same time?
@@ -6808,6 +7345,9 @@ static void UiAction_BandMinusHold()
     }
 }
 
+/**
+ * @brief 函数：执行相关界面驱动操作
+ */
 static void UiAction_BandPlusHold()
 {
 	if(UiDriver_IsButtonPressed(BUTTON_BNDM_PRESSED))	 	// and BAND-DOWN pressed at the same time?
@@ -6830,6 +7370,9 @@ static void UiAction_BandPlusHold()
     }
 }
 
+/**
+ * @brief 函数：执行相关界面驱动操作
+ */
 static void UiAction_PowerHold()
 {
 	if(UiDriver_IsButtonPressed(BUTTON_BNDM_PRESSED))	 	// was keyPin BAND- pressed at the same time?
@@ -6846,6 +7389,9 @@ static void UiAction_PowerHold()
 	}
 }
 
+/**
+ * @brief 函数：执行相关界面驱动操作
+ */
 static void UiAction_StepMinusHold()
 {
 	if(UiDriver_IsButtonPressed(BUTTON_STEPP_PRESSED))	 	// was keyPin STEP+ pressed at the same time?
@@ -6867,21 +7413,33 @@ static void UiAction_StepMinusHold()
 	}
 }
 
+/**
+ * @brief 函数：执行相关界面驱动操作
+ */
 static void UiAction_MenuSetDefaultValue()
 {
 	UiMenu_RenderMenu(MENU_PROCESS_VALUE_SETDEFAULT);
 }
 
+/**
+ * @brief 函数：执行相关界面驱动操作
+ */
 static void UiAction_MenuRenderPrevScreen()
 {
     UiMenu_RenderPrevScreen();
 }
 
+/**
+ * @brief 函数：执行相关界面驱动操作
+ */
 static void UiAction_MenuRenderNextScreen()
 {
     UiMenu_RenderNextScreen();
 }
 
+/**
+ * @brief 函数：执行相关界面驱动操作
+ */
 static void UiAction_StepPlusHold()
 {
 	if(UiDriver_IsButtonPressed(BUTTON_STEPM_PRESSED))	 	// was keyPin STEP- pressed at the same time?
@@ -6903,6 +7461,9 @@ static void UiAction_StepPlusHold()
 	}
 }
 
+/**
+ * @brief 函数：执行相关界面驱动操作
+ */
 static bool UiDriver_Process_WFscope_RatioChange()
 {
 	bool TouchProcessed=false;
@@ -6947,6 +7508,9 @@ static bool UiDriver_Process_WFscope_RatioChange()
 }
 #define TOUCH_SHOW_REGIONS_AND_POINTS	//this definition enables the drawing of boxes of regions and put the pixel in touch point
 
+/**
+ * @brief 函数：执行相关界面驱动操作
+ */
 static void UiDriver_HandleTouchScreen(bool is_long_press)
 {
 	if(is_touchscreen_pressed())
@@ -6996,10 +7560,16 @@ static void UiDriver_HandleTouchScreen(bool is_long_press)
 	}
 }
 
+/**
+ * @brief 函数：执行相关界面驱动操作
+ */
 static void UiDriver_HandleTouchScreenShortPress(bool is_long_press)
 {
     UiDriver_HandleTouchScreen(false);
 }
+/**
+ * @brief 函数：执行相关界面驱动操作
+ */
 static void UiDriver_HandleTouchScreenLongPress(bool is_long_press)
 {
     UiDriver_HandleTouchScreen(true);
@@ -7051,6 +7621,9 @@ static const keyaction_list_descr_t key_sets[] =
 		{ keyactions_keyer, sizeof(keyactions_keyer)/sizeof(*keyactions_keyer) },
 };
 
+/**
+ * @brief 函数：执行相关界面驱动操作
+ */
 static void UiDriver_HandleKeyboard()
 {
 	if(ks.button_processed)
@@ -7243,6 +7816,9 @@ void UiDriver_Callback_AudioISR()
 
 }
 
+/**
+ * @brief 函数：执行相关界面驱动操作
+ */
 static void UiDriver_HandleUSB_Keyboard()
 {
 #ifdef USE_USBKEYBOARD
@@ -7380,6 +7956,9 @@ static void UiDriver_HandleUSB_Keyboard()
 #endif // USE_USBKEYBOARD
 }
 
+/**
+ * @brief 函数：执行相关界面驱动操作
+ */
 void UiDriver_TaskHandler_MainTasks()
 {
 
@@ -7639,6 +8218,9 @@ void UiDriver_TaskHandler_MainTasks()
 
 #define LCD_DIMMING_PWM_COUNTS 16
 
+/**
+ * @brief 函数：执行相关界面驱动操作
+ */
 void UiDriver_BacklightDimHandler()
 {
 	static uchar lcd_dim = 0;

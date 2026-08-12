@@ -1,15 +1,15 @@
 /*  -*-  mode: c; tab-width: 4; indent-tabs-mode: t; c-basic-offset: 4; coding: utf-8  -*-  */
 /************************************************************************************
 **                                                                                 **
-**                               mcHF QRP Transceiver                              **
+**                               mcHF QRP 收发器                                   **
 **                             K Atanassov - M0NKA 2014                            **
 **                                                                                 **
 **---------------------------------------------------------------------------------**
 **                                                                                 **
-**  File name:                                                                     **
-**  Description:                                                                   **
-**  Last Modified:                                                                 **
-**  Licence:		GNU GPLv3                                                      **
+**  文件名:                                                                        **
+**  描述:                                                                          **
+**  最后修改:                                                                      **
+**  许可证:		GNU GPLv3                                                      **
 ************************************************************************************/
 #ifndef __MCHF_MCU_H
 #define __MCHF_MCU_H
@@ -23,6 +23,10 @@ typedef enum {
     CPU_STM32H7 = 3,
 } mchf_cpu_t;
 
+/**
+ * @brief 获取当前 MCU 的 CPU 型号
+ * @return CPU 型号枚举值,未识别时返回 CPU_NONE
+ */
 inline static mchf_cpu_t MchfHW_Cpu()
 {
     mchf_cpu_t retval = CPU_NONE;
@@ -50,14 +54,44 @@ inline static mchf_cpu_t MchfHW_Cpu()
 #endif
 
 #if defined(STM32H7)
+    /**
+     * @brief 置位指定 GPIO 引脚
+     * @param PORT GPIO 端口
+     * @param PINS 要置位的引脚掩码
+     */
     inline static void GPIO_SetBits(GPIO_TypeDef *PORT, uint32_t PINS) { (PORT)->BSRRL = (PINS); }
+    /**
+     * @brief 复位指定 GPIO 引脚
+     * @param PORT GPIO 端口
+     * @param PINS 要复位的引脚掩码
+     */
     inline static void GPIO_ResetBits(GPIO_TypeDef *PORT, uint32_t PINS) { (PORT)->BSRRH = (PINS); }
 #elif defined(STM32F7) || defined(STM32F4)
+    /**
+     * @brief 置位指定 GPIO 引脚
+     * @param PORT GPIO 端口
+     * @param PINS 要置位的引脚掩码
+     */
     inline static void GPIO_SetBits(GPIO_TypeDef *PORT, uint32_t PINS) { (PORT)->BSRR = (PINS); }
+    /**
+     * @brief 复位指定 GPIO 引脚
+     * @param PORT GPIO 端口
+     * @param PINS 要复位的引脚掩码
+     */
     inline static void GPIO_ResetBits(GPIO_TypeDef *PORT, uint32_t PINS) { (PORT)->BSRR = (PINS) << 16U; }
 #endif
 
+/**
+ * @brief 翻转指定 GPIO 引脚
+ * @param PORT GPIO 端口
+ * @param PINS 要翻转的引脚掩码
+ */
 inline static void GPIO_ToggleBits(GPIO_TypeDef *PORT, uint32_t PINS) { (PORT)->ODR ^= (PINS); }
+/**
+ * @brief 读取 GPIO 输入数据位
+ * @param PORT GPIO 端口
+ * @param PINS 引脚掩码
+ */
 inline static void GPIO_ReadInputDataBit(GPIO_TypeDef *PORT, uint32_t PINS) { (PORT)->IDR = (PINS); }
 
 #endif

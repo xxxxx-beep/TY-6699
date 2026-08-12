@@ -17,6 +17,7 @@
 #include "profiling.h"
 #include "ui_lcd_hy28.h"
 #include "radio_management.h"
+#include <sys/_intsup.h>
 
 #if defined(USE_FREEDV) || defined(USE_ALTERNATE_NR)
 
@@ -48,9 +49,9 @@ typedef struct {
 static uint16_t freedv_display_x_offset;
 
 /**
- * Returns the internal UHSDR  configuration value in the value range for display and use with the freedv_api
- * @param freedv_conf_p
- * @return SNR in the range of -100 to 99
+ * 获取内部 UHSDR 配置值，返回可供显示并传给 freedv_api 的范围值。
+ * @param freedv_conf_p FreeDV 配置指针
+ * @return 范围为 -100 至 99 的信噪比
  */
 
 int32_t FreeDV_Get_Squelch_SNR(freedv_conf_t* freedv_conf_p)
@@ -59,9 +60,9 @@ int32_t FreeDV_Get_Squelch_SNR(freedv_conf_t* freedv_conf_p)
 }
 
 /**
- * Sets the internal UHSDR  configuration value in the permitted value range
- * @param freedv_conf_p
- * @param squelch_snr  SNR in the range of -100 to 99 , -100 represents OFF
+ * 将内部 UHSDR 配置值设置为允许范围内的值。
+ * @param freedv_conf_p FreeDV 配置指针
+ * @param squelch_snr 范围为 -100 至 99 的信噪比，-100 表示关闭
  */
 void FreeDV_Set_Squelch_SNR(freedv_conf_t* freedv_conf_p, int8_t squelch_snr)
 {
@@ -77,19 +78,20 @@ void FreeDV_Set_Squelch_SNR(freedv_conf_t* freedv_conf_p, int8_t squelch_snr)
 
     freedv_conf_p->squelch_snr_thresh = internal_snr;
 }
-
+/** 返回 FreeDV 静噪是否启用。 */
 int FreeDV_Is_Squelch_Enable(freedv_conf_t* freedv_conf_p)
 {
     return freedv_conf_p->squelch_snr_thresh != FDV_SQUELCH_OFF;
 }
 
+/** 将当前静噪配置应用到 FreeDV 调制解调器。 */
 void FreeDV_Squelch_Update(freedv_conf_t* freedv_conf_p)
 {
     UNUSED(freedv_conf_p);
     freedv_set_squelch_en(f_FREEDV, FreeDV_Is_Squelch_Enable(&freedv_conf));
     freedv_set_snr_squelch_thresh(f_FREEDV, FreeDV_Get_Squelch_SNR(&freedv_conf));
 }
-
+/** 显示当前 FreeDV 误码率。 */
 static void FreeDv_DisplayBer()
 {
     int ber = 0;
@@ -98,11 +100,11 @@ static void FreeDv_DisplayBer()
 
 
     ber = 1000*freedv_get_total_bit_errors(f_FREEDV)/freedv_get_total_bits(f_FREEDV);
-    snprintf(ber_string,12,"0.%03d",ber);  //calculate and display the bit error rate
+    snprintf(ber_string,12,"0.%03d",ber);  //计算并显示误码率
     UiLcdHy28_PrintText(ts.Layout->FREEDV_BER.x + freedv_display_x_offset,ts.Layout->FREEDV_BER.y, ber_string,Yellow,Black, ts.Layout->FREEDV_FONT);
 
 }
-
+/** 显示当前 FreeDV 信噪比。 */
 static void FreeDv_DisplaySnr()
 {
     static float SNR = 1;
@@ -112,8 +114,8 @@ static void FreeDv_DisplaySnr()
 
     freedv_get_modem_stats(f_FREEDV,&sync,&SNR_est);
 
-    SNR = 0.95*SNR + 0.05 * SNR_est; //some averaging to keep it more calm
-    int32_t SNR_Int = roundf(SNR);
+    SNR = 0.95*SNR + 0.05 * SNR_est; //进行平均以使显示更平稳
+    long SNR_Int = roundf(SNR);
 
     if (SNR_Int > 99)
     {
@@ -134,19 +136,19 @@ static void FreeDv_DisplaySnr()
         clr_fg = Yellow;
     }
 
-    snprintf(SNR_string,12,"%-2ld",SNR_Int);  //Display the current SNR and round it up to the next int
+    snprintf(SNR_string,12,"%-2ld",SNR_Int);  //显示当前信噪比并向上取整到下一个整数
     UiLcdHy28_PrintText(ts.Layout->FREEDV_SNR.x + freedv_display_x_offset, ts.Layout->FREEDV_SNR.y ,SNR_string,clr_fg,Black, ts.Layout->FREEDV_FONT);
 }
-
+/** 清除 FreeDV 状态显示。 */
 void FreeDv_DisplayClear()
 {
 //    UiLcdHy28_PrintText(ts.Layout->FREEDV_SNR.x, ts.Layout->FREEDV_SNR.y,"            ",Yellow,Black,ts.Layout->FREEDV_FONT);
 //   UiLcdHy28_PrintText(ts.Layout->FREEDV_BER.x, ts.Layout->FREEDV_BER.y,"            ",Yellow,Black,ts.Layout->FREEDV_FONT);
-    UiLcdHy28_PrintText(ts.Layout->FREEDV_SNR.x, ts.Layout->FREEDV_SNR.y,"         ",Yellow,Black,ts.Layout->FREEDV_FONT);		//SNR=00
-    UiLcdHy28_PrintText(ts.Layout->FREEDV_BER.x, ts.Layout->FREEDV_BER.y,"         ",Yellow,Black,ts.Layout->FREEDV_FONT);		//BER=0.000	(max 9 chars)
+    UiLcdHy28_PrintText(ts.Layout->FREEDV_SNR.x, ts.Layout->FREEDV_SNR.y,"         ",Yellow,Black,ts.Layout->FREEDV_FONT);        //SNR=00
+    UiLcdHy28_PrintText(ts.Layout->FREEDV_BER.x, ts.Layout->FREEDV_BER.y,"         ",Yellow,Black,ts.Layout->FREEDV_FONT);        //BER=0.000（最多 9 个字符）
     UiDriver_TextMsgClear();
 }
-
+/** 准备 FreeDV 状态显示。 */
 void FreeDv_DisplayPrepare()
 {
 	UiDriver_TextMsgClear();
@@ -154,7 +156,7 @@ void FreeDv_DisplayPrepare()
     UiLcdHy28_PrintText(ts.Layout->FREEDV_SNR.x, ts.Layout->FREEDV_SNR.y,"SNR=",Yellow,Black, ts.Layout->FREEDV_FONT);
     UiLcdHy28_PrintText(ts.Layout->FREEDV_BER.x, ts.Layout->FREEDV_BER.y,"BER=",Yellow,Black, ts.Layout->FREEDV_FONT);
 }
-
+/** 更新 FreeDV 状态显示。 */
 void FreeDv_DisplayUpdate()
 {
     FreeDv_DisplayBer();
@@ -162,24 +164,24 @@ void FreeDv_DisplayUpdate()
     UiDriver_TextMsgDisplay();
 }
 
-
+/** 处理 FreeDV 的发送和接收流程。 */
 void FreeDv_HandleFreeDv()
 {
 
-    // Freedv DL2FW
+    // FreeDV DL2FW
     // static FDV_Out_Buffer FDV_TX_out_im_buff;
     static bool tx_was_here = false;
     static bool rx_was_here = true;
 
 
-     // we are always called, so check if there is FreeDV active
+     // 此函数始终被调用，因此检查 FreeDV 是否处于活动状态
     if (ts.digital_mode == DigitalMode_FreeDV)
     {
         if ((ts.txrx_mode == TRX_MODE_TX)
                 && RingBuffer_GetData(&fdv_audio_rb) >= freedv_get_n_speech_samples(f_FREEDV)
                 && RingBuffer_GetRoom(&fdv_iq_rb) >= freedv_get_n_nom_modem_samples(f_FREEDV))
         {
-            // ...and if we are transmitting and samples from dv_tx_processor are ready
+            // ……并且正在发送，且 dv_tx_processor 的采样已准备就绪
             if (tx_was_here == false)
             {
                 RingBuffer_ClearGetTail(&fdv_audio_rb);
@@ -195,7 +197,7 @@ void FreeDv_HandleFreeDv()
             profileTimedEventStart(7);
             freedv_comptx(f_FREEDV,
                     iq_buffer,
-                    audio_buffer); // start the encoding process
+                    audio_buffer); //开始编码处理
             profileTimedEventStop(7);
 
             for (int idx = 0; idx < freedv_get_n_nom_modem_samples(f_FREEDV); idx++)
@@ -208,7 +210,7 @@ void FreeDv_HandleFreeDv()
             }
 
         }
-        else if ((ts.txrx_mode == TRX_MODE_RX))
+        else if (ts.txrx_mode == TRX_MODE_RX)
         {
 
 
@@ -217,15 +219,15 @@ void FreeDv_HandleFreeDv()
                 RingBuffer_ClearGetTail(&fdv_demod_rb);
                 RingBuffer_ClearPutHead(&fdv_audio_rb);
 
-                freedv_set_total_bit_errors(f_FREEDV,0);  //reset ber calculation after coming from TX
+                freedv_set_total_bit_errors(f_FREEDV,0);  //从发送状态返回后重置误码率计算
                 freedv_set_total_bits(f_FREEDV,0);
 
-                rx_was_here = true; // this is used to clear buffers when going into TX
+                rx_was_here = true; //用于切换到发送状态时清空缓冲区
                 tx_was_here = false;
             }
 
-            // these buffers are large enough to hold the requested/provided amount of data for freedv_comprx
-            // these are larger than the FDV_BUFFER_SIZE since some more bytes may be asked for.
+            // 这些缓冲区足够容纳 freedv_comprx 请求或提供的数据量
+            // 它们大于 FDV_BUFFER_SIZE，因为可能会请求更多字节
 #ifdef USE_SIMPLE_FREEDV_FILTERS
             #define     input_rb fdv_iq_rb
             #define     input_rb_item_t fdv_iq_rb_item_t
@@ -240,13 +242,13 @@ void FreeDv_HandleFreeDv()
             FREEDV_RX_INPUT_T input_buffer[freedv_get_n_max_modem_samples(f_FREEDV)];
             int16_t audio_buffer[freedv_get_n_max_modem_samples(f_FREEDV)];
 
-            // while makes this highest prio
-            // if may give more responsiveness but can cause interrupted reception
+            // while 使此处理具有最高优先级
+            // if 可提高响应性，但可能导致接收中断
             while (RingBuffer_GetData(&input_rb) >= freedv_nin(f_FREEDV)
                     && RingBuffer_GetRoom(&fdv_audio_rb) >= freedv_nin(f_FREEDV))
             {
                 // MchfBoard_GreenLed(LED_STATE_OFF);
-                 // if we arrive here the rx_buffer is full enough and will be consumed now.
+                 // 如果执行到这里，说明 rx_buffer 已有足够数据，现在将被消费
 #ifdef USE_SIMPLE_FREEDV_FILTERS
                 for (int idx = 0; idx < freedv_nin(f_FREEDV); idx++ )
                 {
@@ -259,7 +261,7 @@ void FreeDv_HandleFreeDv()
                 RingBuffer_GetSamples(&input_rb, &input_buffer, freedv_nin(f_FREEDV));
 #endif
 
-                int count = FREEDV_RX_FUNC(f_FREEDV, audio_buffer, input_buffer); // run the decoding process
+                int count = FREEDV_RX_FUNC(f_FREEDV, audio_buffer, input_buffer); //运行解码处理
 
                 if (freedv_get_sync(f_FREEDV) != 0)
                 {
@@ -281,7 +283,7 @@ void FreeDv_HandleFreeDv()
 }
 
 
-// FreeDV txt test - will be out of here
+// FreeDV 文本测试——后续将移除
 typedef struct {
     char  tx_str[80];
     char *ptx_str;
@@ -289,6 +291,7 @@ typedef struct {
 
 static my_callback_state_t  my_cb_state;
 
+/** 获取下一个待发送的 FreeDV 字符。 */
 static char my_get_next_tx_char(void *callback_state) {
     my_callback_state_t* pstate = (my_callback_state_t*)callback_state;
 
@@ -301,7 +304,7 @@ static char my_get_next_tx_char(void *callback_state) {
     return c;
 }
 
-
+/** 接收下一个 FreeDV 字符并显示。 */
 static void my_put_next_rx_char(void *callback_state, char ch)
 {
     UNUSED(callback_state);
@@ -319,37 +322,39 @@ freedv_mode_desc_t freedv_modes[] =
 const uint8_t freedv_modes_num = sizeof(freedv_modes)/sizeof(freedv_modes[0]);
 
 
-// FreeDV txt test - will be out of here
+/** 初始化 FreeDV 调制解调器及相关缓冲区。 */
 void  FreeDV_Init()
 {
-    // Freedv Test DL2FW
+    // FreeDV 测试 DL2FW
 
-     // move this to ui_configuration;
+     // 将此移至 ui_configuration；
      FreeDV_Set_Squelch_SNR(&freedv_conf,-2);
-     freedv_conf.mode = 0; // 0 = 1600, 1 = 700D
+     freedv_conf.mode = 0; // 0 = 1600，1 = 700D
 
      FreeDV_SetMode(freedv_conf.mode, true);
 
 }
 
 /**
- *
- * @return true if mode was activated, false if old mode is still active
+ * 设置 FreeDV 模式。
+ * @param fdv_mode 要设置的 FreeDV 模式
+ * @param firstTime 是否为首次初始化
+ * @return 模式是否已激活；false 表示仍使用旧模式
  */
 int32_t FreeDV_SetMode(uint8_t fdv_mode, int32_t firstTime)
 {
     bool retval = true;
 
-    // turn off rx audio processing to be able to disable and reenable FreeDV processing
+    // 关闭接收音频处理，以便禁用并重新启用 FreeDV 处理
     ads.af_disabled++;
 
-    // normal init starts
+    // 常规初始化开始
     if (fdv_mode >= freedv_modes_num)
     {
         fdv_mode = 0;
     }
 
-    // we don't switch if TX is currently active
+    // 如果当前正在发送，则不切换模式
     if (firstTime == false)
     {
         retval = (ts.txrx_mode == TRX_MODE_RX);
@@ -360,9 +365,8 @@ int32_t FreeDV_SetMode(uint8_t fdv_mode, int32_t firstTime)
         }
     }
 
-    // only if all went well AND we have not yet initialized the mode,
-    // we are going to run the mode, so if same mode is being set, nothing happens
-    // really
+    // 仅当一切正常且模式尚未初始化时运行该模式；
+    // 因此设置相同模式时不会发生任何操作
     if (retval && f_FREEDV == NULL)
     {
         f_FREEDV = freedv_open(freedv_modes[fdv_mode].freedv_id);
@@ -394,16 +398,17 @@ int32_t FreeDV_SetMode(uint8_t fdv_mode, int32_t firstTime)
         freedv_conf.mode = fdv_mode;
     }
 
-    // turn on rx audio processing, FreeDV is ready for work
+    // 打开接收音频处理，FreeDV 已准备工作
     ads.af_disabled--;
 
     return retval;
 }
+/** 返回调制解调器 IQ 帧的采样长度。 */
 int32_t FreeDV_Iq_Get_FrameLen()
 {
     return freedv_get_n_nom_modem_samples(f_FREEDV);
 }
-
+/** 返回 FreeDV 音频帧的采样长度。 */
 int32_t FreeDV_Audio_Get_FrameLen()
 {
     return freedv_get_n_speech_samples(f_FREEDV);
@@ -411,6 +416,7 @@ int32_t FreeDV_Audio_Get_FrameLen()
 
 
 #ifdef DEBUG_FREEDV
+/** 运行 FreeDV 调试测试。 */
 void FreeDV_Test()
 {
     ts.digital_mode = DigitalMode_FreeDV;

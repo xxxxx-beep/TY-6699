@@ -993,7 +993,7 @@ static const float32_t biquad_passthrough[] = { 1, 0, 0, 0, 0 };
  */
 static void AudioDriver_SetRxTxAudioProcessingAudioFilters(uint8_t dmod_mode)
 {
-    float32_t FSdec = AUDIO_SAMPLE_RATE / (ts.filters_p->sample_rate_dec != 0 ? ts.filters_p->sample_rate_dec : 1) ;
+    float32_t FSdec = (float32_t)AUDIO_SAMPLE_RATE / (ts.filters_p->sample_rate_dec != 0 ? ts.filters_p->sample_rate_dec : 1) ;
 
     // the notch filter is in biquad 1 and works at the decimated sample rate FSdec
 
@@ -2970,7 +2970,7 @@ void AudioDriver_I2SCallback(AudioSample_t *audio, IqSample_t *iq, AudioSample_t
         Board_GreenLed(LED_STATE_ON);
     }
 
-    if((ts.txrx_mode == TRX_MODE_RX))
+    if(ts.txrx_mode == TRX_MODE_RX)
     {
         if((to_rx) || ts.audio_processor_input_mute_counter > 0)	 	// the first time back to RX, clear the buffers to reduce the "crash"
         {

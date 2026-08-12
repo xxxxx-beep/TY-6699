@@ -1,48 +1,49 @@
 /*  -*-  mode: c; tab-width: 4; indent-tabs-mode: t; c-basic-offset: 4; coding: utf-8  -*-  */
 /************************************************************************************
 **                                                                                 **
-**                               mcHF QRP Transceiver                              **
+**                               mcHF QRP 收发信机                                  **
 **                             K Atanassov - M0NKA 2014                            **
 **                                                                                 **
 **---------------------------------------------------------------------------------**
 **                                                                                 **
-**  File name:                                                                     **
-**  Description:                                                                   **
-**  Last Modified:                                                                 **
-**  License:		GNU GPLv3                                                      **
+**  文件名:                                                                        **
+**  描述:                                                                          **
+**  最后修改:                                                                      **
+**  许可证:		GNU GPLv3                                                      **
 ************************************************************************************/
 
 #include "filters.h"
 
 /**************************************************************
 
-KA7OEI, November, 2014
+KA7OEI，2014 年 11 月
 
-IMPORTANT NOTE:
+重要说明：
 
-This is a MINIMAL FIR Lowpass filter that is applied to the RX input
-decimation.  It is NOT designed to provide any significant filtering!
+这是一个应用于接收端输入抽取的极简 FIR 低通滤波器。
+它的设计目的并非提供显著的滤波效果！
 
-The majority of anti-aliasing for this decimation operation is provided BY the
-Phase-Added Hilbert Transformer that PRECEDES this!
+本次抽取操作的主要抗混叠功能**完全**由位于其前级的
+相位叠加希尔伯特变换器提供！
 
-This is an absolutely minimized operation to reduce processor overhead!
+这是一个经过极致精简的运算，旨在降低处理器开销！
 
-Response:
+响应特性：
 
-DC-2370 Hz:  >=-0.25dB
+直流 — 2370 Hz：  >=-0.25dB
 -1dB @ 3492 Hz
 -3dB @ 5320 Hz
 -6dB @ 6958 Hz
 -10dB @ 8396 Hz
-Notch @ 10767 Hz with -20dB points at 10000 and 11598 Hz.
-Min. -7.6dB @ 16.4 kHz
--20dB > 22.9 kHz
+陷波 @ 10767 Hz，-20dB 点位于 10000 Hz 和 11598 Hz
+最小衰减 -7.6dB @ 16.4 kHz
+22.9 kHz 以上衰减 -20dB
 
 
 
 ***************************************************************/
 
+// 旧版 4 抽头抽取滤波器（已禁用）
 //const arm_fir_decimate_instance_f32 FirRxDecimate =
 //{
 //    .numTaps = 4,
@@ -57,11 +58,11 @@ Min. -7.6dB @ 16.4 kHz
 
 
 
-// this is the decimation filter used for decimating the I and the Q path
-// when in CW/SSB mode and filter BW <= 3k6
-// 48ksps, 43 taps
-// Fc=3.6kHz 0.1500
-// Kaiser Beta 2.20, Raised Cosine 0.750
+// 该抽取滤波器用于 I 路和 Q 路信号的抽取
+// 适用于 CW/SSB 模式且滤波器带宽 <= 3.6 kHz 时
+// 48ksps，43 抽头
+// 截止频率 Fc=3.6kHz 0.1500
+// 凯泽窗 Beta 2.20，升余弦 0.750
 const arm_fir_decimate_instance_f32 FirRxDecimate =
 {
     .numTaps = 43,
@@ -72,12 +73,11 @@ const arm_fir_decimate_instance_f32 FirRxDecimate =
     .pState = NULL
 };
 
-
-// this is an antialias lowpass filter for the first filter instance before the decimation
-// 48ksps, 83 taps
-// Fc=3.6kHz 0.1500
-// Kaiser Beta 2.20, Raised Cosine 0.780
-// --> stopband suppression > 70dB [> 5.5kHz]
+// 该抗混叠低通滤波器用于抽取前的第一级滤波实例
+// 48ksps，83 抽头
+// 截止频率 Fc=3.6kHz 0.1500
+// 凯泽窗 Beta 2.20，升余弦 0.780
+// --> 阻带抑制 > 70dB [> 5.5kHz]
 const arm_fir_decimate_instance_f32 FirRxDecimate_sideband_supp =
 {
     .numTaps = 83,
@@ -88,12 +88,11 @@ const arm_fir_decimate_instance_f32 FirRxDecimate_sideband_supp =
     .pState = NULL
 };
 
-
-// this is the decimation filter used for decimating the I and the Q path
-// when in CW/SSB mode and filter BW <= 3k6
-// 48ksps, 43 taps
-// Fc=3.6kHz 0.1500
-// Kaiser Beta 2.20, Raised Cosine 0.750
+// 该抽取滤波器用于 I 路和 Q 路信号的抽取
+// 适用于 CW/SSB 模式且滤波器带宽 <= 3.6 kHz 时
+// 48ksps，43 抽头
+// 截止频率 Fc=3.6kHz 0.1500
+// 凯泽窗 Beta 2.20，升余弦 0.750
 
 //const arm_fir_decimate_instance_f32 FirRxDecimate_sideband_supp =
 //{
@@ -116,9 +115,9 @@ const arm_fir_decimate_instance_f32 FirZoomFFTDecimate[] =
                     -0.2099936469089,
                     -0.3105557871709
                 },
-                .pState = NULL // we don't use this directly
+                .pState = NULL // 不直接使用该指针
         },
-        // 48ksps, 12kHz lowpass
+        // 48ksps，12kHz 低通
         {
                 .numTaps = 4,
                 .pCoeffs = (float*) (const float[])
@@ -128,9 +127,9 @@ const arm_fir_decimate_instance_f32 FirZoomFFTDecimate[] =
                     0.503905202786044337,
                     475.1179397144384210E-6
                 },
-                .pState = NULL // we don't use this directly
+                .pState = NULL // 不直接使用该指针
         },
-        // 48ksps, 6kHz lowpass
+        // 48ksps，6kHz 低通
         {
                 .numTaps = 4,
                 .pCoeffs = (float*) (const float[])
@@ -140,9 +139,9 @@ const arm_fir_decimate_instance_f32 FirZoomFFTDecimate[] =
                     0.298085149879260325,
                     0.198273254218889416
                 },
-                .pState = NULL // we don't use this directly
+                .pState = NULL // 不直接使用该指针
         },
-        // 48ksps, 3kHz lowpass
+        // 48ksps，3kHz 低通
         {
                 .numTaps = 4,
                 .pCoeffs = (float*) (const float[])
@@ -152,9 +151,9 @@ const arm_fir_decimate_instance_f32 FirZoomFFTDecimate[] =
                     0.272777397353925699,
                     0.199820836596682871
                 },
-                .pState = NULL // we don't use this directly
+                .pState = NULL // 不直接使用该指针
         },
-        // 48ksps, 1.5kHz lowpass
+        // 48ksps，1.5kHz 低通
         {
                 .numTaps = 4,
                 .pCoeffs = (float*) (const float[])
@@ -164,9 +163,9 @@ const arm_fir_decimate_instance_f32 FirZoomFFTDecimate[] =
                     0.272777397353925699,
                     0.199820836596682871
                 },
-                .pState = NULL // we don't use this directly
+                .pState = NULL // 不直接使用该指针
         },
-        // 48ksps, 750Hz lowpass
+        // 48ksps，750Hz 低通
         {
                 .numTaps = 4,
                 .pCoeffs = (float*) (const float[])
@@ -176,7 +175,7 @@ const arm_fir_decimate_instance_f32 FirZoomFFTDecimate[] =
                     0.272777397353925699,
                     0.199820836596682871
                 },
-                .pState = NULL // we don't use this directly
+                .pState = NULL // 不直接使用该指针
         }
 };
 

@@ -4,8 +4,8 @@
   AUTHOR......: Brady O'Brien
   DATE CREATED: 6 February 2016
 
-  C Implementation of a FM+ME+FSK modem for FreeDV mode B and other applications
-  (better APRS, anyone?)
+  用于FreeDV B模式及其他应用的FM+ME+FSK调制解调器C语言实现
+  （更好的APRS，有人用吗？）
 
 \*---------------------------------------------------------------------------*/
 
@@ -40,23 +40,23 @@
 
 #define STD_PROC_BITS 96
 
-/*
- * Create a new fmfsk modem instance.
- * 
- * int Fs - sample rate
- * int Rb - non-manchester bitrate
- * returns - new struct FMFSK on sucess, NULL on failure
+/**
+ * @brief 创建并初始化一个新的FMFSK调制解调器实例
+ *
+ * @param Fs 
+ * @param Rb 
+ * @return 
  */
 struct FMFSK * fmfsk_create(int Fs,int Rb){
-    assert( Fs % (Rb*2) == 0 );  /* Sample freq must be divisible by symbol rate */
+    assert( Fs % (Rb*2) == 0 );  /* 采样频率必须能被符号率整除*/
     
     int nbits = STD_PROC_BITS;
     
-    /* Allocate the struct */
+    /* 分配结构体*/
     struct FMFSK *fmfsk = malloc(sizeof(struct FMFSK));
     if(fmfsk==NULL) return NULL;
     
-    /* Set up static parameters */
+    /* 设置静态参数*/
     fmfsk->Rb = Rb;
     fmfsk->Rs = Rb*2;
     fmfsk->Fs = Fs;
@@ -66,7 +66,7 @@ struct FMFSK * fmfsk_create(int Fs,int Rb){
     fmfsk->nsym = nbits*2;
     fmfsk->nbit = nbits;
     
-    /* Set up demod state */
+    /* 设置解调器状态*/
     fmfsk->lodd = 0;
     fmfsk->nin = fmfsk->N;
     fmfsk->snr_mean = 0;
@@ -89,30 +89,40 @@ struct FMFSK * fmfsk_create(int Fs,int Rb){
     return fmfsk;
 }
 
-/*
- * Destroys an fmfsk modem and deallocates memory
+/**
+ * @brief 销毁FMFSK调制解调器实例并释放内存
+ *
+ * @param fmfsk 
  */
 void fmfsk_destroy(struct FMFSK *fmfsk){
     free(fmfsk->oldsamps);
     free(fmfsk);
 }
 
-/*
- * Returns the number of samples that must be fed to fmfsk_demod the next
- * cycle
+/**
+ * @brief 返回下一个解调周期所需的输入采样数
+ *
+ * @param fmfsk 
+ * @return 
  */
 uint32_t fmfsk_nin(struct FMFSK *fmfsk){
     return (uint32_t)fmfsk->nin;
 }
 
+/**
+ * @brief 获取FMFSK解调器的统计信息
+ *
+ * @param fmfsk 
+ * @param stats 
+ */
 void fmfsk_get_demod_stats(struct FMFSK *fmfsk,struct MODEM_STATS *stats){
-    /* copy from internal stats, note we can't overwrite stats completely
-       as it has other states rqd by caller, also we want a consistent
-       interface across modem types for the freedv_api.
+    /* 从内部统计信息复制，注意我们不能完全覆盖stats
+       因为调用者还需要其他状态，同时我们希望在各种调制解调器类型之间
+       为freedv_api提供一致的接口。
     */
 
     stats->clock_offset = fmfsk->stats->clock_offset;
-    stats->snr_est = fmfsk->stats->snr_est;           // TODO: make this SNR not Eb/No
+    stats->snr_est = fmfsk->stats->snr_est;           // TODO: 改为SNR而非Eb/No
     stats->rx_timing = fmfsk->stats->rx_timing;
     stats->foff = fmfsk->stats->foff;
 
@@ -120,35 +130,34 @@ void fmfsk_get_demod_stats(struct FMFSK *fmfsk,struct MODEM_STATS *stats){
     stats->neyetr = fmfsk->stats->neyetr;
     memcpy(stats->rx_eye, fmfsk->stats->rx_eye, sizeof(stats->rx_eye));
 
-    /* these fields not used for FSK so set to something sensible */
+    /* 这些字段在FSK中不使用，因此设置为合理值*/
 
     stats->sync = 0;
     stats->nr = fmfsk->stats->nr;
     stats->Nc = fmfsk->stats->Nc;
 }
 
-/*
- * Modulates nbit bits into N samples to be sent through an FM radio
- * 
- * struct FSK *fsk - FSK config/state struct, set up by fsk_create
- * float mod_out[] - Buffer for N samples of modulated FMFSK
- * uint8_t tx_bits[] - Buffer containing Nbits unpacked bits
+/**
+ * @brief 对输入比特进行曼彻斯特编码并生成FMFSK调制采样
+ *
+ * @param fmfsk 
+ * @param fmfsk_out 
+ * @param bits_in 
  */
-
 void fmfsk_mod(struct FMFSK *fmfsk, float fmfsk_out[],uint8_t bits_in[]){
     int i,j;
     int nbit = fmfsk->nbit;
     int Ts = fmfsk->Ts;
     
     for(i=0; i<nbit; i++){
-        /* Save a manchester-encoded 0 */
+        /* 保存曼彻斯特编码的0*/
         if(bits_in[i] == 0){
             for(j=0; j<Ts; j++)
                 fmfsk_out[   j+i*Ts*2] = -1;
             for(j=0; j<Ts; j++)
                 fmfsk_out[Ts+j+i*Ts*2] =  1;
         } else {
-        /* Save a manchester-encoded 1 */
+        /* 保存曼彻斯特编码的1*/
             for(j=0; j<Ts; j++)
                 fmfsk_out[   j+i*Ts*2] =  1;
             for(j=0; j<Ts; j++)
@@ -157,13 +166,12 @@ void fmfsk_mod(struct FMFSK *fmfsk, float fmfsk_out[],uint8_t bits_in[]){
     }
 }
 
-/*
- * Demodulate some number of FMFSK samples. The number of samples to be 
- *  demodulated can be found by calling fmfsk_nin().
- * 
- * struct FMFSK *fsk - FMFSK config/state struct, set up by fsk_create
- * uint8_t rx_bits[] - Buffer for nbit unpacked bits to be written
- * float fsk_in[] - nin samples of modualted FMFSK from an FM radio
+/**
+ * @brief 解调FMFSK采样，输出接收比特并更新统计信息
+ *
+ * @param fmfsk 
+ * @param rx_bits 
+ * @param fmfsk_in 
  */
 void fmfsk_demod(struct FMFSK *fmfsk, uint8_t rx_bits[],float fmfsk_in[]){
     int i,j,k;
@@ -177,13 +185,13 @@ void fmfsk_demod(struct FMFSK *fmfsk, uint8_t rx_bits[],float fmfsk_in[]){
     int nmem        = fmfsk->nmem;
     float *oldsamps = fmfsk->oldsamps;
     int nold        =  nmem-nin;
-    COMP phi_ft,dphi_ft;    /* Phase and delta-phase for fine timing estimator */
+    COMP phi_ft,dphi_ft;    /* 用于精细定时估计器的相位和增量相位*/
     float t;
-    COMP x;                 /* Magic fine timing angle */
+    COMP x;                 /* 神奇的精细定时角度*/
     float norm_rx_timing,old_norm_rx_timing,d_norm_rx_timing,appm;
     int rx_timing,sample_offset;
     int next_nin;
-    float apeven,apodd;     /* Approx. prob of even or odd stream being correct */
+    float apeven,apodd;     /* 偶数或奇数流正确的近似概率*/
     float currv,mdiff,lastv;
     int neyesamp;
     int neyeoffset;
@@ -191,17 +199,17 @@ void fmfsk_demod(struct FMFSK *fmfsk, uint8_t rx_bits[],float fmfsk_in[]){
     uint8_t mbit;
     float var_signal = 0, var_noise = 0, lastFabsV;
     
-    /* Shift in nin samples */
+    /* 移入nin个采样*/
     memmove(&oldsamps[0]   , &oldsamps[nmem-nold], sizeof(float)*nold);
     memcpy (&oldsamps[nold], &fmfsk_in[0]        , sizeof(float)*nin );
     
-    /* Allocate memory for filtering */
+    /* 为滤波分配内存*/
     float *rx_filt = alloca(sizeof(float)*(nsym+1)*Ts);
     
-    /* Integrate over Ts input symbols at every offset */
+    /* 在每个偏移处对Ts个输入符号进行积分*/
     for(i=0; i<(nsym+1)*Ts; i++){
         t=0;
-        /* Integrate over some samples */
+        /* 对若干采样进行积分*/
         for(j=i;j<i+Ts;j++){
             t += oldsamps[j];
         }
@@ -209,17 +217,17 @@ void fmfsk_demod(struct FMFSK *fmfsk, uint8_t rx_bits[],float fmfsk_in[]){
     }
     
     /*
-     *  Fine timing estimation
+     *  精细定时估计
      *
-     * Estimate fine timing using line at Rs/2 that Manchester encoding provides
-     * We need this to sync up to Manchester codewords.
+     * 利用曼彻斯特编码在Rs/2处提供的谱线估计精细定时
+     * 我们需要用它来同步到曼彻斯特码字。
      */
     
-    /* init fine timing extractor */
+    /* 初始化精细定时提取器*/
     phi_ft.real = 1;
     phi_ft.imag = 0;
     
-    /* Set up delta-phase */ 
+    /* 设置增量相位*/ 
     dphi_ft.real = cosf(2*M_PI*((float)Rs)/((float)Fs));
     dphi_ft.imag = sinf(2*M_PI*((float)Rs)/((float)Fs));
     
@@ -227,38 +235,38 @@ void fmfsk_demod(struct FMFSK *fmfsk, uint8_t rx_bits[],float fmfsk_in[]){
     x.imag = 0;
     
     for(i=0; i<(nsym+1)*Ts; i++){
-        /* Apply non-linearity */
+        /* 应用非线性*/
         t = rx_filt[i]*rx_filt[i];
         
-        /* Shift Rs/2 down to DC and accumulate */
+        /* 将Rs/2下变频到DC并累加*/
         x = cadd(x,fcmult(t,phi_ft));
         
-        /* Spin downshift oscillator */
+        /* 旋转下变频振荡器*/
         phi_ft = cmult(dphi_ft,phi_ft);
         modem_probe_samp_c("t_phi_ft",&phi_ft,1);
     }
     
-    /* Figure out the normalized RX timing, using David's magic number */
+    /* 计算归一化RX定时，使用David的魔数*/
     norm_rx_timing =  atan2f(x.imag,x.real)/(2*M_PI) - .42;
     rx_timing = (int)lroundf(norm_rx_timing*(float)Ts);
     
     old_norm_rx_timing = fmfsk->norm_rx_timing;
     fmfsk->norm_rx_timing = norm_rx_timing;
     
-    /* Estimate sample clock offset */
+    /* 估计采样时钟偏移*/
     d_norm_rx_timing = norm_rx_timing - old_norm_rx_timing;
     
-    /* Filter out big jumps in due to nin change */
+    /* 滤除因nin变化引起的大跳变*/
     if(fabsf(d_norm_rx_timing) < .2){
         appm = 1e6*d_norm_rx_timing/(float)nsym;
         fmfsk->ppm = .9*fmfsk->ppm + .1*appm;
     }
     
-    /* Figure out how far offset the sample points are */
+    /* 计算采样点的偏移量*/
     sample_offset = (Ts/2)+Ts+rx_timing-1;
     
-    /* Request fewer or greater samples next time, if fine timing is far
-     * enough off. This also makes it possible to tolerate clock offsets */
+    /* 如果精细定时偏差较大，请求下次发送更多或更少的采样
+     * 足够远。这也使得容忍时钟偏移成为可能 */
     next_nin = N;
     if(norm_rx_timing > -.2)
         next_nin += Ts/2;
@@ -266,81 +274,81 @@ void fmfsk_demod(struct FMFSK *fmfsk, uint8_t rx_bits[],float fmfsk_in[]){
         next_nin -= Ts/2;
     fmfsk->nin = next_nin;
     
-    /* Make first diff of this round the last sample of the last round, 
-     * for the odd stream */
+    /* 将本轮的第一个差值设为上一轮的最后一个采样，
+     * 用于奇数流 */
     lastv = fmfsk->lodd;
     lastFabsV = fabs(lastv);
     apeven = 0;
     apodd = 0;
     for(i=0; i<nsym; i++){
-        /* Sample a filtered value */
+        /* 采样一个滤波后的值*/
         currv = rx_filt[sample_offset+(i*Ts)];
         modem_probe_samp_f("t_symsamp",&currv,1);
         mdiff = lastv - currv;
         mbit = mdiff>0 ? 1 : 0;
         lastv = currv;
 
-        // Calculate the signal variance.  Note that the mean is zero
+        // 计算信号方差。注意均值为零
         var_signal += currv * currv;
 
-        /* Calculate the variance of the noise between samples (symbols).  A quick variance estimate
-         * without calculating mean can be done by differentiating (remove mean) and then
-         * dividing by 2.  Fabs the samples as we are looking at how close the samples are to each
-         * other as if they were all the same polarity/symbol.  */
+        /* 计算采样（符号）之间噪声的方差。一种快速方差估计方法
+         * 无需计算均值，可以通过微分（去除均值）然后
+         * 除以2。对采样取绝对值，因为我们在观察采样之间的接近程度
+         * 就好像它们都是相同的极性/符号一样。  */
         currv = fabs(currv);
         var_noise += (currv - lastFabsV) * (currv - lastFabsV);
         lastFabsV = currv;
         
         mdiff = mdiff>0 ? mdiff : 0-mdiff;
         
-        /* Put bit in it's stream */
+        /* 将比特放入对应的流中*/
         if((i%2)==1){
             apeven += mdiff;
-            /* Even stream goes in LSB */
+            /* 偶数流放在最低有效位*/
             rx_bits[i>>1] |= mbit ? 0x1 : 0x0;
         }else{
             apodd += mdiff;
-            /* Odd in second-to-LSB */
+            /* 奇数流放在次最低有效位*/
             rx_bits[i>>1]  = mbit ? 0x2 : 0x0;
         }
     }
 
-    /* Div by 2 to correct variance when doing via differentiation.*/
+    /* 通过微分计算时除以2以校正方差。*/
     var_noise *= 0.5;
 
     if(apeven>apodd){
-        /* Zero out odd bits from output bitstream */
+        /* 清零输出比特流中的奇数比特*/
         for(i=0;i<nbit;i++)
             rx_bits[i] &= 0x1;
     }else{
-        /* Shift odd bits into LSB and even bits out of existence */
+        /* 将奇数位移到最低有效位，偶数位被移出*/
         for(i=0;i<nbit;i++)
             rx_bits[i] = (rx_bits[i]&0x2)>>1;
     }
     
-    /* Save last sample of int stream for next demod round */
+    /* 保存积分流的最后一个采样用于下一轮解调*/
     fmfsk->lodd = lastv;
     
-    /* Save demod statistics */
+    /* 保存解调统计信息*/
     fmfsk->stats->Nc = 0;
     fmfsk->stats->nr = 0;
         
-    /* Clock offset and RX timing are all we know here */
+    /* 时钟偏移和RX定时是我们在此仅知道的信息*/
     fmfsk->stats->clock_offset = fmfsk->ppm;
     fmfsk->stats->rx_timing = (float)rx_timing;
         
-    /* Zero out all of the other things */
+    /* 将其他所有项清零*/
     fmfsk->stats->foff = 0;
 
-    /* Use moving average to smooth SNR display */
+    /* 使用移动平均平滑SNR显示*/
     if(fmfsk->snr_mean < 0.1)
         fmfsk->snr_mean = (10.0 * log10f(var_signal / var_noise));
     else
         fmfsk->snr_mean = 0.9 * fmfsk->snr_mean + 0.1 * (10.0 * log10f(var_signal / var_noise));
     fmfsk->stats->snr_est = fmfsk->snr_mean;
         
-    /* Collect an eye diagram */
-    /* Take a sample for the eye diagrams */
+    /* 收集眼图*/
+    /* 为眼图采样*/
     neyesamp = fmfsk->stats->neyesamp = Ts*4;
     neyeoffset = sample_offset+(Ts*2*28);
         
@@ -351,7 +359,7 @@ void fmfsk_demod(struct FMFSK *fmfsk, uint8_t rx_bits[],float fmfsk_in[]){
     //fmfsk->stats->rx_eye[k][j] = fmfsk_in[k*neyesamp+neyeoffset+j];
     eye_max = 0;
         
-    /* Normalize eye to +/- 1 */
+    /* 将眼图归一化到+/-1范围*/
     for(i=0; i<fmfsk->stats->neyetr; i++)
         for(j=0; j<neyesamp; j++)
             if(fabsf(fmfsk->stats->rx_eye[i][j])>eye_max)

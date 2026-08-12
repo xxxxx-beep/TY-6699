@@ -1,37 +1,39 @@
 /*  -*-  mode: c; tab-width: 4; indent-tabs-mode: t; c-basic-offset: 4; coding: utf-8  -*-  */
-/************************************************************************************
-**                                                                                 **
-**                               mcHF QRP Transceiver                              **
-**                             K Atanassov - M0NKA 2014                            **
-**                                                                                 **
-**---------------------------------------------------------------------------------**
-**                                                                                 **
-**  File name:                                                                     **
-**  Description:                                                                   **
-**  Last Modified:                                                                 **
-**  Licence:		GNU GPLv3                                                      **
-************************************************************************************/
+/**
+ ******************************************************************************
+ * @file    iir_3k.c
+ * @author  K Atanassov - M0NKA 2014
+ * @brief   mcHF QRP 收发信机音频 IIR 滤波器系数定义
+ * @note    采用 Lattice ARMA（格型自回归滑动平均）结构
+ *          ARM CMSIS-DSP 库要求系数按时间倒序排列
+ * @version GNU GPLv3
+ ******************************************************************************
+ */
 
 #include "filters.h"
 //
-// Filter designed 20141202 by C. Turner, KA7OEI using MatLAB fdatools
+// 滤波器由 C. Turner (KA7OEI) 于 20141202 使用 MatLAB fdatools 设计
 //
-// NOTE:
-//	- IIR structure is Lattice Autoregressive Moving-Average (ARMA)
-//	- ARM FIR/IIR algorithms require time reverse-order coefficients!!!
+// 说明：
+//	- IIR 结构为 Lattice ARMA（格型自回归滑动平均）
+//	- ARM FIR/IIR 算法要求系数按时间倒序排列！！！
 //
-// *** 12 KSPS Sample Rate!
+// *** 采样率 12 KSPS！
 //
 //
-//	10th order Elliptic bandpass filter
-//	Fpass:  150, 2700 Hz
-//	-6dB points:  138, 3606 Hz
-//	-20dB points:  120, 3853 Hz
-//	-40dB points:  98, 4191 Hz
-//	-60dB points:  <85, >4385 Hz
+//	10 阶椭圆带通滤波器
+//	通带频率：150, 2700 Hz
+//	-6 dB 点：138, 3606 Hz
+//	-20 dB 点：120, 3853 Hz
+//	-40 dB 点：98, 4191 Hz
+//	-60 dB 点：<85, >4385 Hz
 //
 
 #define IIR_3k_numStages 10
+
+/**
+ * @brief IIR 椭圆带通滤波器，截止频率约 3 kHz
+ */
 const arm_iir_lattice_instance_f32 IIR_3k =
 {
     .numStages = IIR_3k_numStages,

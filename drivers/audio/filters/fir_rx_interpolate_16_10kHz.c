@@ -1,39 +1,41 @@
 /*  -*-  mode: c; tab-width: 4; indent-tabs-mode: t; c-basic-offset: 4; coding: utf-8  -*-  */
 /************************************************************************************
 **                                                                                 **
-**                               mcHF QRP Transceiver                              **
+**                               mcHF QRP 收发信机                                  **
 **                             K Atanassov - M0NKA 2014                            **
 **                                                                                 **
 **---------------------------------------------------------------------------------**
 **                                                                                 **
-**  File name:                                                                     **
-**  Description:                                                                   **
-**  Last Modified:                                                                 **
-**  Licence:		GNU GPLv3                                                      **
+**  文件名:                                                                        **
+**  描述:                                                                          **
+**  最后修改:                                                                      **
+**  许可证:		GNU GPLv3                                                      **
 ************************************************************************************/
 
 #include "filters.h"
 
 /**************************************************************
 
-KA7OEI, November, 2014
+KA7OEI，2014 年 11 月
 
-IMPORTANT NOTE:
+重要说明：
 
-This low-pass filter is designed to remove aliasing artifacts from the interpolated output.
+该低通滤波器用于消除插值输出中的混叠伪影。
 
-Response (15th order FIR, Least Pth-norm:  Fpass = 10000 Hz, Fstop = 1200 Hz Fsamp = 24000 Hz):
+响应特性（15 阶 FIR，最小 P 范数：通带 Fpass = 10000 Hz，
+阻带 Fstop = 12000 Hz，采样率 Fsamp = 24000 Hz）：
 
-	Ripple:  +/- 0.5dB
-	-6dB:  10640 Hz
-	-10dB: 10873 Hz
-	-20dB: 11240 Hz
-	-30dB: 11449 Hz
-	Notch at 11608 Hz
-	-34dB peak > 12000 (Ripple response at this level)
+	纹波： ± 0.5dB
+	-6dB：  10640 Hz
+	-10dB： 10873 Hz
+	-20dB： 11240 Hz
+	-30dB： 11449 Hz
+	陷波  @ 11608 Hz
+	12000 Hz 以上峰值衰减 -34dB（此电平下的纹波响应）
 
-This low-pass filter is a special case for the 10 kHz passband.  Due to the limited order, the ultimate response at Nyquist is
-only on the order of -34dB, but this is suitable to avoid audible aliasing artifacts because of phsycoacoustic masking effects.
+该低通滤波器是 10 kHz 通带的特殊情况。由于阶数有限，
+奈奎斯特频率处的最终响应约为 -34dB，但由于心理声学掩蔽效应，
+这足以避免可闻的混叠伪影。
 
 ***************************************************************/
 

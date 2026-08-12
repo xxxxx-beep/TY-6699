@@ -55,7 +55,7 @@
 
 /*---------------------------------------------------------------------------* \
 
-                             FUNCTION HEADERS
+                             函数声明
 
 \*---------------------------------------------------------------------------*/
 
@@ -89,7 +89,7 @@ static void ear_protection(float in_out[], int n);
 
 /*---------------------------------------------------------------------------*\
 
-                                FUNCTIONS
+                                函数实现
 
 \*---------------------------------------------------------------------------*/
 
@@ -197,7 +197,7 @@ struct CODEC2 * codec2_create(int mode)
     }
 
     if ( CODEC2_MODE_ACTIVE(CODEC2_MODE_700B, mode))
-        c2->gray = 0;             // natural binary better for trellis decoding (hopefully added later)
+        c2->gray = 0;             // 自然二进制更适合网格译码（希望稍后加入）
     else
         c2->gray = 1;
 
@@ -389,7 +389,7 @@ void codec2_destroy(struct CODEC2 *c2)
   AUTHOR......: David Rowe
   DATE CREATED: Nov 14 2011
 
-  Returns the number of bits per frame.
+  返回每帧的比特数。
 
 \*---------------------------------------------------------------------------*/
 
@@ -421,7 +421,7 @@ int codec2_bits_per_frame(struct CODEC2 *c2) {
     if ( CODEC2_MODE_ACTIVE(CODEC2_MODE_WB, c2->mode))
 	return 64;
 
-    return 0; /* shouldn't get here */   
+    return 0; /* 不应执行到这里 */   
 }
 
 
@@ -431,7 +431,7 @@ int codec2_bits_per_frame(struct CODEC2 *c2) {
   AUTHOR......: David Rowe
   DATE CREATED: Nov 14 2011
 
-  Returns the number of speech samples per frame.
+  返回每帧的语音采样数。
 
 \*---------------------------------------------------------------------------*/
 
@@ -460,7 +460,7 @@ int codec2_samples_per_frame(struct CODEC2 *c2) {
 	return 640;
     if  ( CODEC2_MODE_ACTIVE(CODEC2_MODE_WB, c2->mode))
 	return 160;
-    return 0; /* shouldnt get here */
+    return 0; /* 不应执行到这里 */
 }
 
 void codec2_encode(struct CODEC2 *c2, unsigned char *bits, short speech[])
@@ -501,7 +501,7 @@ void codec2_decode_ber(struct CODEC2 *c2, short speech[], const unsigned char *b
 
   Encodes 160 speech samples (20ms of speech) into 64 bits.
 
-  The codec2 algorithm actually operates internally on 10ms (80
+  Codec2算法实际上在内部以10毫秒 (80
   sample) frames, so we run the encoding algorithm twice.  On the
   first frame we just send the voicing bits.  On the second frame we
   send all model parameters.  Compared to 2400 we use a larger number
@@ -583,15 +583,15 @@ void codec2_decode_3200(struct CODEC2 *c2, short speech[], const unsigned char *
 
     assert(c2 != NULL);
 
-    /* only need to zero these out due to (unused) snr calculation */
+    /* 由于（未使用的）信噪比计算，仅需将这些值清零 */
 
     for(i=0; i<2; i++)
 	for(j=1; j<=MAX_AMP; j++)
 	    model[i].A[j] = 0.0;
 
-    /* unpack bits from channel ------------------------------------*/
+    /* 从信道解包 ------------------------------------*/
 
-    /* this will partially fill the model params for the 2 x 10ms
+    /* 这将部分填充以下帧的模型参数： 2 x 10ms
        frames */
 
     model[0].voiced = unpack(bits, &nbit, 1);
@@ -609,15 +609,15 @@ void codec2_decode_3200(struct CODEC2 *c2, short speech[], const unsigned char *
     }
     decode_lspds_scalar(&lsps[1][0], lspd_indexes, LPC_ORD);
 
-    /* interpolate ------------------------------------------------*/
+    /* 插值 ------------------------------------------------*/
 
-    /* Wo and energy are sampled every 20ms, so we interpolate just 1
+    /* Wo and energy are sampled every 20ms, so we 插值 just 1
        10ms frame between 20ms samples */
 
     interp_Wo(&model[0], &c2->prev_model_dec, &model[1], c2->c2const.Wo_min);
     e[0] = interp_energy(c2->prev_e_dec, e[1]);
 
-    /* LSPs are sampled every 20ms so we interpolate the frame in
+    /* LSPs are sampled every 20ms so we 插值 the frame in
        between, then recover spectral amplitudes */
 
     interpolate_lsp_ver2(&lsps[0][0], c2->prev_lsps_dec, &lsps[1][0], 0.5, LPC_ORD);
@@ -630,7 +630,7 @@ void codec2_decode_3200(struct CODEC2 *c2, short speech[], const unsigned char *
 	synthesise_one_frame(c2, &speech[c2->n_samp*i], &model[i], Aw, 1.0);
     }
 
-    /* update memories for next frame ----------------------------*/
+    /* 更新下一帧使用的记忆 ----------------------------*/
 
     c2->prev_model_dec = model[1];
     c2->prev_e_dec = e[1];
@@ -647,7 +647,7 @@ void codec2_decode_3200(struct CODEC2 *c2, short speech[], const unsigned char *
 
   Encodes 160 speech samples (20ms of speech) into 48 bits.
 
-  The codec2 algorithm actually operates internally on 10ms (80
+  Codec2算法实际上在内部以10毫秒 (80
   sample) frames, so we run the encoding algorithm twice.  On the
   first frame we just send the voicing bit.  On the second frame we
   send all model parameters.
@@ -729,15 +729,15 @@ void codec2_decode_2400(struct CODEC2 *c2, short speech[], const unsigned char *
 
     assert(c2 != NULL);
 
-    /* only need to zero these out due to (unused) snr calculation */
+    /* 由于（未使用的）信噪比计算，仅需将这些值清零 */
 
     for(i=0; i<2; i++)
 	for(j=1; j<=MAX_AMP; j++)
 	    model[i].A[j] = 0.0;
 
-    /* unpack bits from channel ------------------------------------*/
+    /* 从信道解包 ------------------------------------*/
 
-    /* this will partially fill the model params for the 2 x 10ms
+    /* 这将部分填充以下帧的模型参数： 2 x 10ms
        frames */
 
     model[0].voiced = unpack(bits, &nbit, 1);
@@ -753,15 +753,15 @@ void codec2_decode_2400(struct CODEC2 *c2, short speech[], const unsigned char *
     check_lsp_order(&lsps[1][0], LPC_ORD);
     bw_expand_lsps(&lsps[1][0], LPC_ORD, 50.0, 100.0);
 
-    /* interpolate ------------------------------------------------*/
+    /* 插值 ------------------------------------------------*/
 
-    /* Wo and energy are sampled every 20ms, so we interpolate just 1
+    /* Wo and energy are sampled every 20ms, so we 插值 just 1
        10ms frame between 20ms samples */
 
     interp_Wo(&model[0], &c2->prev_model_dec, &model[1], c2->c2const.Wo_min);
     e[0] = interp_energy(c2->prev_e_dec, e[1]);
 
-    /* LSPs are sampled every 20ms so we interpolate the frame in
+    /* LSPs are sampled every 20ms so we 插值 the frame in
        between, then recover spectral amplitudes */
 
     interpolate_lsp_ver2(&lsps[0][0], c2->prev_lsps_dec, &lsps[1][0], 0.5, LPC_ORD);
@@ -772,7 +772,7 @@ void codec2_decode_2400(struct CODEC2 *c2, short speech[], const unsigned char *
 	apply_lpc_correction(&model[i]);
 	synthesise_one_frame(c2, &speech[c2->n_samp*i], &model[i], Aw, 1.0);
 
-	/* dump parameters for deep learning experiments */
+	/* 转储参数以用于深度学习实验 */
 	
 	if (c2->flspEWov != NULL) {
 	    /* 10 LSPs - energy - Wo - voicing flag - 10 LPCs */                
@@ -785,7 +785,7 @@ void codec2_decode_2400(struct CODEC2 *c2, short speech[], const unsigned char *
 	}
     }
 
-    /* update memories for next frame ----------------------------*/
+    /* 更新下一帧使用的记忆 ----------------------------*/
 
     c2->prev_model_dec = model[1];
     c2->prev_e_dec = e[1];
@@ -802,7 +802,7 @@ void codec2_decode_2400(struct CODEC2 *c2, short speech[], const unsigned char *
 
   Encodes 320 speech samples (40ms of speech) into 64 bits.
 
-  The codec2 algorithm actually operates internally on 10ms (80
+  Codec2算法实际上在内部以10毫秒 (80
   sample) frames, so we run the encoding algorithm 4 times:
 
   frame 0: voicing bit
@@ -850,7 +850,7 @@ void codec2_encode_1600(struct CODEC2 *c2, unsigned char * bits, short speech[])
     Wo_index = encode_Wo(&c2->c2const, model.Wo, WO_BITS);
     pack(bits, &nbit, Wo_index, WO_BITS);
 
-    /* need to run this just to get LPC energy */
+    /* 需要运行此步骤以获取LPC能量 */
     e = speech_to_uq_lsps(lsps, ak, c2->Sn, c2->w, c2->m_pitch, LPC_ORD);
     e_index = encode_energy(e, E_BITS);
     pack(bits, &nbit, e_index, E_BITS);
@@ -907,15 +907,15 @@ void codec2_decode_1600(struct CODEC2 *c2, short speech[], const unsigned char *
 
     assert(c2 != NULL);
 
-    /* only need to zero these out due to (unused) snr calculation */
+    /* 由于（未使用的）信噪比计算，仅需将这些值清零 */
 
     for(i=0; i<4; i++)
 	for(j=1; j<=MAX_AMP; j++)
 	    model[i].A[j] = 0.0;
 
-    /* unpack bits from channel ------------------------------------*/
+    /* 从信道解包 ------------------------------------*/
 
-    /* this will partially fill the model params for the 4 x 10ms
+    /* 这将部分填充以下帧的模型参数： 4 x 10ms
        frames */
 
     model[0].voiced = unpack(bits, &nbit, 1);
@@ -945,9 +945,9 @@ void codec2_decode_1600(struct CODEC2 *c2, short speech[], const unsigned char *
     check_lsp_order(&lsps[3][0], LPC_ORD);
     bw_expand_lsps(&lsps[3][0], LPC_ORD, 50.0, 100.0);
 
-    /* interpolate ------------------------------------------------*/
+    /* 插值 ------------------------------------------------*/
 
-    /* Wo and energy are sampled every 20ms, so we interpolate just 1
+    /* Wo and energy are sampled every 20ms, so we 插值 just 1
        10ms frame between 20ms samples */
 
     interp_Wo(&model[0], &c2->prev_model_dec, &model[1], c2->c2const.Wo_min);
@@ -955,7 +955,7 @@ void codec2_decode_1600(struct CODEC2 *c2, short speech[], const unsigned char *
     interp_Wo(&model[2], &model[1], &model[3], c2->c2const.Wo_min);
     e[2] = interp_energy(e[1], e[3]);
 
-    /* LSPs are sampled every 40ms so we interpolate the 3 frames in
+    /* LSPs are sampled every 40ms so we 插值 the 3 frames in
        between, then recover spectral amplitudes */
 
     for(i=0, weight=0.25; i<3; i++, weight += 0.25) {
@@ -969,7 +969,7 @@ void codec2_decode_1600(struct CODEC2 *c2, short speech[], const unsigned char *
 	synthesise_one_frame(c2, &speech[c2->n_samp*i], &model[i], Aw, 1.0);
     }
 
-    /* update memories for next frame ----------------------------*/
+    /* 更新下一帧使用的记忆 ----------------------------*/
 
     c2->prev_model_dec = model[3];
     c2->prev_e_dec = e[3];
@@ -986,7 +986,7 @@ void codec2_decode_1600(struct CODEC2 *c2, short speech[], const unsigned char *
 
   Encodes 320 speech samples (40ms of speech) into 56 bits.
 
-  The codec2 algorithm actually operates internally on 10ms (80
+  Codec2算法实际上在内部以10毫秒 (80
   sample) frames, so we run the encoding algorithm 4 times:
 
   frame 0: voicing bit
@@ -1030,7 +1030,7 @@ void codec2_encode_1400(struct CODEC2 *c2, unsigned char * bits, short speech[])
     analyse_one_frame(c2, &model, &speech[c2->n_samp]);
     pack(bits, &nbit, model.voiced, 1);
 
-    /* need to run this just to get LPC energy */
+    /* 需要运行此步骤以获取LPC能量 */
     e = speech_to_uq_lsps(lsps, ak, c2->Sn, c2->w, c2->m_pitch, LPC_ORD);
 
     WoE_index = encode_WoE(&model, e, c2->xq_enc);
@@ -1085,15 +1085,15 @@ void codec2_decode_1400(struct CODEC2 *c2, short speech[], const unsigned char *
 
     assert(c2 != NULL);
 
-    /* only need to zero these out due to (unused) snr calculation */
+    /* 由于（未使用的）信噪比计算，仅需将这些值清零 */
 
     for(i=0; i<4; i++)
 	for(j=1; j<=MAX_AMP; j++)
 	    model[i].A[j] = 0.0;
 
-    /* unpack bits from channel ------------------------------------*/
+    /* 从信道解包 ------------------------------------*/
 
-    /* this will partially fill the model params for the 4 x 10ms
+    /* 这将部分填充以下帧的模型参数： 4 x 10ms
        frames */
 
     model[0].voiced = unpack(bits, &nbit, 1);
@@ -1115,9 +1115,9 @@ void codec2_decode_1400(struct CODEC2 *c2, short speech[], const unsigned char *
     check_lsp_order(&lsps[3][0], LPC_ORD);
     bw_expand_lsps(&lsps[3][0], LPC_ORD, 50.0, 100.0);
 
-    /* interpolate ------------------------------------------------*/
+    /* 插值 ------------------------------------------------*/
 
-    /* Wo and energy are sampled every 20ms, so we interpolate just 1
+    /* Wo and energy are sampled every 20ms, so we 插值 just 1
        10ms frame between 20ms samples */
 
     interp_Wo(&model[0], &c2->prev_model_dec, &model[1], c2->c2const.Wo_min);
@@ -1125,7 +1125,7 @@ void codec2_decode_1400(struct CODEC2 *c2, short speech[], const unsigned char *
     interp_Wo(&model[2], &model[1], &model[3], c2->c2const.Wo_min);
     e[2] = interp_energy(e[1], e[3]);
 
-    /* LSPs are sampled every 40ms so we interpolate the 3 frames in
+    /* LSPs are sampled every 40ms so we 插值 the 3 frames in
        between, then recover spectral amplitudes */
 
     for(i=0, weight=0.25; i<3; i++, weight += 0.25) {
@@ -1139,7 +1139,7 @@ void codec2_decode_1400(struct CODEC2 *c2, short speech[], const unsigned char *
 	synthesise_one_frame(c2, &speech[c2->n_samp*i], &model[i], Aw, 1.0);
     }
 
-    /* update memories for next frame ----------------------------*/
+    /* 更新下一帧使用的记忆 ----------------------------*/
 
     c2->prev_model_dec = model[3];
     c2->prev_e_dec = e[3];
@@ -1156,7 +1156,7 @@ void codec2_decode_1400(struct CODEC2 *c2, short speech[], const unsigned char *
 
   Encodes 320 speech samples (40ms of speech) into 52 bits.
 
-  The codec2 algorithm actually operates internally on 10ms (80
+  Codec2算法实际上在内部以10毫秒 (80
   sample) frames, so we run the encoding algorithm 4 times:
 
   frame 0: voicing bit
@@ -1263,15 +1263,15 @@ void codec2_decode_1300(struct CODEC2 *c2, short speech[], const unsigned char *
 
     assert(c2 != NULL);
     frames+= 4;
-    /* only need to zero these out due to (unused) snr calculation */
+    /* 由于（未使用的）信噪比计算，仅需将这些值清零 */
 
     for(i=0; i<4; i++)
 	for(j=1; j<=MAX_AMP; j++)
 	    model[i].A[j] = 0.0;
 
-    /* unpack bits from channel ------------------------------------*/
+    /* 从信道解包 ------------------------------------*/
 
-    /* this will partially fill the model params for the 4 x 10ms
+    /* 这将部分填充以下帧的模型参数： 4 x 10ms
        frames */
 
     model[0].voiced = unpack_natural_or_gray(bits, &nbit, 1, c2->gray);
@@ -1301,9 +1301,9 @@ void codec2_decode_1300(struct CODEC2 *c2, short speech[], const unsigned char *
         //fprintf(stderr, "soft mute\n");
     }
 
-    /* interpolate ------------------------------------------------*/
+    /* 插值 ------------------------------------------------*/
 
-    /* Wo, energy, and LSPs are sampled every 40ms so we interpolate
+    /* Wo, energy, and LSPs are sampled every 40ms so we 插值
        the 3 frames in between */
 
     //PROFILE_SAMPLE(recover_start);
@@ -1322,7 +1322,7 @@ void codec2_decode_1300(struct CODEC2 *c2, short speech[], const unsigned char *
 	apply_lpc_correction(&model[i]);
 	synthesise_one_frame(c2, &speech[c2->n_samp*i], &model[i], Aw, 1.0);
 
-	/* dump parameters for deep learning experiments */
+	/* 转储参数以用于深度学习实验 */
 	
 	if (c2->flspEWov != NULL) {
 	    /* 10 LSPs - energy - Wo - voicing flag - 10 LPCs */                
@@ -1347,7 +1347,7 @@ void codec2_decode_1300(struct CODEC2 *c2, short speech[], const unsigned char *
     dump_ak_(&ak[3][0], LPC_ORD);
     #endif
 
-    /* update memories for next frame ----------------------------*/
+    /* 更新下一帧使用的记忆 ----------------------------*/
 
     c2->prev_model_dec = model[3];
     c2->prev_e_dec = e[3];
@@ -1365,7 +1365,7 @@ void codec2_decode_1300(struct CODEC2 *c2, short speech[], const unsigned char *
 
   Encodes 320 speech samples (40ms of speech) into 48 bits.
 
-  The codec2 algorithm actually operates internally on 10ms (80
+  Codec2算法实际上在内部以10毫秒 (80
   sample) frames, so we run the encoding algorithm four times:
 
   frame 0: voicing bit
@@ -1412,7 +1412,7 @@ void codec2_encode_1200(struct CODEC2 *c2, unsigned char * bits, short speech[])
     analyse_one_frame(c2, &model, &speech[c2->n_samp]);
     pack(bits, &nbit, model.voiced, 1);
 
-    /* need to run this just to get LPC energy */
+    /* 需要运行此步骤以获取LPC能量 */
     e = speech_to_uq_lsps(lsps, ak, c2->Sn, c2->w, c2->m_pitch, LPC_ORD);
 
     WoE_index = encode_WoE(&model, e, c2->xq_enc);
@@ -1468,15 +1468,15 @@ void codec2_decode_1200(struct CODEC2 *c2, short speech[], const unsigned char *
 
     assert(c2 != NULL);
 
-    /* only need to zero these out due to (unused) snr calculation */
+    /* 由于（未使用的）信噪比计算，仅需将这些值清零 */
 
     for(i=0; i<4; i++)
 	for(j=1; j<=MAX_AMP; j++)
 	    model[i].A[j] = 0.0;
 
-    /* unpack bits from channel ------------------------------------*/
+    /* 从信道解包 ------------------------------------*/
 
-    /* this will partially fill the model params for the 4 x 10ms
+    /* 这将部分填充以下帧的模型参数： 4 x 10ms
        frames */
 
     model[0].voiced = unpack(bits, &nbit, 1);
@@ -1498,9 +1498,9 @@ void codec2_decode_1200(struct CODEC2 *c2, short speech[], const unsigned char *
     check_lsp_order(&lsps[3][0], LPC_ORD);
     bw_expand_lsps(&lsps[3][0], LPC_ORD, 50.0, 100.0);
 
-    /* interpolate ------------------------------------------------*/
+    /* 插值 ------------------------------------------------*/
 
-    /* Wo and energy are sampled every 20ms, so we interpolate just 1
+    /* Wo and energy are sampled every 20ms, so we 插值 just 1
        10ms frame between 20ms samples */
 
     interp_Wo(&model[0], &c2->prev_model_dec, &model[1], c2->c2const.Wo_min);
@@ -1508,7 +1508,7 @@ void codec2_decode_1200(struct CODEC2 *c2, short speech[], const unsigned char *
     interp_Wo(&model[2], &model[1], &model[3], c2->c2const.Wo_min);
     e[2] = interp_energy(e[1], e[3]);
 
-    /* LSPs are sampled every 40ms so we interpolate the 3 frames in
+    /* LSPs are sampled every 40ms so we 插值 the 3 frames in
        between, then recover spectral amplitudes */
 
     for(i=0, weight=0.25; i<3; i++, weight += 0.25) {
@@ -1522,7 +1522,7 @@ void codec2_decode_1200(struct CODEC2 *c2, short speech[], const unsigned char *
 	synthesise_one_frame(c2, &speech[c2->n_samp*i], &model[i], Aw, 1.0);
     }
 
-    /* update memories for next frame ----------------------------*/
+    /* 更新下一帧使用的记忆 ----------------------------*/
 
     c2->prev_model_dec = model[3];
     c2->prev_e_dec = e[3];
@@ -1540,7 +1540,7 @@ void codec2_decode_1200(struct CODEC2 *c2, short speech[], const unsigned char *
 
   Encodes 320 speech samples (40ms of speech) into 28 bits.
 
-  The codec2 algorithm actually operates internally on 10ms (80
+  Codec2算法实际上在内部以10毫秒 (80
   sample) frames, so we run the encoding algorithm four times:
 
   frame 0: nothing
@@ -1579,7 +1579,7 @@ void codec2_encode_700(struct CODEC2 *c2, unsigned char * bits, short speech[])
 
     memset(bits, '\0',  ((codec2_bits_per_frame(c2) + 7) / 8));
 
-    /* band pass filter */
+    /* 带通滤波器 */
 
     for(i=0; i<BPF_N; i++)
         c2->bpf_buf[i] = c2->bpf_buf[4*c2->n_samp+i];
@@ -1655,13 +1655,13 @@ void codec2_decode_700(struct CODEC2 *c2, short speech[], const unsigned char * 
 
     assert(c2 != NULL);
 
-    /* only need to zero these out due to (unused) snr calculation */
+    /* 由于（未使用的）信噪比计算，仅需将这些值清零 */
 
     for(i=0; i<4; i++)
 	for(j=1; j<=MAX_AMP; j++)
 	    model[i].A[j] = 0.0;
 
-    /* unpack bits from channel ------------------------------------*/
+    /* 从信道解包 ------------------------------------*/
 
     model[3].voiced = unpack(bits, &nbit, 1);
     model[0].voiced = model[1].voiced = model[2].voiced = model[3].voiced;
@@ -1702,9 +1702,9 @@ void codec2_decode_700(struct CODEC2 *c2, short speech[], const unsigned char * 
     }
     #endif
 
-    /* interpolate ------------------------------------------------*/
+    /* 插值 ------------------------------------------------*/
 
-    /* LSPs, Wo, and energy are sampled every 40ms so we interpolate
+    /* LSPs, Wo, and energy are sampled every 40ms so we 插值
        the 3 frames in between, then recover spectral amplitudes */
 
     for(i=0, weight=0.25; i<3; i++, weight += 0.25) {
@@ -1728,7 +1728,7 @@ void codec2_decode_700(struct CODEC2 *c2, short speech[], const unsigned char * 
         dump_softdec(c2->softdec, nbit);
     #endif
 
-    /* update memories for next frame ----------------------------*/
+    /* 更新下一帧使用的记忆 ----------------------------*/
 
     c2->prev_model_dec = model[3];
     c2->prev_e_dec = e[3];
@@ -1750,7 +1750,7 @@ void codec2_decode_700(struct CODEC2 *c2, short speech[], const unsigned char * 
 
   Encodes 320 speech samples (40ms of speech) into 28 bits.
 
-  The codec2 algorithm actually operates internally on 10ms (80
+  Codec2算法实际上在内部以10毫秒 (80
   sample) frames, so we run the encoding algorithm four times:
 
   frame 0: nothing
@@ -1791,7 +1791,7 @@ void codec2_encode_700b(struct CODEC2 *c2, unsigned char * bits, short speech[])
 
     memset(bits, '\0',  ((codec2_bits_per_frame(c2) + 7) / 8));
 
-    /* band pass filter */
+    /* 带通滤波器 */
 
     for(i=0; i<BPF_N; i++)
         c2->bpf_buf[i] = c2->bpf_buf[4*c2->n_samp+i];
@@ -1867,13 +1867,13 @@ void codec2_decode_700b(struct CODEC2 *c2, short speech[], const unsigned char *
 
     assert(c2 != NULL);
 
-    /* only need to zero these out due to (unused) snr calculation */
+    /* 由于（未使用的）信噪比计算，仅需将这些值清零 */
 
     for(i=0; i<4; i++)
 	for(j=1; j<=MAX_AMP; j++)
 	    model[i].A[j] = 0.0;
 
-    /* unpack bits from channel ------------------------------------*/
+    /* 从信道解包 ------------------------------------*/
 
     model[3].voiced = unpack(bits, &nbit, 1);
     model[0].voiced = model[1].voiced = model[2].voiced = model[3].voiced;
@@ -1906,9 +1906,9 @@ void codec2_decode_700b(struct CODEC2 *c2, short speech[], const unsigned char *
         //printf("lsps[3][%d]  %f\n", i, lsps[3][i]);
     }
 
-    /* interpolate ------------------------------------------------*/
+    /* 插值 ------------------------------------------------*/
 
-    /* LSPs, Wo, and energy are sampled every 40ms so we interpolate
+    /* LSPs, Wo, and energy are sampled every 40ms so we 插值
        the 3 frames in between, then recover spectral amplitudes */
 
     for(i=0, weight=0.25; i<3; i++, weight += 0.25) {
@@ -1932,7 +1932,7 @@ void codec2_decode_700b(struct CODEC2 *c2, short speech[], const unsigned char *
         dump_softdec(c2->softdec, nbit);
     #endif
 
-    /* update memories for next frame ----------------------------*/
+    /* 更新下一帧使用的记忆 ----------------------------*/
 
     c2->prev_model_dec = model[3];
     c2->prev_e_dec = e[3];
@@ -1952,7 +1952,7 @@ void codec2_decode_700b(struct CODEC2 *c2, short speech[], const unsigned char *
 
   Encodes 320 speech samples (40ms of speech) into 28 bits.
 
-  The codec2 algorithm actually operates internally on 10ms (80
+  Codec2算法实际上在内部以10毫秒 (80
   sample) frames, so we run the encoding algorithm four times:
 
   frame 0: nothing
@@ -2030,7 +2030,7 @@ void codec2_decode_700c(struct CODEC2 *c2, short speech[], const unsigned char *
 
     assert(c2 != NULL);
 
-    /* unpack bits from channel ------------------------------------*/
+    /* 从信道解包 ------------------------------------*/
 
     indexes[0] = unpack_natural_or_gray(bits, &nbit, 9, 0);
     indexes[1] = unpack_natural_or_gray(bits, &nbit, 9, 0);
@@ -2078,7 +2078,7 @@ float codec2_energy_700c(struct CODEC2 *c2, const unsigned char * bits)
 
     assert(c2 != NULL);
 
-    /* unpack bits from channel ------------------------------------*/
+    /* 从信道解包 ------------------------------------*/
 
     indexes[0] = unpack_natural_or_gray(bits, &nbit, 9, 0);
     indexes[1] = unpack_natural_or_gray(bits, &nbit, 9, 0);
@@ -2101,7 +2101,7 @@ float codec2_energy_450(struct CODEC2 *c2, const unsigned char * bits)
 
     assert(c2 != NULL);
 
-    /* unpack bits from channel ------------------------------------*/
+    /* 从信道解包 ------------------------------------*/
 
     indexes[0] = unpack_natural_or_gray(bits, &nbit, 9, 0);
     //indexes[1] = unpack_natural_or_gray(bits, &nbit, 9, 0);
@@ -2210,7 +2210,7 @@ float codec2_get_energy(struct CODEC2 *c2, const unsigned char *bits)
 
   Encodes 320 speech samples (40ms of speech) into 28 bits.
 
-  The codec2 algorithm actually operates internally on 10ms (80
+  Codec2算法实际上在内部以10毫秒 (80
   sample) frames, so we run the encoding algorithm four times:
 
   frame 0: nothing
@@ -2333,7 +2333,7 @@ void codec2_decode_450(struct CODEC2 *c2, short speech[], const unsigned char * 
 
     assert(c2 != NULL);
 
-    /* unpack bits from channel ------------------------------------*/
+    /* 从信道解包 ------------------------------------*/
 
     indexes[0] = unpack_natural_or_gray(bits, &nbit, 9, 0);
     //indexes[1] = unpack_natural_or_gray(bits, &nbit, 9, 0);
@@ -2386,7 +2386,7 @@ void codec2_decode_450pwb(struct CODEC2 *c2, short speech[], const unsigned char
 
     assert(c2 != NULL);
 
-    /* unpack bits from channel ------------------------------------*/
+    /* 从信道解包 ------------------------------------*/
 
     indexes[0] = unpack_natural_or_gray(bits, &nbit, 9, 0);
     //indexes[1] = unpack_natural_or_gray(bits, &nbit, 9, 0);
@@ -2427,7 +2427,7 @@ void codec2_decode_450pwb(struct CODEC2 *c2, short speech[], const unsigned char
   AUTHOR......: David Rowe
   DATE CREATED: 23/8/2010
 
-  Synthesise 80 speech samples (10ms) from model parameters.
+  根据模型参数合成80个语音采样（10毫秒）。
 
 \*---------------------------------------------------------------------------*/
 
@@ -2486,8 +2486,7 @@ void synthesise_one_frame(struct CODEC2 *c2, short speech[], MODEL *model, COMP 
   AUTHOR......: David Rowe
   DATE CREATED: 23/8/2010
 
-  Extract sinusoidal model parameters from 80 speech samples (10ms of
-  speech).
+  从80个语音采样（10毫秒语音）中提取正弦模型参数。
 
 \*---------------------------------------------------------------------------*/
 

@@ -31,18 +31,27 @@ typedef struct
 } SpectrumAreas_t;
 
 
+/** 初始化频谱显示。 */
 void UiSpectrum_Init(void);
+/** 清除频谱显示。 */
 void UiSpectrum_Clear(void);
+/** 重绘频谱显示。 */
 void UiSpectrum_Redraw(void);
+/** 清除已存储的瀑布图数据。 */
 void UiSpectrum_WaterfallClearData(void);
+/** 计算滤波器带宽及其显示左侧位置。 */
 void UiSpectrum_CalculateDisplayFilterBW(float32_t* width_pixel_, float32_t* left_filter_border_pos_);
+/** 显示当前滤波器带宽。 */
 void UiSpectrum_DisplayFilterBW(void);
 
+/** 显示或隐藏 CW 捕获显示。 */
 void UiSpectrum_InitCwSnapDisplay (bool visible);
+/** 重置频谱处理和显示状态。 */
 void UiSpectrum_ResetSpectrum(void);
+/** 检查是否应使用新的网格位置。 */
 uint16_t UiSprectrum_CheckNewGraticulePos(uint16_t new_y);
 
-// Settings for dB/division for spectrum display
+// 频谱显示的每格分贝设置
 enum
 {
     DB_DIV_UNUSED = 0,
@@ -62,7 +71,7 @@ enum
 #define DB_DIV_ADJUST_DEFAULT               DB_DIV_10
 
 
-// Enumeration to select which waterfall palette to use
+// 选择瀑布图调色板的枚举
 enum
 {
     WFALL_GRAY = 0,
@@ -101,7 +110,7 @@ enum
 #define WATERFALL_SPEED_WARN        1//5
 #define WATERFALL_SPEED_WARN1       3//9
 //
-// Constants for waterfall size settings
+// 瀑布图尺寸设置常量
 //
 enum
 {
@@ -134,32 +143,32 @@ enum
 #define SPECTRUM_SIZE_DEFAULT               SPECTRUM_NORMAL
 
 
-// Spectrum scope operational constants
+// 频谱范围工作常量
 
-#define SPECTRUM_SCOPE_SPEED_MIN			0	// minimum spectrum scope speed
-#define SPECTRUM_SCOPE_SPEED_MAX			30	// maximum spectrum scope speed
+#define SPECTRUM_SCOPE_SPEED_MIN			0	// 频谱范围速度最小值
+#define SPECTRUM_SCOPE_SPEED_MAX			30	// 频谱范围速度最大值
 #define SPECTRUM_SCOPE_SPEED_DEFAULT		5
 //
-#define SPECTRUM_FILTER_MIN			1	// minimum filter setting
-#define	SPECTRUM_FILTER_MAX			20	// maximum filter setting
-#define SPECTRUM_FILTER_DEFAULT		4	// default filter setting
+#define SPECTRUM_FILTER_MIN			1	// 最小滤波器设置
+#define	SPECTRUM_FILTER_MAX			20	// 最大滤波器设置
+#define SPECTRUM_FILTER_DEFAULT		4	// 默认滤波器设置
 //
-#define	SPECTRUM_SCOPE_AGC_MIN				1	// minimum spectrum scope AGC rate setting
-#define	SPECTRUM_SCOPE_AGC_MAX				50	// maximum spectrum scope AGC rate setting
-#define	SPECTRUM_SCOPE_AGC_DEFAULT			25	// default spectrum scope AGC rate setting
+#define	SPECTRUM_SCOPE_AGC_MIN				1	// 频谱范围 AGC 速率设置最小值
+#define	SPECTRUM_SCOPE_AGC_MAX				50	// 频谱范围 AGC 速率设置最大值
+#define	SPECTRUM_SCOPE_AGC_DEFAULT			25	// 频谱范围 AGC 速率默认设置
 //
 #define SPECTRUM_SCOPE_NOSIG_ADJUST_MIN		10
 #define SPECTRUM_SCOPE_NOSIG_ADJUST_MAX		30
 #define	SPECTRUM_SCOPE_NOSIG_ADJUST_DEFAULT		20
 
 
-#define	SPECTRUM_AGC_SCALING				25	// scaling factor by which the on-screen Spec. AGC Adj. is divided for adjustment.
+#define	SPECTRUM_AGC_SCALING				25	// 屏幕频谱 AGC 调节值的缩放因子
 
-#define	SCOPE_PREAMP_GAIN					1000//200	// amount of "amplification" in front of the FFT used for the Spectrum Scope and Waterfall used to overcome mathematical "noise floor"
+#define	SCOPE_PREAMP_GAIN					1000//200	// FFT 前的放大倍数，用于克服数学噪声底
 
-#define INIT_SPEC_AGC_LEVEL					-80	// Initial offset for AGC level for spectrum/waterfall display
+#define INIT_SPEC_AGC_LEVEL					-80	// 频谱/瀑布图显示的 AGC 初始偏移
 
-#define	NUMBER_WATERFALL_COLOURS			64		// number of colors in the waterfall table
+#define	NUMBER_WATERFALL_COLOURS			64		// 瀑布图调色板中的颜色数量
 
 
 #ifdef USE_DISP_320_240
@@ -175,9 +184,9 @@ enum
     #endif
 #endif
 
-// FIXME: This is a temporary hack
-// this needs to be as long at the longest scope width (in case of multiple resolutions)
-// list highest resolution first
+// FIXME：这是临时方案
+// 该值需要不小于最长的频谱范围宽度（适用于多种分辨率）
+// 按分辨率从高到低排列
 
 #ifdef USE_DISP_480_320
     #define SPECTRUM_WIDTH_MAX 480
@@ -185,92 +194,89 @@ enum
     #define SPECTRUM_WIDTH_MAX 480
 #endif
 
-// Spectrum display
+// 频谱显示
 typedef struct SpectrumDisplay
 {
-    // Samples buffer
+    // 采样缓冲区
     float32_t   FFT_RingBuffer[FFT_IQ_BUFF_LEN];
     float32_t   FFT_Samples[FFT_IQ_BUFF_LEN];
     float32_t   FFT_MagData[SPEC_BUFF_LEN];
-    float32_t   FFT_AVGData[SPEC_BUFF_LEN];     // IIR low-pass filtered FFT buffer data
-    uint32_t    FFT_frequency; // center frequency of stored FFT
-    // scope pixel data
+    float32_t   FFT_AVGData[SPEC_BUFF_LEN];     // IIR 低通滤波后的 FFT 缓冲区数据
+    uint32_t    FFT_frequency; // 已存储 FFT 的中心频率
+    // 频谱像素数据
     uint16_t    Old_PosData[SPECTRUM_WIDTH_MAX];
 
-    // Current data ptr
     uint32_t   samp_ptr;
+    // 当前数据指针
     volatile bool    reading_ringbuffer;
-    // if the user level code wants to read the ring buffer
-    // simply set this, and the audio driver will stop writing
-    // to the buffer.  This means we loose some samples here but this is not a problem I would think.
-    // if we don't want or should do this,
-    // we have to add a little extra space to the ringbuffer (one audio driver sample block), which gives sufficient
-    // space to add data to while we are reading.
+    // 如果用户层代码需要读取环形缓冲区，只需设置此标志，音频驱动将停止写入缓冲区。
+    // 这会丢失一些采样，但应该不会造成问题。
+    // 如果不希望如此，则需要为环形缓冲区增加少量额外空间（一个音频驱动采样块），
+    // 这样在读取时就有足够空间写入数据。
 
 
-    // Addresses of vertical grid lines on x axis
+    // x 轴垂直网格线的地址
     ushort  vert_grid_id[SPECTRUM_SCOPE_GRID_VERT_COUNT-1];
-    uint16_t vert_grid; // distance between vert grid lines
+    uint16_t vert_grid; // x 轴垂直网格线之间的距离
 
-    // Addresses of horizontal grid lines on x axis
+    // x 轴水平网格线的地址
     ushort  horz_grid_id[16];
-    uint8_t upper_horiz_gridline;  // how many grid lines to use
+    uint8_t upper_horiz_gridline;  // 使用的网格线数量
 
-    // State machine current state
+    // 状态机当前状态
     uchar   state;
 
-    // Init done flag
+    // 初始化完成标志
     uchar   enabled;
 
-    // Variables used in spectrum display AGC
-    uint8_t   magnify;          // 2^magnify == zoom factor, max is 5
+    // 频谱显示 AGC 使用的变量
+    uint8_t   magnify;          // 2^magnify == 缩放倍数，最大为 5
 
     uint16_t    spec_len;
     uint16_t    fft_iq_len;
     const arm_cfft_instance_f32 * cfft_instance;
 
-    float   display_offset;     // "vertical" offset for spectral scope, gain adjust for waterfall
-    float   agc_rate;           // this holds AGC rate for the Spectrum Display
-    float   db_scale;           // scaling factor for dB/division
+    float   display_offset;     // 频谱范围的“垂直”偏移，瀑布图的增益调节
+    float   agc_rate;           // 频谱显示的 AGC 速率
+    float   db_scale;           // 每格分贝的缩放因子
 
-    ushort  wfall_line_update;  // used to set the number of lines per update on the waterfall
-    float   wfall_contrast;     // used to adjust the contrast of the waterfall display
+    ushort  wfall_line_update;  // 用于设置瀑布图每次更新的行数
+    float   wfall_contrast;     // 用于调节瀑布图对比度
 
-    uint16_t waterfall_colours[NUMBER_WATERFALL_COLOURS+1];  // palette of colors for waterfall data
-    // uint8_t (*waterfall)[SPECTRUM_WIDTH];	//pointer to waterfall memory
-    uint8_t repeatWaterfallLine;				//line repeating count for waterfall size grater than number of data lines in waterfall array
-    // uint8_t  waterfall[WATERFALL_MAX_LINES*SPECTRUM_WIDTH];    // circular buffer used for storing waterfall data - remember to increase this if the waterfall is made larger!
-    uint8_t  waterfall[(WATERFALL_HEIGHT+10)*256];    // circular buffer used for storing waterfall data - remember to increase this if the waterfall is made larger!
-    uint32_t waterfall_frequencies[(WATERFALL_HEIGHT+10)]; // we reserve hopefully enough frequency stores here. We store for each line in waterfall the center frequency of it.
-    //uint8_t wfall_DrawDirection;	//0=upward (water fountain), 1=downward (real waterfall)
-    uint32_t wfall_line;        // pointer to current line of waterfall data
-    uint32_t wfall_size;        // vertical size of the waterfall data (number of stored fft results)
-    //uint16_t wfall_disp_lines;        // vertical size of the waterfall on display
+    uint16_t waterfall_colours[NUMBER_WATERFALL_COLOURS+1];  // 瀑布图数据的颜色调色板
+    // uint8_t (*waterfall)[SPECTRUM_WIDTH];
+    uint8_t repeatWaterfallLine;                // 瀑布图数组数据行数不足时的行重复计数
+    // uint8_t  waterfall[WATERFALL_MAX_LINES*SPECTRUM_WIDTH];
+    uint8_t  waterfall[(WATERFALL_HEIGHT+10)*256];    // 用于存储瀑布图数据的环形缓冲区；扩展瀑布图时记得增大此值
+    uint32_t waterfall_frequencies[(WATERFALL_HEIGHT+10)]; // 预留的频率存储空间；每行存储其中心频率
+    //uint8_t wfall_DrawDirection;
+    uint32_t wfall_line;        // 瀑布图数据当前行的指针
+    uint32_t wfall_size;        // 瀑布图数据的垂直尺寸（存储的 FFT 结果数量）
+    //uint16_t wfall_disp_lines;
     uint32_t wfall_ystart;
 
     uint32_t scope_size;
     uint32_t scope_ystart;
 
-    float32_t hz_per_pixel;        // how many Hertz is one pixel in the spectrum
-    float32_t rx_carrier_pos;      // where is the current receiving frequency carrier (in pixels)
-    float32_t marker_offset[SPECTRUM_MAX_MARKER];   // how is the current transmitting frequency carrier offset from rx carrier (in pixels)
+    float32_t hz_per_pixel;        // 频谱中每个像素对应的赫兹数
+    float32_t rx_carrier_pos;      // 当前接收频率载波的位置（像素）
+    float32_t marker_offset[SPECTRUM_MAX_MARKER];   // 当前发射频率载波相对接收载波的偏移（像素）
 
-    float32_t marker_pos[SPECTRUM_MAX_MARKER];      // where is the current transmitting frequency carrier (in pixels)
-    uint16_t  marker_line_pos_prev[SPECTRUM_MAX_MARKER]; // previous x-axis location of carrier line in screen coordinates, 0xffff indicates off screen
-    uint16_t  marker_num; // how many marker lines we have right now
-    uint16_t  marker_num_prev; // how many marker lines we had last time
+    float32_t marker_pos[SPECTRUM_MAX_MARKER];      // 当前发射频率载波的位置（像素）
+    uint16_t  marker_line_pos_prev[SPECTRUM_MAX_MARKER]; // 屏幕坐标中载波线的上一次 x 轴位置，0xffff 表示在屏幕外
+    uint16_t  marker_num; // 当前标记线数量
+    uint16_t  marker_num_prev; // 上一次标记线数量
 
-    uint32_t   scope_centre_grid_colour_active;    // active colour of the spectrum scope center grid line
-    uint32_t   scope_grid_colour_active;   // active color of spectrum scope grid;
+    uint32_t   scope_centre_grid_colour_active;    // 频谱范围中心网格线的活动颜色
+    uint32_t   scope_grid_colour_active;   // 频谱范围网格的活动颜色
 
-    uint16_t old_left_filter_border_pos;	//previous BW highlight left border
-    uint16_t old_right_filter_border_pos;	//previous BW highlight right border
+    uint16_t old_left_filter_border_pos;
+    uint16_t old_right_filter_border_pos;
     uint8_t RedrawType;
     SpectrumAreas_t* Slayout;
-
 } SpectrumDisplay;
 
-// Spectrum display
+// 频谱显示
 extern SpectrumDisplay      sd;
 
 #define MinimumScopeSize 24

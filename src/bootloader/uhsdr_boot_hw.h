@@ -2,20 +2,20 @@
 /************************************************************************************
  **                                                                                 **
  **                                        UHSDR                                    **
- **               a powerful firmware for STM32 based SDR transceivers              **
+ **              基于 STM32 的 SDR 收发信机的功能强大的固件                         **
  **                                                                                 **
  **---------------------------------------------------------------------------------**
  **                                                                                 **
- **  File name:                                                                     **
- **  Description:                                                                   **
- **  Last Modified:                                                                 **
- **  Licence:		GNU GPLv3                                                      **
+ **  文件名:                                                                        **
+ **  描述:                                                                          **
+ **  最后修改:                                                                      **
+ **  许可:		GNU GPLv3                                                            **
  ************************************************************************************/
 
 #ifndef __MCHF_H
 #define __MCHF_H
 
-/* Includes ------------------------------------------------------------------*/
+/* 头文件 ------------------------------------------------------------------*/
 #include "uhsdr_board_config.h"
 #include "uhsdr_board.h"
 #include "gpio.h"
@@ -79,27 +79,70 @@ typedef enum
 #define POWER_BUTTON_EXTI_IRQn          EXTI0_IRQn
 #endif
 
+/**
+ * @brief 初始化指定的 LED/输出引脚为推挽输出模式
+ *
+ * @param Led 要初始化的 LED/输出引脚标识
+ */
 void mchfBl_LEDInit(Led_TypeDef Led);
+/**
+ * @brief 将指定引脚置为高电平
+ *
+ * @param Led 要操作的 LED/输出引脚标识
+ */
 void mchfBl_PinOn(Led_TypeDef Led);
+/**
+ * @brief 将指定引脚置为低电平
+ *
+ * @param Led 要操作的 LED/输出引脚标识
+ */
 void mchfBl_PinOff(Led_TypeDef Led);
+/**
+ * @brief 翻转指定引脚的输出电平
+ *
+ * @param Led 要操作的 LED/输出引脚标识
+ */
 void mchfBl_PinToggle(Led_TypeDef Led);
+/**
+ * @brief 初始化指定按键的 GPIO 引脚
+ *
+ * @param Button 要初始化的按键标识
+ * @param Button_Mode 按键工作模式(GPIO 轮询模式或 EXTI 中断模式)
+ */
 void mchfBl_ButtonInit(Button_TypeDef Button, ButtonMode_TypeDef Button_Mode);
+/**
+ * @brief 获取指定按键的当前状态
+ *
+ * @param Button 要读取的按键标识
+ * @return 按键电平状态(0 表示按下,1 表示松开)
+ */
 uint32_t mchfBl_ButtonGetState(Button_TypeDef Button);
 
+/**
+ * @brief 关闭整机电源
+ *
+ * 将电源保持引脚切换为输入模式以切断电源自锁,随后进入死循环。
+ */
 void mcHF_PowerOff(void);
 
 /*
- * Just toggles the PowerHold Pin, but does not stop execution
+ * 仅翻转电源保持引脚,但不会停止程序执行
+ */
+/**
+ * @brief 释放电源保持引脚(停止电源自锁)
  */
 static inline void Bootloader_PowerHoldOff()
 {
     mchfBl_PinOn(PWR_HOLD);
 }
 
+/**
+ * @brief 置低电源保持引脚以维持电源自锁
+ */
 static inline void Bootloader_PowerHoldOn()
 {
     mchfBl_PinOff(PWR_HOLD);
 }
 
 
-#endif   /* __MCHF_H */
+#endif   /* __MCHF_H 头文件保护宏 */

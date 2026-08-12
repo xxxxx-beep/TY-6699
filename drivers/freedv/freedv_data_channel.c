@@ -1,31 +1,29 @@
 /*---------------------------------------------------------------------------*\
 
-  FILE........: freedv_data_channel.c
-  AUTHOR......: Jeroen Vreeken
-  DATE CREATED: 03 March 2016
+  文件........: freedv_data_channel.c
+  作者........: Jeroen Vreeken
+  创建日期....: 2016 年 3 月 3 日
 
-  Data channel for ethernet like packets in freedv VHF frames.
-  Currently designed for-
-  * 2 control bits per frame
-  * 4 byte counter bits per frame
-  * 64 bits of data per frame
+  用于在 FreeDV VHF 帧中承载类以太网数据包的数据通道。
+  当前设计为——
+  * 每帧 2 个控制比特
+  * 每帧 4 字节计数比特
+  * 每帧 64 比特数据
 \*---------------------------------------------------------------------------*/
 
 /*
-  Copyright (C) 2016 Jeroen Vreeken
+  版权所有 (C) 2016 Jeroen Vreeken
 
-  All rights reserved.
+  保留所有权利。
 
-  This program is free software; you can redistribute it and/or modify
-  it under the terms of the GNU Lesser General Public License version 2.1, as
-  published by the Free Software Foundation.  This program is
-  distributed in the hope that it will be useful, but WITHOUT ANY
-  WARRANTY; without even the implied warranty of MERCHANTABILITY or
-  FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public
-  License for more details.
+  本程序是自由软件；您可以按照自由软件基金会发布的
+  GNU 宽通用公共许可证 2.1 版条款重新分发和/或修改它。
+  本程序的发布是希望它能有所用处，但不提供任何担保；
+  甚至没有对适销性或特定用途适用性的默示担保。
+  详情请参见 GNU 通用公共许可证。
 
-  You should have received a copy of the GNU Lesser General Public License
-  along with this program; if not, see <http://www.gnu.org/licenses/>.
+  您应当已随本程序收到 GNU 宽通用公共许可证的副本；
+  如果没有，请参见 <http://www.gnu.org/licenses/>。
 */
 
 #include "freedv_data_channel.h"
@@ -35,7 +33,7 @@
 
 static unsigned char fdc_header_bcast[6] = { 0xff, 0xff, 0xff, 0xff, 0xff, 0xff };
 
-/* CCIT CRC table (0x1201 polynomal) */
+/* CCITT CRC 查表（0x1201 多项式） */
 static unsigned short fdc_crc_table[256] = {
     0x0000, 0x1189, 0x2312, 0x329b, 0x4624, 0x57ad, 0x6536, 0x74bf,
     0x8c48, 0x9dc1, 0xaf5a, 0xbed3, 0xca6c, 0xdbe5, 0xe97e, 0xf8f7,
@@ -71,6 +69,11 @@ static unsigned short fdc_crc_table[256] = {
     0x7bc7, 0x6a4e, 0x58d5, 0x495c, 0x3de3, 0x2c6a, 0x1ef1, 0x0f78
 };
 
+/** @brief 计算缓冲区的 CCITT CRC 校验值
+ *  @param buffer 待计算的数据缓冲区指针
+ *  @param len 数据长度（字节）
+ *  @return 16 位 CRC 校验值
+ */
 static unsigned short fdc_crc(unsigned char *buffer, size_t len)
 {
     unsigned short crc = 0xffff;
@@ -83,7 +86,12 @@ static unsigned short fdc_crc(unsigned char *buffer, size_t len)
     return crc ^ 0xffff;
 }
 
-/* CRC4 0x03 polynomal */
+/* CRC4 0x03 多项式 */
+/** @brief 计算缓冲区的 4 位 CRC 校验值
+ *  @param buffer 待计算的数据缓冲区指针
+ *  @param len 数据长度（字节）
+ *  @return 4 位 CRC 校验值
+ */
 static unsigned char fdc_crc4(unsigned char *buffer, size_t len)
 {
     unsigned char crc = 0x0f;
@@ -104,6 +112,9 @@ static unsigned char fdc_crc4(unsigned char *buffer, size_t len)
     return crc & 0x0f;
 }
  
+/** @brief 创建并初始化 FreeDV 数据通道实例
+ *  @return 成功时返回数据通道实例指针，内存分配失败时返回 NULL
+ */
 struct freedv_data_channel *freedv_data_channel_create(void)
 {
     struct freedv_data_channel *fdc;
@@ -123,24 +134,46 @@ struct freedv_data_channel *freedv_data_channel_create(void)
     return fdc;
 }
 
+/** @brief 销毁 FreeDV 数据通道实例并释放内存
+ *  @param fdc 要销毁的数据通道实例指针
+ */
 void freedv_data_channel_destroy(struct freedv_data_channel *fdc)
 {
     free(fdc);
 }
 
 
+/** @brief 设置数据接收回调函数
+ *  @param fdc 数据通道实例指针
+ *  @param cb 接收到完整数据包时调用的回调函数
+ *  @param state 传递给回调函数的用户状态指针
+ */
 void freedv_data_set_cb_rx(struct freedv_data_channel *fdc, freedv_data_callback_rx cb, void *state)
 {
     fdc->cb_rx = cb;
     fdc->cb_rx_state = state;
 }
 
+/** @brief 设置数据发送回调函数
+ *  @param fdc 数据通道实例指针
+ *  @param cb 需要新的待发数据包时调用的回调函数
+ *  @param state 传递给回调函数的用户状态指针
+ */
 void freedv_data_set_cb_tx(struct freedv_data_channel *fdc, freedv_data_callback_tx cb, void *state)
 {
     fdc->cb_tx = cb;
     fdc->cb_tx_state = state;
 }
 
+/** @brief 处理接收到的一个数据帧片段并累积成数据包
+ *  @param fdc 数据通道实例指针
+ *  @param data 本帧携带的数据字节
+ *  @param size 本帧数据字节数
+ *  @param from_bit 源地址压缩标志（复用上次接收的源地址头）
+ *  @param bcast_bit 广播目的地址标志
+ *  @param crc_bit 本帧为头部校验帧标志
+ *  @param end_bits 帧内有效尾比特数，非零表示包结束
+ */
 void freedv_data_channel_rx_frame(struct freedv_data_channel *fdc, unsigned char *data, size_t size, int from_bit, int bcast_bit, int crc_bit, int end_bits)
 {
     int copy_bits;
@@ -150,17 +183,17 @@ void freedv_data_channel_rx_frame(struct freedv_data_channel *fdc, unsigned char
         copy_bits = size;
     }
 
-    /* New packet? */
+    /* 新数据包？ */
     if (fdc->packet_rx_cnt == 0) {
-        /* Does the packet have a compressed from field? */
+        /* 该数据包是否带有压缩的源地址字段？ */
         if (from_bit) {
-	    /* Compressed from: take the previously received header */
+	    /* 压缩源地址：沿用之前接收到的头部 */
 	    memcpy(fdc->packet_rx + fdc->packet_rx_cnt, fdc->rx_header, 6);
 	    fdc->packet_rx_cnt += 6;	    
        	}
 	if (bcast_bit) {
             if (!from_bit) {
-                /* Copy from header and modify size and end_bits accordingly */
+                /* 复制头部字段，并相应调整 size 和 end_bits */
                 memcpy(fdc->packet_rx + fdc->packet_rx_cnt, data, 6);
                 fdc->packet_rx_cnt += 6;
                 copy_bits -= 6;
@@ -168,14 +201,14 @@ void freedv_data_channel_rx_frame(struct freedv_data_channel *fdc, unsigned char
                     copy_bits = 0;
                 data += 6;
             }
-            /* Compressed to: fill in broadcast address */
+            /* 压缩目的地址：填入广播地址 */
             memcpy(fdc->packet_rx + fdc->packet_rx_cnt, fdc_header_bcast, sizeof(fdc_header_bcast));
             fdc->packet_rx_cnt += 6;
 	}
         if (crc_bit) {
             unsigned char calc_crc = fdc_crc4(data, size);
             if (calc_crc == end_bits) {
-	        /* It is a single header field, remember it for later */
+	        /* 这是一个单独的头部字段，记录下来供后续使用 */
                 memcpy(fdc->packet_rx + 6, data, 6);
 		memcpy(fdc->packet_rx, fdc_header_bcast, 6);
                 if (fdc->cb_rx) {
@@ -188,7 +221,7 @@ void freedv_data_channel_rx_frame(struct freedv_data_channel *fdc, unsigned char
     }
     
     if (fdc->packet_rx_cnt + copy_bits >= FREEDV_DATA_CHANNEL_PACKET_MAX) {
-        /* Something went wrong... this can not be a real packet */
+        /* 出了差错……这不可能是真实的数据包 */
 	fdc->packet_rx_cnt = 0;
 	return;
     }
@@ -204,11 +237,11 @@ void freedv_data_channel_rx_frame(struct freedv_data_channel *fdc, unsigned char
 
         if (rx_crc == calc_crc) {
             if (fdc->packet_rx_cnt == size) {
-	        /* It is a single header field, remember it for later */
+	        /* 这是一个单独的头部字段，记录下来供后续使用 */
                 memcpy(fdc->rx_header, fdc->packet_rx, 6);
             }
 
-            /* callback */
+            /* 回调通知上层 */
             if (fdc->cb_rx) {
                 unsigned char tmp[6];
 		memcpy(tmp, fdc->packet_rx, 6);
@@ -225,6 +258,15 @@ void freedv_data_channel_rx_frame(struct freedv_data_channel *fdc, unsigned char
     }
 }
 
+/** @brief 组帧发送：将待发数据包切分为帧数据并输出控制标志
+ *  @param fdc 数据通道实例指针
+ *  @param data 输出缓冲区，存放本帧要发送的数据字节
+ *  @param size 本帧可容纳的数据字节数
+ *  @param from_bit 输出源地址压缩标志
+ *  @param bcast_bit 输出广播目的地址标志
+ *  @param crc_bit 输出头部校验帧标志
+ *  @param end_bits 输出本帧有效尾比特数，非零表示包结束
+ */
 void freedv_data_channel_tx_frame(struct freedv_data_channel *fdc, unsigned char *data, size_t size, int *from_bit, int *bcast_bit, int *crc_bit, int *end_bits)
 {
     *from_bit = 0;
@@ -239,7 +281,7 @@ void freedv_data_channel_tx_frame(struct freedv_data_channel *fdc, unsigned char
             fdc->cb_tx(fdc->cb_tx_state, fdc->packet_tx, &fdc->packet_tx_size);
         }
 	if (!fdc->packet_tx_size) {
-	    /* Nothing to send, insert a header frame */
+	    /* 无数据可发，插入一个头部帧 */
 	    memcpy(fdc->packet_tx, fdc->tx_header, size);
             if (size < 8) {
                 *end_bits = fdc_crc4(fdc->tx_header, size);
@@ -251,7 +293,7 @@ void freedv_data_channel_tx_frame(struct freedv_data_channel *fdc, unsigned char
                 fdc->packet_tx_size = size;
             }            
 	} else {
-	    /* new packet */
+	    /* 新数据包 */
 	    unsigned short crc;
             unsigned char tmp[6];
             
@@ -296,6 +338,10 @@ void freedv_data_channel_tx_frame(struct freedv_data_channel *fdc, unsigned char
     }
 }
 
+/** @brief 设置数据通道的源地址头部
+ *  @param fdc 数据通道实例指针
+ *  @param header 6 字节源地址（MAC 地址）内容
+ */
 void freedv_data_set_header(struct freedv_data_channel *fdc, unsigned char *header)
 {
     unsigned short crc = fdc_crc(header, 6);
@@ -305,10 +351,15 @@ void freedv_data_set_header(struct freedv_data_channel *fdc, unsigned char *head
     fdc->tx_header[7] = (crc >> 8) & 0xff;
 }
 
+/** @brief 查询发送当前待发数据包还需要多少帧
+ *  @param fdc 数据通道实例指针
+ *  @param size 每帧数据字节数
+ *  @return 剩余所需帧数，无待发数据时为 0
+ */
 int freedv_data_get_n_tx_frames(struct freedv_data_channel *fdc, size_t size)
 {
     if (fdc->packet_tx_size == 0)
         return 0;
-    /* packet will be send in 'size' byte frames */
+    /* 数据包将按 'size' 字节的帧分片发送 */
     return (fdc->packet_tx_size - fdc->packet_tx_cnt + size-1) / size;
 }

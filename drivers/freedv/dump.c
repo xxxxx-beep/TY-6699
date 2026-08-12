@@ -4,7 +4,7 @@
   AUTHOR......: David Rowe
   DATE CREATED: 25/8/09
 
-  Routines to dump data to text files for Octave analysis.
+  将数据转储到文本文件以供Octave分析的例程。
 
 \*---------------------------------------------------------------------------*/
 
@@ -74,11 +74,19 @@ static FILE *fhephase = NULL;
 
 static char  prefix[MAX_STR];
 
+/**
+ * @brief 开启数据转储功能并设置文件名前缀
+ *
+ * @param p 
+ */
 void dump_on(char p[]) {
     dumpon = 1;
     strcpy(prefix, p);
 }
 
+/**
+ * @brief 关闭数据转储功能并关闭所有已打开的文件
+ */
 void dump_off(){
     if (fsn != NULL)
 	fclose(fsn);
@@ -140,6 +148,12 @@ void dump_off(){
 	fclose(fhephase);
 }
 
+/**
+ * @brief 转储时域语音采样Sn到文本文件
+ *
+ * @param m_pitch 
+ * @param Sn 
+ */
 void dump_Sn(int m_pitch, float Sn[]) {
     int i;
     char s[MAX_STR];
@@ -152,8 +166,8 @@ void dump_Sn(int m_pitch, float Sn[]) {
 	assert(fsn != NULL);
     }
 
-    /* split across two lines to avoid max line length problems */
-    /* reconstruct in Octave */
+    /* 分两行输出以避免最大行长度问题*/
+    /* 在Octave中重建*/
 
     for(i=0; i<m_pitch/2; i++)
 	fprintf(fsn,"%f\t",Sn[i]);
@@ -163,6 +177,11 @@ void dump_Sn(int m_pitch, float Sn[]) {
     fprintf(fsn,"\n");
 }
 
+/**
+ * @brief 转储频域Sw（幅度谱）到文本文件
+ *
+ * @param Sw 
+ */
 void dump_Sw(COMP Sw[]) {
     int i;
     char s[MAX_STR];
@@ -181,6 +200,11 @@ void dump_Sw(COMP Sw[]) {
     fprintf(fsw,"\n");
 }
 
+/**
+ * @brief 转储频域Sw_到文本文件
+ *
+ * @param Sw_ 
+ */
 void dump_Sw_(COMP Sw_[]) {
     int i;
     char s[MAX_STR];
@@ -199,6 +223,11 @@ void dump_Sw_(COMP Sw_[]) {
     fprintf(fsw_,"\n");
 }
 
+/**
+ * @brief 转储频域误差Ew到文本文件
+ *
+ * @param Ew 
+ */
 void dump_Ew(COMP Ew[]) {
     int i;
     char s[MAX_STR];
@@ -217,6 +246,12 @@ void dump_Ew(COMP Ew[]) {
     fprintf(few,"\n");
 }
 
+/**
+ * @brief 转储软判决值到文本文件
+ *
+ * @param softdec 
+ * @param n 
+ */
 void dump_softdec(float *softdec, int n)
 {
     int i;
@@ -235,6 +270,11 @@ void dump_softdec(float *softdec, int n)
     fprintf(fsoftdec,"\n");
 }
 
+/**
+ * @brief 转储正弦模型参数到文本文件
+ *
+ * @param model 
+ */
 void dump_model(MODEL *model) {
     int l;
     char s[MAX_STR];
@@ -265,6 +305,11 @@ void dump_model(MODEL *model) {
     fprintf(fmodel,"%s",line);
 }
 
+/**
+ * @brief 转储量化后的正弦模型参数到文本文件
+ *
+ * @param model 
+ */
 void dump_quantised_model(MODEL *model) {
     int l;
     char s[MAX_STR];
@@ -295,6 +340,12 @@ void dump_quantised_model(MODEL *model) {
     fprintf(fqmodel, "%s", line);
 }
 
+/**
+ * @brief 转储相位数据到文本文件
+ *
+ * @param phase 
+ * @param L 
+ */
 void dump_phase(float phase[], int L) {
     int l;
     char s[MAX_STR];
@@ -314,6 +365,12 @@ void dump_phase(float phase[], int L) {
     fprintf(fphase,"\n");
 }
 
+/**
+ * @brief 转储相位数据_到文本文件
+ *
+ * @param phase_ 
+ * @param L 
+ */
 void dump_phase_(float phase_[], int L) {
     int l;
     char s[MAX_STR];
@@ -334,6 +391,12 @@ void dump_phase_(float phase_[], int L) {
 }
 
 
+/**
+ * @brief 转储谐波相位索引到文本文件
+ *
+ * @param ind 
+ * @param dim 
+ */
 void dump_hephase(int ind[], int dim) {
     int m;
     char s[MAX_STR];
@@ -352,6 +415,11 @@ void dump_hephase(int ind[], int dim) {
 }
 
 
+/**
+ * @brief 转储信噪比SNR到文本文件
+ *
+ * @param snr 
+ */
 void dump_snr(float snr) {
     char s[MAX_STR];
 
@@ -366,6 +434,11 @@ void dump_snr(float snr) {
     fprintf(fsnr,"%f\n",snr);
 }
 
+/**
+ * @brief 转储LPC信噪比到文本文件
+ *
+ * @param snr 
+ */
 void dump_lpc_snr(float snr) {
     char s[MAX_STR];
 
@@ -380,8 +453,11 @@ void dump_lpc_snr(float snr) {
     fprintf(flpcsnr,"%f\n",snr);
 }
 
-/* Pw "before" post filter so we can plot before and after */
-
+/**
+ * @brief 转储后置滤波前的功率谱Pwb到文本文件
+ *
+ * @param Pwb 
+ */
 void dump_Pwb(float Pwb[]) {
     int i;
     char s[MAX_STR];
@@ -399,6 +475,11 @@ void dump_Pwb(float Pwb[]) {
     fprintf(fpwb,"\n");
 }
 
+/**
+ * @brief 转储功率谱Pw到文本文件
+ *
+ * @param Pw 
+ */
 void dump_Pw(float Pw[]) {
     int i;
     char s[MAX_STR];
@@ -416,6 +497,11 @@ void dump_Pw(float Pw[]) {
     fprintf(fpw,"\n");
 }
 
+/**
+ * @brief 转储Rw到文本文件
+ *
+ * @param Rw 
+ */
 void dump_Rw(float Rw[]) {
     int i;
     char s[MAX_STR];
@@ -433,6 +519,12 @@ void dump_Rw(float Rw[]) {
     fprintf(frw,"\n");
 }
 
+/**
+ * @brief 转储权重系数到文本文件
+ *
+ * @param w 
+ * @param order 
+ */
 void dump_weights(float w[], int order) {
     int i;
     char s[MAX_STR];
@@ -450,6 +542,11 @@ void dump_weights(float w[], int order) {
     fprintf(fweights,"\n");
 }
 
+/**
+ * @brief 转储线谱对LSP到文本文件
+ *
+ * @param lsp 
+ */
 void dump_lsp(float lsp[]) {
     int i;
     char s[MAX_STR];
@@ -467,6 +564,11 @@ void dump_lsp(float lsp[]) {
     fprintf(flsp,"\n");
 }
 
+/**
+ * @brief 转储线谱对LSP_到文本文件
+ *
+ * @param lsp_ 
+ */
 void dump_lsp_(float lsp_[]) {
     int i;
     char s[MAX_STR];
@@ -484,6 +586,12 @@ void dump_lsp_(float lsp_[]) {
     fprintf(flsp_,"\n");
 }
 
+/**
+ * @brief 转储Mel倒谱系数到文本文件
+ *
+ * @param mel 
+ * @param order 
+ */
 void dump_mel(float mel[], int order) {
     int i;
     char s[MAX_STR];
@@ -501,6 +609,12 @@ void dump_mel(float mel[], int order) {
     fprintf(fmel,"\n");
 }
 
+/**
+ * @brief 转储Mel索引到文本文件
+ *
+ * @param mel_indexes 
+ * @param order 
+ */
 void dump_mel_indexes(int mel_indexes[], int order) {
     int i;
     char s[MAX_STR];
@@ -518,6 +632,12 @@ void dump_mel_indexes(int mel_indexes[], int order) {
     fprintf(fmel_indexes,"\n");
 }
 
+/**
+ * @brief 转储LPC系数ak到文本文件
+ *
+ * @param ak 
+ * @param order 
+ */
 void dump_ak(float ak[], int order) {
     int i;
     char s[MAX_STR];
@@ -535,6 +655,12 @@ void dump_ak(float ak[], int order) {
     fprintf(fak,"\n");
 }
 
+/**
+ * @brief 转储LPC系数ak_到文本文件
+ *
+ * @param ak_ 
+ * @param order 
+ */
 void dump_ak_(float ak_[], int order) {
     int i;
     char s[MAX_STR];
@@ -552,6 +678,11 @@ void dump_ak_(float ak_[], int order) {
     fprintf(fak_,"\n");
 }
 
+/**
+ * @brief 转储Fw到文本文件
+ *
+ * @param Fw 
+ */
 void dump_Fw(COMP Fw[]) {
     int i;
     char s[MAX_STR];
@@ -569,6 +700,11 @@ void dump_Fw(COMP Fw[]) {
     fprintf(ffw,"\n");
 }
 
+/**
+ * @brief 转储e_hz频域残差到文本文件
+ *
+ * @param e_hz 
+ */
 void dump_e(float e_hz[]) {
     int i;
     char s[MAX_STR];
@@ -589,6 +725,12 @@ void dump_e(float e_hz[]) {
     fprintf(fe,"\n");
 }
 
+/**
+ * @brief 转储平方语音采样sq到文本文件
+ *
+ * @param m_pitch 
+ * @param sq 
+ */
 void dump_sq(int m_pitch, float sq[]) {
     int i;
     char s[MAX_STR];
@@ -609,6 +751,11 @@ void dump_sq(int m_pitch, float sq[]) {
     fprintf(fsq,"\n");
 }
 
+/**
+ * @brief 转储解码后的频域数据到文本文件
+ *
+ * @param Fw 
+ */
 void dump_dec(COMP Fw[]) {
     int i;
     char s[MAX_STR];
@@ -626,6 +773,13 @@ void dump_dec(COMP Fw[]) {
     fprintf(fdec,"\n");
 }
 
+/**
+ * @brief 转储背景噪声估计值到文本文件
+ *
+ * @param e 
+ * @param bg_est 
+ * @param percent_uv 
+ */
 void dump_bg(float e, float bg_est, float percent_uv) {
     char s[MAX_STR];
 
@@ -640,6 +794,11 @@ void dump_bg(float e, float bg_est, float percent_uv) {
     fprintf(fbg,"%f\t%f\t%f\n", e, bg_est, percent_uv);
 }
 
+/**
+ * @brief 转储能量值E（dB）到文本文件
+ *
+ * @param E 
+ */
 void dump_E(float E) {
     char s[MAX_STR];
 
@@ -655,6 +814,11 @@ void dump_E(float E) {
 }
 
 #if 0
+/**
+ * @brief 转储Rk到文本文件（已禁用）
+ *
+ * @param Rk 
+ */
 void dump_Rk(float Rk[]) {
     int i;
     char s[MAX_STR];

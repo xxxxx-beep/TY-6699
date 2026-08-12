@@ -1,27 +1,27 @@
 /*
-Copyright (c) 2003-2010, Mark Borgerding
+版权所有 (c) 2003-2010, Mark Borgerding
 
-All rights reserved.
+保留所有权利。
 
-Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:
+在满足以下条件的前提下，允许以源代码和二进制形式重新分发和使用，无论是否经过修改：
 
-    * Redistributions of source code must retain the above copyright notice, this list of conditions and the following disclaimer.
-    * Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following disclaimer in the documentation and/or other materials provided with the distribution.
-    * Neither the author nor the names of any contributors may be used to endorse or promote products derived from this software without specific prior written permission.
+    * 源代码的重新分发必须保留上述版权声明、本条件列表和以下免责声明。
+    * 二进制形式的重新分发必须在随分发提供的文档和/或其他材料中复制上述版权声明、本条件列表和以下免责声明。
+    * 未经事先书面许可，不得使用作者或任何贡献者的名字来背书或推广从本软件衍生的产品。
 
-THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+本软件由版权所有者和贡献者按"原样"提供，不提供任何明示或暗示的担保，包括但不限于对适销性和特定用途适用性的默示担保。在任何情况下，版权所有者或贡献者均不对任何直接、间接、附带、特殊、惩戒性或后果性损害（包括但不限于替代商品或服务的采购；使用、数据或利润的损失；或业务中断）承担责任，无论基于何种责任理论，无论是合同责任、严格责任还是侵权责任（包括过失或其他），即使已被告知可能发生此类损害。
 */
 
 /* kiss_fft.h
-   defines kiss_fft_scalar as either short or a float type
-   and defines
+   将 kiss_fft_scalar 定义为 short 或 float 类型
+   并定义
    typedef struct { kiss_fft_scalar r; kiss_fft_scalar i; }kiss_fft_cpx; */
 #include "kiss_fft.h"
 #include <limits.h>
 
 #define MAXFACTORS 32
-/* e.g. an fft of length 128 has 4 factors
- as far as kissfft is concerned
+/* 例如，从 kissfft 的角度来看，
+ 长度为 128 的 FFT 有 4 个因子：
  4*4*4*2
  */
 
@@ -33,10 +33,10 @@ struct kiss_fft_state{
 };
 
 /*
-  Explanation of macros dealing with complex math:
+  复数运算相关宏的说明：
 
    C_MUL(m,a,b)         : m = a*b
-   C_FIXDIV( c , div )  : if a fixed point impl., c /= div. noop otherwise
+   C_FIXDIV( c , div )  : 若为定点实现，则 c /= div；否则为空操作
    C_SUB( res, a,b)     : res = a - b
    C_SUBFROM( res , a)  : res -= a
    C_ADDTO( res , a)    : res += a
@@ -81,20 +81,20 @@ struct kiss_fft_state{
     do{ (c).r =  sround( smul( (c).r , s ) ) ;\
         (c).i =  sround( smul( (c).i , s ) ) ; }while(0)
 
-#else  /* not FIXED_POINT*/
+#else  /* 非定点实现 */
 
 #   define S_MUL(a,b) ( (a)*(b) )
 #define C_MUL(m,a,b) \
     do{ (m).r = (a).r*(b).r - (a).i*(b).i;\
         (m).i = (a).r*(b).i + (a).i*(b).r; }while(0)
-#   define C_FIXDIV(c,div) /* NOOP */
+#   define C_FIXDIV(c,div) /* 空操作 */
 #   define C_MULBYSCALAR( c, s ) \
     do{ (c).r *= (s);\
         (c).i *= (s); }while(0)
 #endif
 
 #ifndef CHECK_OVERFLOW_OP
-#  define CHECK_OVERFLOW_OP(a,op,b) /* noop */
+#  define CHECK_OVERFLOW_OP(a,op,b) /* 空操作 */
 #endif
 
 #define  C_ADD( res, a,b)\
@@ -145,16 +145,16 @@ struct kiss_fft_state{
 	}while(0)
 
 
-/* a debugging function */
+/* 调试用函数 */
 #define pcpx(c)\
     fprintf(stderr,"%g + %gi\n",(double)((c)->r),(double)((c)->i) )
 
 
 #ifdef KISS_FFT_USE_ALLOCA
-// define this to allow use of alloca instead of malloc for temporary buffers
-// Temporary buffers are used in two case:
-// 1. FFT sizes that have "bad" factors. i.e. not 2,3 and 5
-// 2. "in-place" FFTs.  Notice the quotes, since kissfft does not really do an in-place transform.
+// 定义此项可允许临时缓冲区使用 alloca 而不是 malloc
+// 临时缓冲区在两种情况下使用：
+// 1. FFT 长度含有"坏"因子，即不是 2、3 和 5 的因子
+// 2. "原位" FFT。注意这里的引号，因为 kissfft 实际上并不做真正的原位变换。
 #include <alloca.h>
 #define  KISS_FFT_TMP_ALLOC(nbytes) alloca(nbytes)
 #define  KISS_FFT_TMP_FREE(ptr)

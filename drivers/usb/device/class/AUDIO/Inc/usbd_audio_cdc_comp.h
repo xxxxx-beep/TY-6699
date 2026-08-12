@@ -1,31 +1,31 @@
 /**
   ******************************************************************************
   * @file    usbd_audio_cdc_comp.h
-  * @author  MCD Application Team/ mcHF Devel
+  * @author  MCD Application Team/ mcHF 开发团队
   * @version V2.4.2
-  * @date    11-December-2015
-  * @brief   header file for the usbd_audio.c file.
+  * @date    2015年12月11日
+  * @brief   usbd_audio.c 文件的头文件。
   ******************************************************************************
   * @attention
   *
-  * <h2><center>&copy; COPYRIGHT 2015 STMicroelectronics</center></h2>
+  * <h2><center>&copy; 版权所有 2015 意法半导体</center></h2>
   *
-  * Licensed under MCD-ST Liberty SW License Agreement V2, (the "License");
-  * You may not use this file except in compliance with the License.
-  * You may obtain a copy of the License at:
+  * 根据 MCD-ST Liberty SW 许可协议 V2（以下简称"许可"）获得许可；
+  * 除非符合许可要求，否则不得使用本文件。
+  * 您可以在以下网址获取许可副本：
   *
   *        http://www.st.com/software_license_agreement_liberty_v2
   *
-  * Unless required by applicable law or agreed to in writing, software 
-  * distributed under the License is distributed on an "AS IS" BASIS, 
-  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-  * See the License for the specific language governing permissions and
-  * limitations under the License.
+  * 除非适用法律要求或书面同意，否则
+  * 根据许可分发的软件按"原样"分发，
+  * 不提供任何形式的明示或暗示保证或条件。
+  * 有关许可下管理权限和限制的具体语言，
+  * 请参阅许可。
   *
   ******************************************************************************
   */
  
-/* Define to prevent recursive inclusion -------------------------------------*/
+/* 防止递归包含的定义 -------------------------------------*/
 #ifndef __USB_AUDIO_COMP_H
 #define __USB_AUDIO_COMP_H
 
@@ -33,7 +33,7 @@
  extern "C" {
 #endif
 
-/* Includes ------------------------------------------------------------------*/
+/* 包含 ------------------------------------------------------------------*/
 #include  "usbd_ioreq.h"
 #include  "usbd_desc.h"
 /** @addtogroup STM32_USB_DEVICE_LIBRARY
@@ -41,7 +41,7 @@
   */
   
 /** @defgroup USBD_AUDIO
-  * @brief This file is the Header file for usbd_audio.c
+  * @brief 本文件是 usbd_audio.c 的头文件
   * @{
   */ 
 
@@ -58,9 +58,8 @@
 #define USBD_AUDIO_IN_CHANNELS 2
 
 #define USBD_AUDIO_IN_OUT_DIV 1
-// USBD_IN_AUDIO_IN_OUT_DIV must be set to an integer number between 3 and 1
-// in order to keep within the limits of the existing code in audio_driver.c audio_rx_processor
-
+// USBD_IN_AUDIO_IN_OUT_DIV 必须设置为 1 到 3 之间的整数
+// 以保持在 audio_driver.c audio_rx_processor 中现有代码的限制范围内
 #define USBD_AUDIO_IN_FREQ (USBD_AUDIO_FREQ/USBD_AUDIO_IN_OUT_DIV)
 
 
@@ -82,13 +81,13 @@
 #define AUDIO_OUT_PACKET                              (uint32_t)(((USBD_AUDIO_FREQ * 2 * 2) /1000)) 
 #define AUDIO_DEFAULT_VOLUME                          70
     
-/* Number of sub-packets in the audio transfer buffer. You can modify this value but always make sure
-  that it is an even number and higher than 3 */
+/* 音频传输缓冲区中的子包数量。您可以修改此值，但请始终确保
+  它是偶数且大于 3 */
 #define AUDIO_OUT_PACKET_NUM                          16
-/* Total size of the audio transfer buffer */
+/* 音频传输缓冲区的总大小 */
 #define AUDIO_TOTAL_BUF_SIZE                          ((uint32_t)(AUDIO_OUT_PACKET * AUDIO_OUT_PACKET_NUM))
     
-    /* Audio Commands enumeration */
+    /* 音频命令枚举 */
 typedef enum
 {
   AUDIO_CMD_START = 1,
@@ -178,9 +177,21 @@ extern USBD_ClassTypeDef  USBD_AUDIO;
 /** @defgroup USB_CORE_Exported_Functions
   * @{
   */ 
+/**
+ * @brief  注册音频接口
+ * @param  pdev 设备句柄
+ * @param  fops 音频接口操作函数指针
+ * @retval 状态
+ */
 uint8_t  USBD_AUDIO_RegisterInterface  (USBD_HandleTypeDef   *pdev, 
                                         USBD_AUDIO_ItfTypeDef *fops);
 
+/**
+ * @brief  音频同步处理
+ * @param  pdev 设备句柄
+ * @param  offset 偏移状态
+ * @retval 无
+ */
 void  USBD_AUDIO_Sync (USBD_HandleTypeDef *pdev, AUDIO_OffsetTypeDef offset);
 /**
   * @}
@@ -194,11 +205,10 @@ typedef struct UsbAudioUnit_s
     int16_t max;
     uint16_t res;
     int16_t cur;
-    __IO uint8_t* ptr; // pointer to data structure which is used elsewhere to store volume
+    __IO uint8_t* ptr; // 指向数据结构的指针，用于在其他地方存储音量
 } UsbAudioUnit;
 
-// In / Out Volume;
-
+// 输入 / 输出音量；
 enum
 {
     UnitVolumeTX = 0,
@@ -220,4 +230,4 @@ extern UsbAudioUnit usbUnits[UnitMax];
   * @}
   */ 
   
-/************************ (C) COPYRIGHT STMicroelectronics *****END OF FILE****/
+/************************ (C) 版权所有 意法半导体 *****文件结束****/

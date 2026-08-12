@@ -1,23 +1,23 @@
 /*  -*-  mode: c; tab-width: 4; indent-tabs-mode: t; c-basic-offset: 4; coding: utf-8  -*-  */
 /************************************************************************************
 **                                                                                 **
-**                               mcHF QRP Transceiver                              **
+**                               mcHF QRP 收发信机                              **
 **                             K Atanassov - M0NKA 2014                            **
 **                                                                                 **
 **---------------------------------------------------------------------------------**
 **                                                                                 **
-**  File name:                                                                     **
-**  Description:                                                                   **
-**  Last Modified:                                                                 **
+**  文件名:                                                                     **
+**  描述:                                                                   **
+**  最后修改:                                                                 **
 **  Licence:		GNU GPLv3                                                      **
 ************************************************************************************/
 
 #include "filters.h"
 //
-// IIR filter
-// lattice ARMA coefficients designed with MATLAb fdatools
+// IIR 滤波器
+// 格型 ARMA 系数使用 MATLAB fdatools 设计
 // DD4WH 2016-03-05
-// inspired by Clint KA7OEI
+// 灵感来自 Clint KA7OEI
 //
 // LPF 2k7
 #define IIR_2k7_numStages 10
@@ -54,7 +54,7 @@ const arm_iir_lattice_instance_f32 IIR_2k7_LPF =
     }
 };
 //
-// 120 - 2700Hz bandpass, 1410Hz center frequency
+// 120 - 2700Hz 带通，1410Hz 中心频率
 //
 const arm_iir_lattice_instance_f32 IIR_2k7_BPF =
 {

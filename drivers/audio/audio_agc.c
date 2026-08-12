@@ -16,8 +16,8 @@
 #include "audio_driver.h" // ADC_CLIP_WARN_THRESHOLD
 #include "uhsdr_math.h"
 
-#define AGC_WDSP_RB_SIZE ((AUDIO_SAMPLE_RATE/1000)*4) // max buffer size based on max sample rate to be supported
-// this translates to 192 at 48k SPS. We have FM using the AGC at full sampling speed
+#define AGC_WDSP_RB_SIZE ((AUDIO_SAMPLE_RATE/1000)*4) // 基于所支持的最大采样率的最大缓冲区大小
+// 在 48k SPS 时该值为 192；FM 在全采样速率下使用 AGC
 
 
 agc_wdsp_params_t agc_wdsp_conf;
@@ -30,7 +30,7 @@ typedef struct
     //#define MAX_TAU_ATTACK      (0.01)
     //#define RB_SIZE       (int) (MAX_SAMPLE_RATE * MAX_N_TAU * MAX_TAU_ATTACK + 1)
     //int8_t AGC_mode = 2;
-    int pmode;// = 1; // if 0, calculate magnitude by max(|I|, |Q|), if 1, calculate sqrtf(I*I+Q*Q)
+    int pmode;// = 1; // 若为 0，通过 max(|I|, |Q|) 计算幅度；若为 1，通过 sqrtf(I*I+Q*Q) 计算幅度
     float32_t out_sample[2];
     float32_t abs_out_sample;
     float32_t tau_attack;
@@ -50,10 +50,10 @@ typedef struct
     float32_t hang_thresh;
     float32_t tau_hang_decay;
     float32_t ring[2 * AGC_WDSP_RB_SIZE]; //192]; //96];
-    float32_t abs_ring[AGC_WDSP_RB_SIZE];// 192 //96]; // abs_ring is half the size of ring
-    //assign constants
+    float32_t abs_ring[AGC_WDSP_RB_SIZE];// 192 //96]; // abs_ring 的大小是 ring 的一半
+    // 分配常量
     int ring_buffsize; // = 96;
-    //do one-time initialization
+    // 执行一次性初始化
     int out_index; // = -1;
     float32_t ring_max; // = 0.0;
     float32_t volts; // = 0.0;
@@ -88,14 +88,15 @@ typedef struct
 agc_variables_t agc_wdsp;
 
 /**
- * Sets the basic initial values for the WDSP AGC
- * Call only once at startup!
+ * @brief 初始化持久化 WDSP AGC 配置默认值。
+ *
+ * 从非易失性存储器加载的值保持不变；本函数仅初始化未存储的配置值。
  */
 void AudioAgc_AgcWdsp_Init()
 {
-    // the values below are all loaded from
-    // EEPROM, which happens BEFORE we get here
-    // so there is no point in setting these.
+    // 以下值均从
+    // EEPROM 加载，且在到达此处之前已经完成
+    // 因此无需在此设置。
     // agc_wdsp_conf.mode = 2;
     // agc_wdsp_conf.slope = 70;
     // agc_wdsp_conf.hang_enable = 0;
@@ -107,40 +108,39 @@ void AudioAgc_AgcWdsp_Init()
     // agc_wdsp_conf.thresh = 20;
     // agc_wdsp_conf.tau_hang_decay = 500;
 
-    // these are not stored in volatile memory
-    // so let us initialize them here.
+    // 以下值未存储在非易失性存储器中
+    // 因此在此处初始化。
     agc_wdsp_conf.hang_time = 500;
     agc_wdsp_conf.hang_thresh = 45;
     agc_wdsp_conf.action = 0;
     agc_wdsp_conf.switch_mode = 1;
     agc_wdsp_conf.hang_action = 0;
-    agc_wdsp_conf.tau_decay[5] = 1; // this is the OFF-Mode
+    agc_wdsp_conf.tau_decay[5] = 1; // 关闭模式
 }
 
 /**
- *  Initializes the AGC data structures, has to be called when switching modes, filter changes
- *
- * @param sample_rate audio sample rate
- * @param remove_dc Should be set for AM demodulation (AM,SAM,DSB) If set to true, remove DC in output
+ * @brief 初始化 WDSP 自动增益控制器的运行时状态。
+ * @param sample_rate 音频采样率（每秒采样数）。
+ * @param remove_dc 是否启用输入流的直流分量移除。
  */
 void AudioAgc_SetupAgcWdsp(float32_t sample_rate, bool remove_dc)
 {
-    // this is a quick and dirty hack
-    // it initialises the AGC variables once again,
-    // if the decimation rate is changed
-    // this should prevent confusion between the distance of in_index and out_index variables
-    // because these are freshly initialised
-    // in_index and out_index have a distance of 48 (sample rate 12000) or 96 (sample rate 24000)
-    // so that has to be defined very well when filter from 4k8 to 5k0 (changing decimation rate from 4 to 2)
+    // 这是一个简单粗略的变通方案
+    // 当抽取率改变时再次初始化 AGC 变量，
+    //
+    // 以避免 in_index 与 out_index 之间的距离产生混淆
+    // 因为它们会被重新初始化
+    // in_index 与 out_index 的距离为 48（采样率 12000）或 96（采样率 24000）
+    // 因此从 4k8 切换到 5k0（抽取率从 4 改为 2）时必须明确定义该距离
 
     agc_wdsp.remove_dc = remove_dc;
 
     if(agc_wdsp.sample_rate != sample_rate)
     {
-        agc_wdsp.initialised = false; // force initialisation
-        agc_wdsp.sample_rate = sample_rate; // remember decimation rate for next time
+        agc_wdsp.initialised = false; // 强制重新初始化
+        agc_wdsp.sample_rate = sample_rate; // 记住抽取率，供下次使用
     }
-    // Start variables taken from wdsp
+    // 以下变量取自 WDSP
     // RXA.c !!!!
     /*
     0.001,                      // tau_attack
@@ -160,15 +160,15 @@ void AudioAgc_SetupAgcWdsp(float32_t sample_rate, bool remove_dc)
     0.250,                      // hang_thresh
     0.100);                     // tau_hang_decay
      */
-    // one time initialization
+    // 一次性初始化
     if(!agc_wdsp.initialised)
     {
 
         /*
          *
-         *  //assign constants
+         *  // 分配常量
     a->ring_buffsize = RB_SIZE;
-    //do one-time initialization
+    // 执行一次性初始化
     a->out_index = -1;
     a->ring_max = 0.0;
     a->volts = 0.0;
@@ -186,8 +186,8 @@ loadWcpAGC(a);
          * */
 
         agc_wdsp.ring_buffsize = AGC_WDSP_RB_SIZE; //192; //96;
-        //do one-time initialization
-        agc_wdsp.out_index = -1; //agc_wdsp.ring_buffsize; // or -1 ??
+        // 执行一次性初始化
+        agc_wdsp.out_index = -1; //agc_wdsp.ring_buffsize; // 或 -1？
         agc_wdsp.fixed_gain = 1.0;
         agc_wdsp.ring_max = 0.0;
         agc_wdsp.volts = 0.0;
@@ -213,9 +213,9 @@ loadWcpAGC(a);
         //    max_gain = 1000.0; // 1000.0; determines the AGC threshold = knee level
         //  max_gain is powf (10.0, (float32_t)agc_wdsp_conf.thresh / 20.0);
         //    fixed_gain = ads.agc_rf_gain; //0.7; // if AGC == OFF, this gain is used
-        agc_wdsp.max_input = (float32_t)ADC_CLIP_WARN_THRESHOLD; // which is 4096 at the moment
+        agc_wdsp.max_input = (float32_t)ADC_CLIP_WARN_THRESHOLD; // 当前值为 4096
         //32767.0; // maximum value of 16-bit audio //  1.0; //
-        agc_wdsp.out_targ = (float32_t)ADC_CLIP_WARN_THRESHOLD; // 4096, tweaked, so that volume when switching between the two AGCs remains equal
+        agc_wdsp.out_targ = (float32_t)ADC_CLIP_WARN_THRESHOLD; // 调整为 4096，使两种 AGC 之间切换时音量保持一致
         //12000.0; // target value of audio after AGC
         agc_wdsp.tau_fast_backaverage = 0.250;    // tau_fast_backaverage
         agc_wdsp.tau_fast_decay = 0.005;          // tau_fast_decay
@@ -234,7 +234,7 @@ loadWcpAGC(a);
     //    hang_thresh = 0.250;             // hang_thresh
     //    tau_hang_decay = 0.100;          // tau_hang_decay
 
-    //calculate internal parameters
+    // 计算内部参数
     if(agc_wdsp_conf.switch_mode)
     {
         switch (agc_wdsp_conf.mode)
@@ -267,10 +267,10 @@ loadWcpAGC(a);
             //      agc_wdsp_conf.hang_enable = 0;
             //      hang_thresh = 0.300; // from which level on should hang be enabled
             agc_wdsp.hangtime = 3.000; // hang time, if enabled
-            agc_wdsp.tau_hang_backmult = 0.500; // time constant exponential averager
+            agc_wdsp.tau_hang_backmult = 0.500; // 指数平均器的时间常数
             //      agc_wdsp_conf.tau_decay = 4000; // time constant decay long
             agc_wdsp.tau_fast_decay = 0.05;          // tau_fast_decay
-            agc_wdsp.tau_fast_backaverage = 0.250; // time constant exponential averager
+            agc_wdsp.tau_fast_backaverage = 0.250; // 指数平均器的时间常数
             break;
         default:
             break;
@@ -284,13 +284,13 @@ loadWcpAGC(a);
     agc_wdsp.tau_decay = (float32_t)agc_wdsp_conf.tau_decay[agc_wdsp_conf.mode] / 1000.0;
     agc_wdsp.max_gain = pow10f ((float32_t)agc_wdsp_conf.thresh / 20.0);
     agc_wdsp.fixed_gain = agc_wdsp.max_gain / 10.0;
-    // attack_buff_size is 48 for sample rate == 12000 and
-    // 96 for sample rate == 24000
-    // 192 for sample rate == 48000
+    // 当采样率为 12000 时，attack_buff_size 为 48，
+    // 当采样率为 24000 时为 96
+    // 当采样率为 48000 时为 192
     agc_wdsp.attack_buffsize = ceilf(sample_rate * agc_wdsp.n_tau * agc_wdsp.tau_attack);
 
     agc_wdsp.in_index = agc_wdsp.attack_buffsize + agc_wdsp.out_index; // attack_buffsize + out_index can be more than 2x ring_bufsize !!!
-    agc_wdsp.in_index %= agc_wdsp.ring_buffsize; // need to keep this within the index boundaries
+    agc_wdsp.in_index %= agc_wdsp.ring_buffsize; // 需要将其保持在索引边界内
 
     agc_wdsp.attack_mult = 1.0 - expf(-1.0 / (sample_rate * agc_wdsp.tau_attack));
     agc_wdsp.decay_mult = 1.0 - expf(-1.0 / (sample_rate * agc_wdsp.tau_decay));
@@ -341,17 +341,17 @@ loadWcpAGC(a);
 
 
 /**
- *
- * @param blockSize
- * @param agcbuffer a pointer to the list of buffers of size blockSize containing the audio data
- * @param num_channels
+ * @brief 通过 WDSP AGC 处理一个采样块。
+ * @param blockSize 采样块中的采样数。
+ * @param agcbuffer 输入/输出采样缓冲区。
+ * @param use_stereo 是否独立处理两个声道。
  */
 void AudioAgc_RunAgcWdsp(int16_t blockSize, float32_t (*agcbuffer)[AUDIO_BLOCK_SIZE], const bool use_stereo )
 {
-    // Be careful: the original source code has no comments,
-    // all comments added by DD4WH, February 2017: comments could be wrong, misinterpreting or highly misleading!
+    // 注意：原始源代码没有注释，
+    // 以下注释均由 DD4WH 于 2017 年 2 月添加，可能错误、误解或造成严重误导！
     //
-    if (agc_wdsp_conf.mode == 5)  // AGC OFF
+    if (agc_wdsp_conf.mode == 5)  // AGC 关闭
     {
         for (uint16_t i = 0; i < blockSize; i++)
         {
@@ -435,21 +435,21 @@ void AudioAgc_RunAgcWdsp(int16_t blockSize, float32_t (*agcbuffer)[AUDIO_BLOCK_S
 
         switch (agc_wdsp.state)
         {
-        case 0: // starting point after ATTACK
+        case 0: // 攻击后的起始状态
         {
             if (agc_wdsp.ring_max >= agc_wdsp.volts)
-            { // ATTACK
+            { // 攻击
                 agc_wdsp.volts += (agc_wdsp.ring_max - agc_wdsp.volts) * agc_wdsp.attack_mult;
             }
             else
-            { // DECAY
+            { // 衰减
                 if (agc_wdsp.volts > agc_wdsp.pop_ratio * agc_wdsp.fast_backaverage)
-                { // short time constant detector
+                { // 短时间常数检测器
                     agc_wdsp.state = 1;
                     agc_wdsp.volts += (agc_wdsp.ring_max - agc_wdsp.volts) * agc_wdsp.fast_decay_mult;
                 }
                 else
-                { // hang AGC enabled and being activated
+                { // 启用并激活保持功能
                     if (agc_wdsp_conf.hang_enable  && (agc_wdsp.hang_backaverage > agc_wdsp.hang_level))
                     {
                         agc_wdsp.state = 2;
@@ -457,7 +457,7 @@ void AudioAgc_RunAgcWdsp(int16_t blockSize, float32_t (*agcbuffer)[AUDIO_BLOCK_S
                         agc_wdsp.decay_type = 1;
                     }
                     else
-                    {// long time constant detector
+                    {// 长时间常数检测器
                         agc_wdsp.state = 3;
                         agc_wdsp.volts += (agc_wdsp.ring_max - agc_wdsp.volts) * agc_wdsp.decay_mult;
                         agc_wdsp.decay_type = 0;
@@ -466,17 +466,17 @@ void AudioAgc_RunAgcWdsp(int16_t blockSize, float32_t (*agcbuffer)[AUDIO_BLOCK_S
             }
             break;
         }
-        case 1: // short time constant decay
+        case 1: // 短时间常数衰减
         {
             if (agc_wdsp.ring_max >= agc_wdsp.volts)
-            { // ATTACK
+            { // 攻击
                 agc_wdsp.state = 0;
                 agc_wdsp.volts += (agc_wdsp.ring_max - agc_wdsp.volts) * agc_wdsp.attack_mult;
             }
             else
             {
                 if (agc_wdsp.volts > agc_wdsp.save_volts)
-                {// short time constant detector
+                {// 短时间常数检测器
                     agc_wdsp.volts += (agc_wdsp.ring_max - agc_wdsp.volts) * agc_wdsp.fast_decay_mult;
                 }
                 else
@@ -488,12 +488,12 @@ void AudioAgc_RunAgcWdsp(int16_t blockSize, float32_t (*agcbuffer)[AUDIO_BLOCK_S
                     else
                     {
                         if (agc_wdsp.decay_type == 0)
-                        {// long time constant detector
+                        {// 长时间常数检测器
                             agc_wdsp.state = 3;
                             agc_wdsp.volts += (agc_wdsp.ring_max - agc_wdsp.volts) * agc_wdsp.decay_mult;
                         }
                         else
-                        { // hang time constant
+                        { // 保持时间常数
                             agc_wdsp.state = 4;
                             agc_wdsp.volts += (agc_wdsp.ring_max - agc_wdsp.volts) * agc_wdsp.hang_decay_mult;
                         }
@@ -502,8 +502,8 @@ void AudioAgc_RunAgcWdsp(int16_t blockSize, float32_t (*agcbuffer)[AUDIO_BLOCK_S
             }
             break;
         }
-        case 2: // Hang is enabled and active, hang counter still counting
-        { // ATTACK
+        case 2: // 保持功能已启用且处于活动状态，保持计数器仍在计数
+        { // 攻击
             if (agc_wdsp.ring_max >= agc_wdsp.volts)
             {
                 agc_wdsp.state = 0;
@@ -513,37 +513,37 @@ void AudioAgc_RunAgcWdsp(int16_t blockSize, float32_t (*agcbuffer)[AUDIO_BLOCK_S
             else
             {
                 if (agc_wdsp.hang_counter == 0)
-                { // hang time constant
+                { // 保持时间常数
                     agc_wdsp.state = 4;
                     agc_wdsp.volts += (agc_wdsp.ring_max - agc_wdsp.volts) * agc_wdsp.hang_decay_mult;
                 }
             }
             break;
         }
-        case 3: // long time constant decay in progress
+        case 3: // 长时间常数衰减进行中
         {
             if (agc_wdsp.ring_max >= agc_wdsp.volts)
-            { // ATTACK
+            { // 攻击
                 agc_wdsp.state = 0;
                 agc_wdsp.save_volts = agc_wdsp.volts;
                 agc_wdsp.volts += (agc_wdsp.ring_max - agc_wdsp.volts) * agc_wdsp.attack_mult;
             }
             else
-            { // DECAY
+            { // 衰减
                 agc_wdsp.volts += (agc_wdsp.ring_max - agc_wdsp.volts) * agc_wdsp.decay_mult;
             }
             break;
         }
-        case 4: // hang was enabled and counter has counted to zero --> hang decay
+        case 4: // 保持功能已启用且计数器归零 -> 保持衰减
         {
             if (agc_wdsp.ring_max >= agc_wdsp.volts)
-            { // ATTACK
+            { // 攻击
                 agc_wdsp.state = 0;
                 agc_wdsp.save_volts = agc_wdsp.volts;
                 agc_wdsp.volts += (agc_wdsp.ring_max - agc_wdsp.volts) * agc_wdsp.attack_mult;
             }
             else
-            { // HANG DECAY
+            { // 保持衰减
                 agc_wdsp.volts += (agc_wdsp.ring_max - agc_wdsp.volts) * agc_wdsp.hang_decay_mult;
             }
             break;
@@ -551,12 +551,12 @@ void AudioAgc_RunAgcWdsp(int16_t blockSize, float32_t (*agcbuffer)[AUDIO_BLOCK_S
         }
         if (agc_wdsp.volts < agc_wdsp.min_volts)
         {
-            agc_wdsp.volts = agc_wdsp.min_volts; // no AGC action is taking place
+            agc_wdsp.volts = agc_wdsp.min_volts; // 当前未执行 AGC 操作
             agc_wdsp_conf.action = 0;
         }
         else
         {
-            // LED indicator for AGC action
+            // AGC 动作的 LED 指示
             agc_wdsp_conf.action = 1;
         }
 
@@ -578,15 +578,15 @@ void AudioAgc_RunAgcWdsp(int16_t blockSize, float32_t (*agcbuffer)[AUDIO_BLOCK_S
     {
         static float32_t    wold[2] = { 0.0, 0.0 };
 
-        // eliminate DC in the audio after the AGC
+        // 消除 AGC 处理后音频中的直流分量
         for(uint16_t i = 0; i < blockSize; i++)
         {
-            float32_t w = agcbuffer[0][i] + wold[0] * 0.9999; // yes, I want a superb bass response ;-)
+            float32_t w = agcbuffer[0][i] + wold[0] * 0.9999; // 是的，我希望获得出色的低音响应 ;-)
             agcbuffer[0][i] = w - wold[0];
             wold[0] = w;
             if(use_stereo)
             {
-                float32_t w = agcbuffer[1][i] + wold[1] * 0.9999; // yes, I want a superb bass response ;-)
+                float32_t w = agcbuffer[1][i] + wold[1] * 0.9999; // 是的，我希望获得出色的低音响应 ;-)
                 agcbuffer[1][i] = w - wold[1];
                 wold[1] = w;
             }

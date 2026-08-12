@@ -1,15 +1,15 @@
 /*
-Copyright (c) 2003-2004, Mark Borgerding
+版权所有 (c) 2003-2004, Mark Borgerding
 
-All rights reserved.
+保留所有权利。
 
-Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:
+在满足以下条件的前提下，允许以源代码和二进制形式重新分发和使用本软件（无论是否经过修改）：
 
-    * Redistributions of source code must retain the above copyright notice, this list of conditions and the following disclaimer.
-    * Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following disclaimer in the documentation and/or other materials provided with the distribution.
-    * Neither the author nor the names of any contributors may be used to endorse or promote products derived from this software without specific prior written permission.
+    * 源代码的重新分发必须保留上述版权声明、本条件列表以及以下免责声明。
+    * 二进制形式的重新分发必须在随分发提供的文档和/或其他材料中再现上述版权声明、本条件列表以及以下免责声明。
+    * 未经事先书面许可，不得使用作者或任何贡献者的姓名来背书或推广基于本软件派生的产品。
 
-THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+本软件由版权持有人和贡献者"按原样"提供，不提供任何明示或暗示的担保，包括但不限于对适销性和特定用途适用性的暗示担保。在任何情况下，版权所有者或贡献者均不对任何直接、间接、附带、特殊、惩戒性或后果性损害（包括但不限于替代商品或服务的采购、使用损失、数据损失或利润损失或业务中断）承担责任，无论该等损害是否基于任何责任理论，无论是合同责任、严格责任还是侵权责任（包括过失或其他），即使已被告知此类损害的可能性。
 */
 
 #include "kiss_fftr.h"
@@ -25,6 +25,18 @@ struct kiss_fftr_state{
 #endif
 };
 
+/**
+ *  @brief 分配并初始化实数 FFT（或 IFFT）的配置/状态。
+ *
+ *  与复数 FFT 相比，实数优化版本可节省约 45% 的 CPU 时间。
+ *  nfft 必须为偶数。如果不关心内存分配方式，可以使用 mem = lenmem = NULL。
+ *
+ *  @param nfft        FFT 长度，必须为偶数
+ *  @param inverse_fft 非零表示 IFFT（逆变换），0 表示 FFT（正向变换）
+ *  @param mem         用户提供的缓冲区指针，可为 NULL
+ *  @param lenmem      指向缓冲区大小的指针，可为 NULL
+ *  @return 成功时返回配置句柄 kiss_fftr_cfg，失败时返回 NULL
+ */
 kiss_fftr_cfg kiss_fftr_alloc(int nfft,int inverse_fft,void * mem,size_t * lenmem)
 {
     int i;
@@ -50,7 +62,7 @@ kiss_fftr_cfg kiss_fftr_alloc(int nfft,int inverse_fft,void * mem,size_t * lenme
     if (!st)
         return NULL;
 
-    st->substate = (kiss_fft_cfg) (st + 1); /*just beyond kiss_fftr_state struct */
+    st->substate = (kiss_fft_cfg) (st + 1); /* 紧跟在 kiss_fftr_state 结构体之后 */
     st->tmpbuf = (kiss_fft_cpx *) (((char *) st->substate) + subsize);
     st->super_twiddles = st->tmpbuf + nfft;
     kiss_fft_alloc(nfft, inverse_fft, st->substate, &subsize);
@@ -65,9 +77,20 @@ kiss_fftr_cfg kiss_fftr_alloc(int nfft,int inverse_fft,void * mem,size_t * lenme
     return st;
 }
 
+/**
+ *  @brief 对实数时域信号执行正向实数 FFT。
+ *
+ *  输入 timedata 包含 nfft 个标量点，
+ *  输出 freqdata 包含 nfft/2+1 个复数点。
+ *
+ *  @param st        kiss_fftr_alloc 返回的配置句柄（必须为正向 FFT 配置）
+ *  @param timedata  输入实数时域缓冲区，包含 nfft 个标量采样
+ *  @param freqdata  输出复数频域缓冲区，包含 nfft/2+1 个复数采样
+ *  @return void
+ */
 void kiss_fftr(kiss_fftr_cfg st,const kiss_fft_scalar *timedata,kiss_fft_cpx *freqdata)
 {
-    /* input buffer timedata is stored row-wise */
+    /* 输入缓冲区 timedata 按行存储 */
     int k,ncfft;
     kiss_fft_cpx fpnk,fpk,f1k,f2k,tw,tdc;
 
@@ -75,18 +98,18 @@ void kiss_fftr(kiss_fftr_cfg st,const kiss_fft_scalar *timedata,kiss_fft_cpx *fr
 
     ncfft = st->substate->nfft;
 
-    /*perform the parallel fft of two real signals packed in real,imag*/
+    /* 对打包在实部、虚部中的两个实信号执行并行 FFT */
     kiss_fft( st->substate , (const kiss_fft_cpx*)timedata, st->tmpbuf );
-    /* The real part of the DC element of the frequency spectrum in st->tmpbuf
-     * contains the sum of the even-numbered elements of the input time sequence
-     * The imag part is the sum of the odd-numbered elements
+    /* st->tmpbuf 中频谱 DC 分量的实部
+     * 包含输入时间序列中偶数下标元素之和，
+     * 虚部则是奇数下标元素之和。
      *
-     * The sum of tdc.r and tdc.i is the sum of the input time sequence. 
-     *      yielding DC of input time sequence
-     * The difference of tdc.r - tdc.i is the sum of the input (dot product) [1,-1,1,-1... 
-     *      yielding Nyquist bin of input time sequence
+     * tdc.r 与 tdc.i 之和即为输入时间序列之和，
+     *      从而得到输入时间序列的 DC 分量；
+     * tdc.r - tdc.i 之差即为输入与 [1,-1,1,-1...] 的内积之和，
+     *      从而得到输入时间序列的奈奎斯特频点。
      */
- 
+
     tdc.r = st->tmpbuf[0].r;
     tdc.i = st->tmpbuf[0].i;
     C_FIXDIV(tdc,2);
@@ -118,9 +141,20 @@ void kiss_fftr(kiss_fftr_cfg st,const kiss_fft_scalar *timedata,kiss_fft_cpx *fr
     }
 }
 
+/**
+ *  @brief 执行实数 FFT 的逆变换（频域到时域）。
+ *
+ *  输入 freqdata 包含 nfft/2+1 个复数点，
+ *  输出 timedata 包含 nfft 个标量点。
+ *
+ *  @param st        kiss_fftr_alloc 返回的配置句柄（必须为逆变换配置）
+ *  @param freqdata  输入复数频域缓冲区，包含 nfft/2+1 个复数采样
+ *  @param timedata  输出实数时域缓冲区，包含 nfft 个标量采样
+ *  @return void
+ */
 void kiss_fftri(kiss_fftr_cfg st,const kiss_fft_cpx *freqdata,kiss_fft_scalar *timedata)
 {
-    /* input buffer timedata is stored row-wise */
+    /* 输入缓冲区 timedata 按行存储 */
     int k, ncfft;
 
     assert(st->substate->inverse == 1);

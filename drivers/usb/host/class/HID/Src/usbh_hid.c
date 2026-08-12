@@ -4,18 +4,18 @@
   * @author  MCD Application Team
   * @version V3.2.2
   * @date    07-July-2015
-  * @brief   This file is the HID Layer Handlers for USB Host HID class.
+  * @brief   本文件为 USB 主机 HID 类的 HID 层处理程序。
   *
   * @verbatim
   *      
-  *          ===================================================================      
-  *                                HID Class  Description
-  *          =================================================================== 
-  *           This module manages the HID class V1.11 following the "Device Class Definition
-  *           for Human Interface Devices (HID) Version 1.11 Jun 27, 2001".
-  *           This driver implements the following aspects of the specification:
-  *             - The Boot Interface Subclass
-  *             - The Mouse and Keyboard protocols
+  *          ===================================================================
+  *                                HID 类描述
+  *          ===================================================================
+  *           本模块依据《人机接口设备(HID)设备类定义 1.11 版
+  *           (2001年6月27日)》管理 HID 类 V1.11。
+  *           本驱动实现了该规范的以下方面:
+  *             - 引导接口子类
+  *             - 鼠标与键盘协议
   *      
   *  @endverbatim
   *
@@ -24,22 +24,21 @@
   *
   * <h2><center>&copy; COPYRIGHT 2015 STMicroelectronics</center></h2>
   *
-  * Licensed under MCD-ST Liberty SW License Agreement V2, (the "License");
-  * You may not use this file except in compliance with the License.
-  * You may obtain a copy of the License at:
+  * 根据 MCD-ST Liberty 软件许可协议 V2("许可")授权使用;
+  * 除非遵守本许可,否则您不得使用本文件。
+  * 您可以在以下地址获取本许可副本:
   *
   *        http://www.st.com/software_license_agreement_liberty_v2
   *
-  * Unless required by applicable law or agreed to in writing, software 
-  * distributed under the License is distributed on an "AS IS" BASIS, 
-  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-  * See the License for the specific language governing permissions and
-  * limitations under the License.
+  * 除非适用法律要求或经书面同意,根据本许可分发的软件
+  * 按"原样"分发,不附带任何明示或暗示的担保或条件。
+  * 有关本许可下的具体权限与限制,
+  * 请参见本许可。
   *
   ******************************************************************************
   */
 
-/* Includes ------------------------------------------------------------------*/
+/* 头文件包含 ------------------------------------------------------------------*/
 #include "usbh_hid.h"
 #include "usbh_hid_parser.h"
 
@@ -57,7 +56,7 @@
 */
 
 /** @defgroup USBH_HID_CORE 
-* @brief    This file includes HID Layer Handlers for USB Host HID class.
+* @brief    本文件包含 USB 主机 HID 类的 HID 层处理程序。
 * @{
 */ 
 
@@ -98,14 +97,63 @@
 * @{
 */ 
 
+/**
+ * @brief  USBH_HID_InterfaceInit
+ *         初始化 HID 类。
+ * @param  phost: 主机句柄
+ * @return USBH 状态
+ */
 static USBH_StatusTypeDef USBH_HID_InterfaceInit  (USBH_HandleTypeDef *phost);
+/**
+ * @brief  USBH_HID_InterfaceDeInit
+ *         反初始化 HID 类使用的管道。
+ * @param  phost: 主机句柄
+ * @return USBH 状态
+ */
 static USBH_StatusTypeDef USBH_HID_InterfaceDeInit  (USBH_HandleTypeDef *phost);
+/**
+ * @brief  USBH_HID_ClassRequest
+ *         负责处理 HID 类的标准请求。
+ * @param  phost: 主机句柄
+ * @return USBH 状态
+ */
 static USBH_StatusTypeDef USBH_HID_ClassRequest(USBH_HandleTypeDef *phost);
+/**
+ * @brief  USBH_HID_Process
+ *         管理 HID 数据传输的状态机。
+ * @param  phost: 主机句柄
+ * @return USBH 状态
+ */
 static USBH_StatusTypeDef USBH_HID_Process(USBH_HandleTypeDef *phost);
+/**
+ * @brief  USBH_HID_SOFProcess
+ *         管理帧起始(SOF)处理过程。
+ * @param  phost: 主机句柄
+ * @return USBH 状态
+ */
 static USBH_StatusTypeDef USBH_HID_SOFProcess(USBH_HandleTypeDef *phost);
+/**
+ * @brief  USBH_HID_ParseHIDDesc
+ *         解析 HID 描述符。
+ * @param  desc: HID 描述符结构体指针
+ * @param  buf: 存放源描述符数据的缓冲区
+ * @return 无
+ */
 static void  USBH_HID_ParseHIDDesc (HID_DescTypeDef *desc, uint8_t *buf);
 
+/**
+ * @brief  USBH_HID_MouseInit
+ *         初始化 HID 鼠标。
+ * @param  phost: 主机句柄
+ * @return USBH 状态
+ */
 extern USBH_StatusTypeDef USBH_HID_MouseInit(USBH_HandleTypeDef *phost);
+/**
+ * @brief  USBH_HID_KeybdInit
+ *         初始化 HID 键盘。
+ * @param  phost: 主机句柄
+ * @return USBH 状态
+ */
 extern USBH_StatusTypeDef USBH_HID_KeybdInit(USBH_HandleTypeDef *phost);
 
 USBH_ClassTypeDef  HID_Class = 
@@ -130,10 +178,10 @@ USBH_ClassTypeDef  HID_Class =
 
 
 /**
-  * @brief  USBH_HID_InterfaceInit 
-  *         The function init the HID class.
-  * @param  phost: Host handle
-  * @retval USBH Status
+  * @brief  USBH_HID_InterfaceInit
+  *         初始化 HID 类。
+  * @param  phost: 主机句柄
+  * @retval USBH 状态
   */
 static USBH_StatusTypeDef USBH_HID_InterfaceInit (USBH_HandleTypeDef *phost)
 {	
@@ -146,7 +194,7 @@ static USBH_StatusTypeDef USBH_HID_InterfaceInit (USBH_HandleTypeDef *phost)
   
   interface = USBH_FindInterface(phost, phost->pActiveClass->ClassCode, HID_BOOT_CODE, 0xFF);
   
-  if(interface == 0xFF) /* No Valid Interface */
+  if(interface == 0xFF) /* 未找到有效接口 */
   {
     status = USBH_FAIL;  
     USBH_DbgLog ("Cannot Find the interface for %s class.", phost->pActiveClass->Name);         
@@ -158,7 +206,7 @@ static USBH_StatusTypeDef USBH_HID_InterfaceInit (USBH_HandleTypeDef *phost)
     HID_Handle =  (HID_HandleTypeDef *) phost->pActiveClass->pData; 
     HID_Handle->state = HID_ERROR;
     
-    /*Decode Bootclass Protocol: Mouse or Keyboard*/
+    /* 解析引导类协议:鼠标或键盘 */
     if(phost->device.CfgDesc.Itf_Desc[phost->device.current_interface].bInterfaceProtocol == HID_KEYBRD_BOOT_CODE)
     {
       USBH_UsrLog ("KeyBoard device found!"); 
@@ -186,15 +234,15 @@ static USBH_StatusTypeDef USBH_HID_InterfaceInit (USBH_HandleTypeDef *phost)
       HID_Handle->poll = HID_MIN_POLL;
     }
     
-    /* Check fo available number of endpoints */
-    /* Find the number of EPs in the Interface Descriptor */      
-    /* Choose the lower number in order not to overrun the buffer allocated */
+    /* 检查可用的端点数量 */
+    /* 获取接口描述符中的端点数量 */
+    /* 取较小值以避免超出已分配的缓冲区 */
     max_ep = ( (phost->device.CfgDesc.Itf_Desc[phost->device.current_interface].bNumEndpoints <= USBH_MAX_NUM_ENDPOINTS) ? 
               phost->device.CfgDesc.Itf_Desc[phost->device.current_interface].bNumEndpoints :
                   USBH_MAX_NUM_ENDPOINTS); 
     
     
-    /* Decode endpoint IN and OUT address from interface descriptor */
+    /* 从接口描述符解析 IN 和 OUT 端点地址 */
     for ( ;num < max_ep; num++)
     {
       if(phost->device.CfgDesc.Itf_Desc[phost->device.current_interface].Ep_Desc[num].bEndpointAddress & 0x80)
@@ -203,7 +251,7 @@ static USBH_StatusTypeDef USBH_HID_InterfaceInit (USBH_HandleTypeDef *phost)
         HID_Handle->InPipe  =\
           USBH_AllocPipe(phost, HID_Handle->InEp);
         
-        /* Open pipe for IN endpoint */
+        /* 为 IN 端点打开管道 */
         USBH_OpenPipe  (phost,
                         HID_Handle->InPipe,
                         HID_Handle->InEp,
@@ -221,7 +269,7 @@ static USBH_StatusTypeDef USBH_HID_InterfaceInit (USBH_HandleTypeDef *phost)
         HID_Handle->OutPipe  =\
           USBH_AllocPipe(phost, HID_Handle->OutEp);
         
-        /* Open pipe for OUT endpoint */
+        /* 为 OUT 端点打开管道 */
         USBH_OpenPipe  (phost,
                         HID_Handle->OutPipe,
                         HID_Handle->OutEp,                            
@@ -240,10 +288,10 @@ static USBH_StatusTypeDef USBH_HID_InterfaceInit (USBH_HandleTypeDef *phost)
 }
 
 /**
-  * @brief  USBH_HID_InterfaceDeInit 
-  *         The function DeInit the Pipes used for the HID class.
-  * @param  phost: Host handle
-  * @retval USBH Status
+  * @brief  USBH_HID_InterfaceDeInit
+  *         反初始化 HID 类使用的管道。
+  * @param  phost: 主机句柄
+  * @retval USBH 状态
   */
 USBH_StatusTypeDef USBH_HID_InterfaceDeInit (USBH_HandleTypeDef *phost )
 {	
@@ -253,14 +301,14 @@ USBH_StatusTypeDef USBH_HID_InterfaceDeInit (USBH_HandleTypeDef *phost )
   {   
     USBH_ClosePipe  (phost, HID_Handle->InPipe);
     USBH_FreePipe  (phost, HID_Handle->InPipe);
-    HID_Handle->InPipe = 0;     /* Reset the pipe as Free */  
+    HID_Handle->InPipe = 0;     /* 复位管道为空闲状态 */
   }
   
   if(HID_Handle->OutPipe != 0x00)
   {   
     USBH_ClosePipe(phost, HID_Handle->OutPipe);
     USBH_FreePipe  (phost, HID_Handle->OutPipe);
-    HID_Handle->OutPipe = 0;     /* Reset the pipe as Free */  
+    HID_Handle->OutPipe = 0;     /* 复位管道为空闲状态 */
   }
   
   if(phost->pActiveClass->pData)
@@ -272,11 +320,10 @@ USBH_StatusTypeDef USBH_HID_InterfaceDeInit (USBH_HandleTypeDef *phost )
 }
 
 /**
-  * @brief  USBH_HID_ClassRequest 
-  *         The function is responsible for handling Standard requests
-  *         for HID class.
-  * @param  phost: Host handle
-  * @retval USBH Status
+  * @brief  USBH_HID_ClassRequest
+  *         负责处理 HID 类的标准请求。
+  * @param  phost: 主机句柄
+  * @retval USBH 状态
   */
 static USBH_StatusTypeDef USBH_HID_ClassRequest(USBH_HandleTypeDef *phost)
 {   
@@ -285,13 +332,13 @@ static USBH_StatusTypeDef USBH_HID_ClassRequest(USBH_HandleTypeDef *phost)
   USBH_StatusTypeDef classReqStatus = USBH_BUSY;
   HID_HandleTypeDef *HID_Handle =  (HID_HandleTypeDef *) phost->pActiveClass->pData; 
 
-  /* Switch HID state machine */
+  /* 切换 HID 状态机 */
   switch (HID_Handle->ctl_state)
   {
   case HID_REQ_INIT:  
   case HID_REQ_GET_HID_DESC:
     
-    /* Get HID Desc */ 
+    /* 获取 HID 描述符 */
     if (USBH_HID_GetHIDDescriptor (phost, USB_HID_DESC_SIZE)== USBH_OK)
     {
       
@@ -303,10 +350,10 @@ static USBH_StatusTypeDef USBH_HID_ClassRequest(USBH_HandleTypeDef *phost)
   case HID_REQ_GET_REPORT_DESC:
     
     
-    /* Get Report Desc */ 
+    /* 获取报告描述符 */
     if (USBH_HID_GetHIDReportDescriptor(phost, HID_Handle->HID_Desc.wItemLength) == USBH_OK)
     {
-      /* The descriptor is available in phost->device.Data */
+      /* 描述符数据已存放在 phost->device.Data 中 */
 
       HID_Handle->ctl_state = HID_REQ_SET_IDLE;
     }
@@ -317,7 +364,7 @@ static USBH_StatusTypeDef USBH_HID_ClassRequest(USBH_HandleTypeDef *phost)
     
     classReqStatus = USBH_HID_SetIdle (phost, 0, 0);
     
-    /* set Idle */
+    /* 设置空闲 */
     if (classReqStatus == USBH_OK)
     {
       HID_Handle->ctl_state = HID_REQ_SET_PROTOCOL;  
@@ -329,12 +376,12 @@ static USBH_StatusTypeDef USBH_HID_ClassRequest(USBH_HandleTypeDef *phost)
     break; 
     
   case HID_REQ_SET_PROTOCOL:
-    /* set protocol */
+    /* 设置协议 */
     if (USBH_HID_SetProtocol (phost, 0) == USBH_OK)
     {
       HID_Handle->ctl_state = HID_REQ_IDLE;
       
-      /* all requests performed*/
+      /* 所有请求已执行完成 */
       phost->pUser(phost, HOST_USER_CLASS_ACTIVE); 
       status = USBH_OK; 
     } 
@@ -349,10 +396,10 @@ static USBH_StatusTypeDef USBH_HID_ClassRequest(USBH_HandleTypeDef *phost)
 }
 
 /**
-  * @brief  USBH_HID_Process 
-  *         The function is for managing state machine for HID data transfers 
-  * @param  phost: Host handle
-  * @retval USBH Status
+  * @brief  USBH_HID_Process
+  *         管理 HID 数据传输的状态机。
+  * @param  phost: 主机句柄
+  * @retval USBH 状态
   */
 static USBH_StatusTypeDef USBH_HID_Process(USBH_HandleTypeDef *phost)
 {
@@ -379,7 +426,7 @@ static USBH_StatusTypeDef USBH_HID_Process(USBH_HandleTypeDef *phost)
     
   case HID_SYNC:
 
-    /* Sync with start of Even Frame */
+    /* 与偶数帧起始同步 */
     if(phost->Timer & 1)
     {
       HID_Handle->state = HID_GET_DATA; 
@@ -415,14 +462,14 @@ static USBH_StatusTypeDef USBH_HID_Process(USBH_HandleTypeDef *phost)
 #endif          
       }
     }
-    else if(USBH_LL_GetURBState(phost , HID_Handle->InPipe) == USBH_URB_STALL) /* IN Endpoint Stalled */
+    else if(USBH_LL_GetURBState(phost , HID_Handle->InPipe) == USBH_URB_STALL) /* IN 端点已阻塞 */
     {
       
-      /* Issue Clear Feature on interrupt IN endpoint */ 
+      /* 对中断 IN 端点发出清除特性请求 */
       if(USBH_ClrFeature(phost,
                          HID_Handle->ep_addr) == USBH_OK)
       {
-        /* Change state to issue next IN token */
+        /* 切换状态以发起下一个 IN 令牌 */
         HID_Handle->state = HID_GET_DATA;
       }
     } 
@@ -437,10 +484,10 @@ static USBH_StatusTypeDef USBH_HID_Process(USBH_HandleTypeDef *phost)
 }
 
 /**
-  * @brief  USBH_HID_SOFProcess 
-  *         The function is for managing the SOF Process 
-  * @param  phost: Host handle
-  * @retval USBH Status
+  * @brief  USBH_HID_SOFProcess
+  *         管理帧起始(SOF)处理过程。
+  * @param  phost: 主机句柄
+  * @retval USBH 状态
   */
 static USBH_StatusTypeDef USBH_HID_SOFProcess(USBH_HandleTypeDef *phost)
 {
@@ -461,11 +508,11 @@ static USBH_StatusTypeDef USBH_HID_SOFProcess(USBH_HandleTypeDef *phost)
 
 /**
 * @brief  USBH_Get_HID_ReportDescriptor
-  *         Issue report Descriptor command to the device. Once the response 
-  *         received, parse the report descriptor and update the status.
-  * @param  phost: Host handle
-  * @param  Length : HID Report Descriptor Length
-  * @retval USBH Status
+  *         向设备发出获取报告描述符的命令。收到响应后,
+  *         解析报告描述符并更新状态。
+  * @param  phost: 主机句柄
+  * @param  length : HID 报告描述符长度
+  * @retval USBH 状态
   */
 USBH_StatusTypeDef USBH_HID_GetHIDReportDescriptor (USBH_HandleTypeDef *phost,
                                                          uint16_t length)
@@ -479,11 +526,11 @@ USBH_StatusTypeDef USBH_HID_GetHIDReportDescriptor (USBH_HandleTypeDef *phost,
                               phost->device.Data,
                               length);
   
-  /* HID report descriptor is available in phost->device.Data.
-  In case of USB Boot Mode devices for In report handling ,
-  HID report descriptor parsing is not required.
-  In case, for supporting Non-Boot Protocol devices and output reports,
-  user may parse the report descriptor*/
+  /* HID 报告描述符已存放在 phost->device.Data 中。
+  对于引导模式设备的输入报告处理,
+  不需要解析 HID 报告描述符。
+  若需支持非引导协议设备和输出报告,
+  用户可以自行解析报告描述符 */
   
   
   return status;
@@ -491,11 +538,11 @@ USBH_StatusTypeDef USBH_HID_GetHIDReportDescriptor (USBH_HandleTypeDef *phost,
 
 /**
   * @brief  USBH_Get_HID_Descriptor
-  *         Issue HID Descriptor command to the device. Once the response 
-  *         received, parse the report descriptor and update the status.
-  * @param  phost: Host handle
-  * @param  Length : HID Descriptor Length
-  * @retval USBH Status
+  *         向设备发出获取 HID 描述符的命令。收到响应后,
+  *         解析描述符并更新状态。
+  * @param  phost: 主机句柄
+  * @param  length : HID 描述符长度
+  * @retval USBH 状态
   */
 USBH_StatusTypeDef USBH_HID_GetHIDDescriptor (USBH_HandleTypeDef *phost,
                                             uint16_t length)
@@ -514,11 +561,11 @@ USBH_StatusTypeDef USBH_HID_GetHIDDescriptor (USBH_HandleTypeDef *phost,
 
 /**
   * @brief  USBH_Set_Idle
-  *         Set Idle State. 
-  * @param  phost: Host handle
-  * @param  duration: Duration for HID Idle request
-  * @param  reportId : Targeted report ID for Set Idle request
-  * @retval USBH Status
+  *         设置空闲状态。
+  * @param  phost: 主机句柄
+  * @param  duration: HID 空闲请求的持续时间
+  * @param  reportId : 设置空闲请求的目标报告 ID
+  * @retval USBH 状态
   */
 USBH_StatusTypeDef USBH_HID_SetIdle (USBH_HandleTypeDef *phost,
                                          uint8_t duration,
@@ -541,13 +588,13 @@ USBH_StatusTypeDef USBH_HID_SetIdle (USBH_HandleTypeDef *phost,
 
 /**
   * @brief  USBH_HID_Set_Report
-  *         Issues Set Report 
-  * @param  phost: Host handle
-  * @param  reportType  : Report type to be sent
-  * @param  reportId    : Targeted report ID for Set Report request
-  * @param  reportBuff  : Report Buffer
-  * @param  reportLen   : Length of data report to be send
-  * @retval USBH Status
+  *         发出设置报告请求。
+  * @param  phost: 主机句柄
+  * @param  reportType  : 要发送的报告类型
+  * @param  reportId    : 设置报告请求的目标报告 ID
+  * @param  reportBuff  : 报告缓冲区
+  * @param  reportLen   : 要发送的数据报告长度
+  * @retval USBH 状态
   */
 USBH_StatusTypeDef USBH_HID_SetReport (USBH_HandleTypeDef *phost,
                                     uint8_t reportType,
@@ -572,13 +619,13 @@ USBH_StatusTypeDef USBH_HID_SetReport (USBH_HandleTypeDef *phost,
 
 /**
   * @brief  USBH_HID_GetReport
-  *         retreive Set Report 
-  * @param  phost: Host handle
-  * @param  reportType  : Report type to be sent
-  * @param  reportId    : Targeted report ID for Set Report request
-  * @param  reportBuff  : Report Buffer
-  * @param  reportLen   : Length of data report to be send
-  * @retval USBH Status
+  *         获取报告。
+  * @param  phost: 主机句柄
+  * @param  reportType  : 要获取的报告类型
+  * @param  reportId    : 获取报告请求的目标报告 ID
+  * @param  reportBuff  : 报告缓冲区
+  * @param  reportLen   : 要获取的数据报告长度
+  * @retval USBH 状态
   */
 USBH_StatusTypeDef USBH_HID_GetReport (USBH_HandleTypeDef *phost,
                                     uint8_t reportType,
@@ -602,10 +649,10 @@ USBH_StatusTypeDef USBH_HID_GetReport (USBH_HandleTypeDef *phost,
 
 /**
   * @brief  USBH_Set_Protocol
-  *         Set protocol State.
-  * @param  phost: Host handle
-  * @param  protocol : Set Protocol for HID : boot/report protocol
-  * @retval USBH Status
+  *         设置协议状态。
+  * @param  phost: 主机句柄
+  * @param  protocol : 为 HID 设置的协议:引导/报告协议
+  * @retval USBH 状态
   */
 USBH_StatusTypeDef USBH_HID_SetProtocol(USBH_HandleTypeDef *phost,
                                             uint8_t protocol)
@@ -626,11 +673,11 @@ USBH_StatusTypeDef USBH_HID_SetProtocol(USBH_HandleTypeDef *phost,
 }
 
 /**
-  * @brief  USBH_ParseHIDDesc 
-  *         This function Parse the HID descriptor
-  * @param  desc: HID Descriptor
-  * @param  buf: Buffer where the source descriptor is available
-  * @retval None
+  * @brief  USBH_ParseHIDDesc
+  *         解析 HID 描述符。
+  * @param  desc: HID 描述符结构体指针
+  * @param  buf: 存放源描述符数据的缓冲区
+  * @retval 无
   */
 static void  USBH_HID_ParseHIDDesc (HID_DescTypeDef *desc, uint8_t *buf)
 {
@@ -646,9 +693,9 @@ static void  USBH_HID_ParseHIDDesc (HID_DescTypeDef *desc, uint8_t *buf)
 
 /**
   * @brief  USBH_HID_GetDeviceType
-  *         Return Device function.
-  * @param  phost: Host handle
-  * @retval HID function: HID_MOUSE / HID_KEYBOARD
+  *         返回设备功能类型。
+  * @param  phost: 主机句柄
+  * @retval HID 功能类型:HID_MOUSE / HID_KEYBOARD
   */
 HID_TypeTypeDef USBH_HID_GetDeviceType(USBH_HandleTypeDef *phost)
 {
@@ -674,9 +721,9 @@ HID_TypeTypeDef USBH_HID_GetDeviceType(USBH_HandleTypeDef *phost)
 
 /**
   * @brief  USBH_HID_GetPollInterval
-  *         Return HID device poll time
-  * @param  phost: Host handle
-  * @retval poll time (ms)
+  *         返回 HID 设备的轮询时间。
+  * @param  phost: 主机句柄
+  * @retval 轮询时间(ms)
   */
 uint8_t USBH_HID_GetPollInterval(USBH_HandleTypeDef *phost)
 {
@@ -697,11 +744,11 @@ uint8_t USBH_HID_GetPollInterval(USBH_HandleTypeDef *phost)
 }
 /**
   * @brief  fifo_init
-  *         Initialize FIFO.
-  * @param  f: Fifo address
-  * @param  buf: Fifo buffer
-  * @param  size: Fifo Size
-  * @retval none
+  *         初始化 FIFO。
+  * @param  f: FIFO 地址
+  * @param  buf: FIFO 缓冲区
+  * @param  size: FIFO 大小
+  * @retval 无
   */
 void hid_fifo_init(FIFO_TypeDef * f, uint8_t * buf, uint16_t size)
 {
@@ -714,11 +761,11 @@ void hid_fifo_init(FIFO_TypeDef * f, uint8_t * buf, uint16_t size)
 
 /**
   * @brief  fifo_read
-  *         Read from FIFO.
-  * @param  f: Fifo address
-  * @param  buf: read buffer 
-  * @param  nbytes: number of item to read
-  * @retval number of read items
+  *         从 FIFO 读取数据。
+  * @param  f: FIFO 地址
+  * @param  buf: 读取缓冲区
+  * @param  nbytes: 要读取的数据项数量
+  * @retval 实际读取的数据项数量
   */
 uint16_t  hid_fifo_read(FIFO_TypeDef * f, void * buf, uint16_t  nbytes)
 {
@@ -752,11 +799,11 @@ uint16_t  hid_fifo_read(FIFO_TypeDef * f, void * buf, uint16_t  nbytes)
  
 /**
   * @brief  fifo_write
-  *         Read from FIFO.
-  * @param  f: Fifo address
-  * @param  buf: read buffer 
-  * @param  nbytes: number of item to write
-  * @retval number of written items
+  *         向 FIFO 写入数据。
+  * @param  f: FIFO 地址
+  * @param  buf: 写入缓冲区
+  * @param  nbytes: 要写入的数据项数量
+  * @retval 实际写入的数据项数量
   */
 uint16_t  hid_fifo_write(FIFO_TypeDef * f, const void * buf, uint16_t  nbytes)
 {
@@ -791,9 +838,9 @@ uint16_t  hid_fifo_write(FIFO_TypeDef * f, const void * buf, uint16_t  nbytes)
 
 
 /**
-* @brief  The function is a callback about HID Data events
-*  @param  phost: Selected device
-* @retval None
+* @brief  HID 数据事件的回调函数
+*  @param  phost: 所选设备
+* @retval 无
 */
 __weak void USBH_HID_EventCallback(USBH_HandleTypeDef *phost)
 {

@@ -27,10 +27,9 @@
     #define FDV_MAX_IQ_FRAME_LEN_MS 40
     #define FREEDV_MODE_UHSDR FREEDV_MODE_1600
 #endif
-// one need to set this to the highest frame length to be intended to use
-// FreeDV 700D requires 1280 samples for the 160ms frame, the audio size may be larger depending
-// on the algorithm
-// TODO: Explicitly list the variables in FreeDV to look at.
+// 此值应设置为计划使用的最大帧长度。
+// FreeDV 700D 的 160 ms 帧需要 1280 个采样点，具体音频大小可能因算法而更大。
+// TODO：明确列出 FreeDV 中需要检查的变量。
 
 
 #include "rb.h"
@@ -45,10 +44,10 @@ RingBuffer_Declare(fdv_iq_rb, COMP_int16_t)
 RingBuffer_Declare(fdv_audio_rb, int16_t)
 RingBuffer_Declare(fdv_demod_rb, int16_t)
 
-#define FDV_BUFFER_SIZE     (FDV_MAX_IQ_FRAME_LEN_MS*8)  // (160ms*8samples per ms)
+#define FDV_BUFFER_SIZE     (FDV_MAX_IQ_FRAME_LEN_MS*8)  // （160 ms × 每毫秒 8 个采样点）
 
 #define NR_BUFFER_NUM  4
-#define NR_BUFFER_SIZE     256 // 4*256*8 -> 8192
+#define NR_BUFFER_SIZE     256 // 4×256×8 -> 8192
 
 typedef struct {
    COMP samples[NR_BUFFER_SIZE];
@@ -86,9 +85,9 @@ extern    const uint8_t freedv_modes_num;
 typedef struct {
 #define FDV_SQUELCH_OFF   0
 #define FDV_SQUELCH_OFFSET (-100)
-#define FDV_SQUELCH_MIN   (-99-FDV_SQUELCH_OFFSET) // equals -99 SNR
-#define FDV_SQUELCH_MAX   (99-FDV_SQUELCH_OFFSET)  // equals 99 SNR
-#define FDV_SQUELCH_DEFAULT   (-2-FDV_SQUELCH_OFFSET)  // equals -2 SNR
+#define FDV_SQUELCH_MIN   (-99-FDV_SQUELCH_OFFSET) // 等于 -99 SNR
+#define FDV_SQUELCH_MAX   (99-FDV_SQUELCH_OFFSET)  // 等于 99 SNR
+#define FDV_SQUELCH_DEFAULT   (-2-FDV_SQUELCH_OFFSET)  // 等于 -2 SNR
 
     uint8_t squelch_snr_thresh;
     uint8_t mode;
@@ -123,8 +122,8 @@ void FreeDV_Squelch_Update(freedv_conf_t* freedv_conf_p);
 
 extern MultiModeBuffer_t mmb;
 
-// we allow for one more pointer to a buffer as we have buffers
-// why? because our implementation will only fill up the fifo only to N-1 elements
+// 我们允许增加一个缓冲区指针，因为实现只会将 FIFO 填充到 N-1 个元素
+//
 #define FDV_BUFFER_IQ_FIFO_SIZE (FDV_BUFFER_IQ_NUM+1)
 
 #define NR_BUFFER_FIFO_SIZE (NR_BUFFER_NUM+1)

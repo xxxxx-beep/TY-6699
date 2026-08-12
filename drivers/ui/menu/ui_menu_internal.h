@@ -1,8 +1,8 @@
 /*
  * ui_menu_internal.h
  *
- *  Created on: 24.12.2016
- *      Author: danilo
+ *  创建日期: 24.12.2016
+ *      作者: danilo
  */
 
 #ifndef DRIVERS_UI_UI_MENU_INTERNAL_H_
@@ -12,7 +12,7 @@
 #define UiMenuDesc(a)
 
 //
-// Enumeration for menu.
+// 菜单枚举定义。
 enum
 {
     MENU_DSP_NR_STRENGTH = 0,
@@ -323,63 +323,63 @@ enum
 };
 
 
-// menu entry kind constants
+// 菜单条目类型常量
 enum MENU_KIND
 {
-    MENU_STOP = 0, // last entry in a menu / group
-    MENU_ITEM, // standard menu entry
-    MENU_GROUP, // menu group entry
-    MENU_INFO, // just like a normal entry (read-only) but just for display purposes.
-    MENU_SEP, // separator line
-    MENU_BLANK, // blank
-    MENU_TEXT,	// text output only
+    MENU_STOP = 0, // 菜单/组中的最后一个条目
+    MENU_ITEM, // 标准菜单条目
+    MENU_GROUP, // 菜单组条目
+    MENU_INFO, // 类似普通条目(只读),仅用于显示目的。
+    MENU_SEP, // 分隔线
+    MENU_BLANK, // 空行
+    MENU_TEXT,	// 仅文本输出
 };
 
 
 struct  MenuGroupDescriptor_s;
 
-// items are stored in RAM
-// Each menu group has to have a MenuGroupItem pointing to the descriptor
-// a MenuGroupItem is used to keep track of the fold/unfold state and to link the
-// Descriptors are stored in flash
+// 条目存储在 RAM 中
+// 每个菜单组必须有一个 MenuGroupItem 指向描述符
+// MenuGroupItem 用于跟踪折叠/展开状态并建立链接
+// 描述符存储在 flash 中
 
 typedef struct
 {
-    const uint16_t menuId; // backlink to the menu we are part of. That implies, an entry can only be part of a single menu group
-    const uint16_t kind; // use the enum defined above to indicate what this entry represents
-    const uint16_t number; // this is an identification number which is passed to the menu entry handled
-    // for standard items it is the id of the value to be changed, intepretation is left to handler
-    // MENU_GROUP: for menu groups this MUST BE the index in the menu group table, THIS IS USED INTERNALLY
-    volatile bool* enabled;      // pointer to a variable which contains a boolean value to tell us if the menu entry is enabled right now, set to NULL if always enabled
-    // this was a visual 3 letter identification which may be display, depending on the render approach
-    const char* label;     // this is the label which will be display, depending on the render approach
+    const uint16_t menuId; // 反向链接到所属菜单。这意味着一个条目只能属于一个菜单组
+    const uint16_t kind; // 使用上方定义的枚举表示该条目的类型
+    const uint16_t number; // 标识号,传递给菜单条目处理函数
+    // 对于标准条目,它是待修改值的 id,具体含义由处理函数解释
+    // MENU_GROUP: 对于菜单组,此值必须是菜单组表中的索引,供内部使用
+    volatile bool* enabled;      // 指向布尔变量的指针,用于指示菜单条目当前是否启用;若始终启用则设为 NULL
+    // 这是一个 3 字母的可视标识,是否显示取决于渲染方式
+    const char* label;     // 该标签将根据渲染方式进行显示
 } MenuDescriptor;
 
 typedef struct
 {
-    bool unfolded;            // runtime variable, tells if the user wants to have this groups items to be shown
-    uint16_t count;           // number of menu entries. This will be filled automatically on first use by internal code
-    // do not write to this variable unless you know what you are doing.
-    const MenuDescriptor* me; // pointer to the MenuDescriptor of this menu group in its parent menu. This is the backlink to our parent.
-    // This will be filled automatically on first use by internal code in order to avoid search through the menu structure.
-    // do not write to this variable unless you know what you are doing.
+    bool unfolded;            // 运行时变量,指示用户是否希望显示该组的条目
+    uint16_t count;           // 菜单条目数量。首次使用时由内部代码自动填充
+    // 除非您知道自己在做什么,否则不要写入此变量。
+    const MenuDescriptor* me; // 指向父菜单中该菜单组的 MenuDescriptor 的指针。这是指向父级的反向链接。
+    // 首次使用时由内部代码自动填充,以避免遍历菜单结构进行搜索。
+    // 除非您知道自己在做什么,否则不要写入此变量。
 } MenuGroupState;
 
 
-// This data structure is intended to be placed in flash
-// all data is placed here at compile time
+// 此数据结构用于放置在 flash 中
+// 所有数据在编译时确定
 typedef struct MenuGroupDescriptor_s
 {
-    const MenuDescriptor* entries;          // array of member entries in the menu group
-    MenuGroupState* state;                  // writable data structure for menu management, pointer has to go into RAM
-    const MenuDescriptor* parent;           // pointer to the first element of the array in which our menu group is located in. It does not have
-    // to point to the MENU_GROUP item, wich can be at any position in this array. Used to calculate the real
-    // pointer later and to identify the parent menu group of this menu.
-    // use NULL for top level menus here (i.e. no parent).
+    const MenuDescriptor* entries;          // 菜单组中的成员条目数组
+    MenuGroupState* state;                  // 菜单管理的可写数据结构,指针必须指向 RAM
+    const MenuDescriptor* parent;           // 指向本菜单组所在数组第一个元素的指针。它不需要
+    // 指向 MENU_GROUP 条目,该条目可以位于数组中的任意位置。用于之后计算真实的
+    // 指针并识别该菜单的父菜单组。
+    // 顶层菜单在此处使用 NULL(即无父级)。
 } MenuGroupDescriptor;
 
 
-// Runtime management of menu entries for onscreen rendering.
+// 用于屏幕渲染的菜单条目运行时管理。
 typedef struct
 {
     const MenuDescriptor* entryItem;
@@ -389,7 +389,23 @@ typedef struct
 
 extern const MenuGroupDescriptor groups[];
 
+/**
+ * @brief 更新菜单项的显示值和状态
+ * @param select 菜单项编号
+ * @param mode 菜单处理模式
+ * @param pos 显示位置(行号)
+ * @param var 数值变化量
+ * @param options 显示文本缓冲区
+ * @param txt_ptr_ptr 指向显示文本指针的指针;若为 NULL 则使用 options
+ * @param clr_ptr 指向显示颜色的指针
+ */
 void UiMenu_UpdateItem(uint16_t select, MenuProcessingMode_t mode, int pos, int var, char* options, const char** txt_ptr_ptr, uint32_t* clr_ptr);
+/**
+ * @brief 在指定位置右对齐显示菜单值
+ * @param value 要显示的文本值
+ * @param clr 文本颜色
+ * @param pos 显示位置(行号)
+ */
 void UiMenu_DisplayValue(const char* value,uint32_t clr,uint16_t pos);
 
 #endif /* DRIVERS_UI_UI_MENU_INTERNAL_H_ */

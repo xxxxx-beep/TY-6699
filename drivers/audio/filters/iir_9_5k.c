@@ -1,27 +1,31 @@
 /*  -*-  mode: c; tab-width: 4; indent-tabs-mode: t; c-basic-offset: 4; coding: utf-8  -*-  */
 /************************************************************************************
 **                                                                                 **
-**                               mcHF QRP Transceiver                              **
+**                               mcHF QRP 收发信机                                 **
 **                             K Atanassov - M0NKA 2014                            **
 **                                                                                 **
 **---------------------------------------------------------------------------------**
 **                                                                                 **
-**  File name:                                                                     **
-**  Description:                                                                   **
-**  Last Modified:                                                                 **
-**  Licence:		GNU GPLv3                                                      **
+**  文件名: iir_9_5k.c                                                             **
+**  描述:   9.5kHz 低通 IIR 滤波器系数                                             **
+**  最后修改:                                                                      **
+**  许可证: GNU GPLv3                                                              **
 ************************************************************************************/
 
 #include "filters.h"
 //
-// alternative filter designed with MATLAB fdatools by DD4WH 2016-02-18
-// 24k sampling rate, Lattice ARMA structure
-// 8th order IIR Elliptic lowpass LPF
-// Fpass 9500Hz
-// Astop 60dB
-// coefficients in reverse order than that spit out by MATLAB
+// 替代滤波器，由 DD4WH 于 2016-02-18 使用 MATLAB fdatools 设计
+// 采样率 24k，格型 ARMA 结构
+// 8 阶 IIR 椭圆低通滤波器（LPF）
+// 通带频率 9500Hz
+// 阻带衰减 60dB
+// 系数顺序与 MATLAB 输出相反
 //
 //
+
+/// @brief 9.5kHz 低通 IIR 滤波器实例
+/// 8 阶椭圆低通滤波器，采样率 24kHz，阻带衰减 60dB，
+/// 采用格型 ARMA 结构，系数为倒序排列。
 
 #define IIR_9k5_numStages  8
 

@@ -1,17 +1,17 @@
 /*---------------------------------------------------------------------------*\
 
-  FILE........: quantise.c
-  AUTHOR......: David Rowe
-  DATE CREATED: 31/5/92
+  文件........: quantise.c
+  作者........: David Rowe
+  创建日期....: 1992年5月31日
 
-  Quantisation functions for the sinusoidal coder.
+  正弦编码器的量化函数。
 
 \*---------------------------------------------------------------------------*/
 
 /*
-  All rights reserved.
+  保留所有权利。
 
-  This program is free software; you can redistribute it and/or modify
+  本程序是自由软件；您可以重新分发和/或修改
   it under the terms of the GNU Lesser General Public License version 2.1, as
   published by the Free Software Foundation.  This program is
   distributed in the hope that it will be useful, but WITHOUT ANY
@@ -19,7 +19,7 @@
   FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public
   License for more details.
 
-  You should have received a copy of the GNU Lesser General Public License
+  您应已收到 GNU 宽通用公共许可证的副本
   along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 */
@@ -43,85 +43,121 @@
 #undef PROFILE
 #include "machdep.h"
 
-#define LSP_DELTA1 0.01         /* grid spacing for LSP root searches */
+#define LSP_DELTA1 0.01         /* LSP求根搜索的网格间距 */
 
 /*---------------------------------------------------------------------------*\
 
-                          FUNCTION HEADERS
+                          函数声明
 
 \*---------------------------------------------------------------------------*/
 
 float speech_to_uq_lsps(float lsp[], float ak[], float Sn[], float w[],
 			int m_pitch, int order);
-
 /*---------------------------------------------------------------------------*\
 
-                             FUNCTIONS
+                             函数实现
 
 \*---------------------------------------------------------------------------*/
 
+/**
+ * @brief 返回第i级LSP码本的比特数
+ *
+ * @param i 码本级索引
+ * @return 该级码本对应的比特数（log2m）
+ */
 int lsp_bits(int i) {
     return lsp_cb[i].log2m;
 }
 
+/**
+ * @brief 返回LSP差值码本的比特数
+ *
+ * @param i 码本级索引
+ * @return 该级差值码本对应的比特数（log2m）
+ */
 int lspd_bits(int i) {
     return lsp_cbd[i].log2m;
 }
 
 #ifndef CORTEX_M4
+/**
+ * @brief 返回第i级mel码本的比特数
+ *
+ * @param i 码本级索引
+ * @return 该级mel码本对应的比特数（log2m）
+ */
 int mel_bits(int i) {
     return mel_cb[i].log2m;
 }
 
+/**
+ * @brief 返回第i级lspmelvq码本的比特数
+ *
+ * @param i 码本级索引
+ * @return 该级lspmelvq码本对应的比特数（log2m）
+ */
 int lspmelvq_cb_bits(int i) {
     return lspmelvq_cb[i].log2m;
 }
 #endif
 
 #ifdef __EXPERIMENTAL__
+/**
+ * @brief 返回第i级LSP DT码本的比特数
+ *
+ * @param i 码本级索引
+ * @return 该级LSP DT码本对应的比特数（log2m）
+ */
 int lspdt_bits(int i) {
     return lsp_cbdt[i].log2m;
 }
 #endif
 
+/**
+ * @brief 返回第i级LSP预测VQ码本的比特数
+ *
+ * @param i 码本级索引
+ * @return 该级LSP预测VQ码本对应的比特数（log2m）
+ */
 int lsp_pred_vq_bits(int i) {
     return lsp_cbjvm[i].log2m;
 }
 
-/*---------------------------------------------------------------------------*\
-
-  quantise_init
-
-  Loads the entire LSP quantiser comprised of several vector quantisers
-  (codebooks).
-
-\*---------------------------------------------------------------------------*/
-
+/**
+ * @brief 初始化量化器（空函数，预留接口）
+ *
+ * 加载由多个矢量量化器（码本）组成的完整LSP量化器。
+ * 当前实现为空函数。
+ */
 void quantise_init()
 {
 }
 
-/*---------------------------------------------------------------------------*\
-
-  quantise
-
-  Quantises vec by choosing the nearest vector in codebook cb, and
-  returns the vector index.  The squared error of the quantised vector
-  is added to se.
-
-\*---------------------------------------------------------------------------*/
-
+/**
+ * @brief 量化向量vec，在码本cb中选择最近向量并返回索引，累加平方误差到se
+ *
+ * 通过在码本cb中选择最接近的向量来量化vec，并返回向量索引。
+ * 量化向量的平方误差将累加到se中。
+ *
+ * @param cb 当前VQ码本
+ * @param vec 待量化向量
+ * @param w 加权向量
+ * @param k 向量维度
+ * @param m 码本大小
+ * @param se 累加平方误差
+ * @return 最佳匹配码本条目的索引
+ */
 long quantise(const float * cb, float vec[], float w[], int k, int m, float *se)
-/* float   cb[][K];	current VQ codebook		*/
-/* float   vec[];	vector to quantise		*/
-/* float   w[];         weighting vector                */
-/* int	   k;		dimension of vectors		*/
-/* int     m;		size of codebook		*/
-/* float   *se;		accumulated squared error 	*/
+/* float   cb[][K];	当前VQ码本		*/
+/* float   vec[];	待量化向量		*/
+/* float   w[];         加权向量                */
+/* int	   k;		向量维度		*/
+/* int     m;		码本大小		*/
+/* float   *se;		累加平方误差 	*/
 {
-   float   e;		/* current error		*/
-   long	   besti;	/* best index so far		*/
-   float   beste;	/* best error so far		*/
+   float   e;		/* 当前误差		*/
+   long	   besti;	/* 目前最佳索引		*/
+   float   beste;	/* 目前最佳误差		*/
    long	   j;
    int     i;
    float   diff;
@@ -155,6 +191,12 @@ long quantise(const float * cb, float vec[], float w[], int k, int m, float *se)
 
 \*---------------------------------------------------------------------------*/
 
+/**
+ * @brief encode_lspds_scalar 函数
+ *
+ * @param[in,out] 参数 由调用者提供的输入或输出数据。
+ * @return 函数执行结果。
+ */
 void encode_lspds_scalar(
 		 int   indexes[],
 		 float lsp[],
@@ -174,7 +216,7 @@ void encode_lspds_scalar(
 	wt[i] = 1.0;
     }
 
-    /* convert from radians to Hz so we can use human readable
+    /* 将弧度转换为 Hz，以便使用易读的
        frequencies */
 
     for(i=0; i<order; i++)
@@ -185,7 +227,7 @@ void encode_lspds_scalar(
     wt[0] = 1.0;
     for(i=0; i<order; i++) {
 
-	/* find difference from previous qunatised lsp */
+	/* 查找与前一个量化 LSP 的差值 */
 
 	if (i)
 	    dlsp[i] = lsp_hz[i] - lsp__hz[i-1];
@@ -210,6 +252,12 @@ void encode_lspds_scalar(
 }
 
 
+/**
+ * @brief decode_lspds_scalar 函数
+ *
+ * @param[in,out] 参数 由调用者提供的输入或输出数据。
+ * @return 函数执行结果。
+ */
 void decode_lspds_scalar(
 		 float lsp_[],
 		 int   indexes[],
@@ -248,6 +296,12 @@ void decode_lspds_scalar(
 
 \*---------------------------------------------------------------------------*/
 
+/**
+ * @brief lspvq_quantise 函数
+ *
+ * @param[in,out] 参数 由调用者提供的输入或输出数据。
+ * @return 函数执行结果。
+ */
 void lspvq_quantise(
   float lsp[],
   float lsp_[],
@@ -267,7 +321,7 @@ void lspvq_quantise(
 
     /* scalar quantise LSPs 1,2,3,4 */
 
-    /* simple uniform scalar quantisers */
+    /* 简单均匀标量量化器 */
 
    for(i=0; i<4; i++) {
 	k = lsp_cb[i].k;
@@ -308,6 +362,12 @@ void lspvq_quantise(
 
 \*---------------------------------------------------------------------------*/
 
+/**
+ * @brief lspjnd_quantise 函数
+ *
+ * @param[in,out] 参数 由调用者提供的输入或输出数据。
+ * @return 函数执行结果。
+ */
 void lspjnd_quantise(float lsps[], float lsps_[], int order)
 {
     int   i,k,m;
@@ -327,7 +387,7 @@ void lspjnd_quantise(float lsps[], float lsps_[], int order)
 	lsps_[i] = lsps[i];
     }
 
-    /* simple uniform scalar quantisers */
+    /* 简单均匀标量量化器 */
 
     for(i=0; i<4; i++) {
 	k = lsp_cbjnd[i].k;
@@ -372,6 +432,12 @@ void compute_weights(const float *x, float *w, int ndim);
 
 \*---------------------------------------------------------------------------*/
 
+/**
+ * @brief lspdt_quantise 函数
+ *
+ * @param[in,out] 参数 由调用者提供的输入或输出数据。
+ * @return 函数执行结果。
+ */
 void lspdt_quantise(float lsps[], float lsps_[], float lsps__prev[], int mode)
 {
     int   i;
@@ -414,6 +480,12 @@ void lspdt_quantise(float lsps[], float lsps_[], float lsps__prev[], int mode)
 #define MIN(a,b) ((a)<(b)?(a):(b))
 #define MAX_ENTRIES 16384
 
+/**
+ * @brief compute_weights 函数
+ *
+ * @param[in,out] 参数 由调用者提供的输入或输出数据。
+ * @return 函数执行结果。
+ */
 void compute_weights(const float *x, float *w, int ndim)
 {
   int i;
@@ -432,6 +504,12 @@ void compute_weights(const float *x, float *w, int ndim)
 /* LSP weight calculation ported from m-file function kindly submitted
    by Anssi, OH3GDD */
 
+/**
+ * @brief compute_weights_anssi_mode2 函数
+ *
+ * @param[in,out] 参数 由调用者提供的输入或输出数据。
+ * @return 函数执行结果。
+ */
 void compute_weights_anssi_mode2(const float *x, float *w, int ndim)
 {
   int i;
@@ -463,6 +541,12 @@ void compute_weights_anssi_mode2(const float *x, float *w, int ndim)
 }
 #endif
 
+/**
+ * @brief find_nearest 函数
+ *
+ * @param[in,out] 参数 由调用者提供的输入或输出数据。
+ * @return 函数执行结果。
+ */
 int find_nearest(const float *codebook, int nb_entries, float *x, int ndim)
 {
   int i, j;
@@ -483,6 +567,12 @@ int find_nearest(const float *codebook, int nb_entries, float *x, int ndim)
   return nearest;
 }
 
+/**
+ * @brief find_nearest_weighted 函数
+ *
+ * @param[in,out] 参数 由调用者提供的输入或输出数据。
+ * @return 函数执行结果。
+ */
 int find_nearest_weighted(const float *codebook, int nb_entries, float *x, const float *w, int ndim)
 {
   int i, j;
@@ -503,6 +593,12 @@ int find_nearest_weighted(const float *codebook, int nb_entries, float *x, const
   return nearest;
 }
 
+/**
+ * @brief lspjvm_quantise 函数
+ *
+ * @param[in,out] 参数 由调用者提供的输入或输出数据。
+ * @return 函数执行结果。
+ */
 void lspjvm_quantise(float *x, float *xq, int order)
 {
   int i, n1, n2, n3;
@@ -547,6 +643,12 @@ void lspjvm_quantise(float *x, float *xq, int order)
 #ifndef CORTEX_M4
 /* simple (non mbest) 6th order LSP MEL VQ quantiser.  Returns MSE of result */
 
+/**
+ * @brief lspmelvq_quantise 函数
+ *
+ * @param[in,out] 参数 由调用者提供的输入或输出数据。
+ * @return 函数执行结果。
+ */
 float lspmelvq_quantise(float *x, float *xq, int order)
 {
   int i, n1, n2, n3;
@@ -591,6 +693,12 @@ float lspmelvq_quantise(float *x, float *xq, int order)
 
 /* 3 stage VQ LSP quantiser useing mbest search.  Design and guidance kindly submitted by Anssi, OH3GDD */
 
+/**
+ * @brief lspmelvq_mbest_encode 函数
+ *
+ * @param[in,out] 参数 由调用者提供的输入或输出数据。
+ * @return 函数执行结果。
+ */
 float lspmelvq_mbest_encode(int *indexes, float *x, float *xq, int ndim, int mbest_entries)
 {
   int i, j, n1, n2, n3;
@@ -658,6 +766,12 @@ float lspmelvq_mbest_encode(int *indexes, float *x, float *xq, int ndim, int mbe
 }
 
 
+/**
+ * @brief lspmelvq_decode 函数
+ *
+ * @param[in,out] 参数 由调用者提供的输入或输出数据。
+ * @return 函数执行结果。
+ */
 void lspmelvq_decode(int *indexes, float *xq, int ndim)
 {
   int i, n1, n2, n3;
@@ -673,6 +787,12 @@ void lspmelvq_decode(int *indexes, float *xq, int ndim)
 #endif
 
 
+/**
+ * @brief check_lsp_order 函数
+ *
+ * @param[in,out] 参数 由调用者提供的输入或输出数据。
+ * @return 函数执行结果。
+ */
 int check_lsp_order(float lsp[], int order)
 {
     int   i;
@@ -686,12 +806,18 @@ int check_lsp_order(float lsp[], int order)
 	    tmp = lsp[i-1];
 	    lsp[i-1] = lsp[i]-0.1;
 	    lsp[i] = tmp+0.1;
-            i = 1; /* start check again, as swap may have caused out of order */
+            i = 1; /* 重新开始检查，因为交换可能导致顺序错乱 */
 	}
 
     return swaps;
 }
 
+/**
+ * @brief force_min_lsp_dist 函数
+ *
+ * @param[in,out] 参数 由调用者提供的输入或输出数据。
+ * @return 函数执行结果。
+ */
 void force_min_lsp_dist(float lsp[], int order)
 {
     int   i;
@@ -732,6 +858,12 @@ void force_min_lsp_dist(float lsp[], int order)
 
 \*---------------------------------------------------------------------------*/
 
+/**
+ * @brief lpc_post_filter 函数
+ *
+ * @param[in,out] 参数 由调用者提供的输入或输出数据。
+ * @return 函数执行结果。
+ */
 void lpc_post_filter(codec2_fftr_cfg fftr_fwd_cfg, float Pw[], float ak[],
                      int order, int dump, float beta, float gamma, int bass_boost, float E)
 {
@@ -841,6 +973,12 @@ void lpc_post_filter(codec2_fftr_cfg fftr_fwd_cfg, float Pw[], float ak[],
 
 \*---------------------------------------------------------------------------*/
 
+/**
+ * @brief aks_to_M2 函数
+ *
+ * @param[in,out] 参数 由调用者提供的输入或输出数据。
+ * @return 函数执行结果。
+ */
 void aks_to_M2(
   codec2_fftr_cfg  fftr_fwd_cfg,
   float         ak[],	     /* LPC's */
@@ -983,6 +1121,12 @@ void aks_to_M2(
 
 \*---------------------------------------------------------------------------*/
 
+/**
+ * @brief encode_Wo 函数
+ *
+ * @param[in,out] 参数 由调用者提供的输入或输出数据。
+ * @return 函数执行结果。
+ */
 int encode_Wo(C2CONST *c2const, float Wo, int bits)
 {
     int   index, Wo_levels = 1<<bits;
@@ -1008,6 +1152,12 @@ int encode_Wo(C2CONST *c2const, float Wo, int bits)
 
 \*---------------------------------------------------------------------------*/
 
+/**
+ * @brief decode_Wo 函数
+ *
+ * @param[in,out] 参数 由调用者提供的输入或输出数据。
+ * @return 函数执行结果。
+ */
 float decode_Wo(C2CONST *c2const, int index, int bits)
 {
     float Wo_min = c2const->Wo_min;
@@ -1032,6 +1182,12 @@ float decode_Wo(C2CONST *c2const, int index, int bits)
 
 \*---------------------------------------------------------------------------*/
 
+/**
+ * @brief encode_log_Wo 函数
+ *
+ * @param[in,out] 参数 由调用者提供的输入或输出数据。
+ * @return 函数执行结果。
+ */
 int encode_log_Wo(C2CONST *c2const, float Wo, int bits)
 {
     int   index, Wo_levels = 1<<bits;
@@ -1057,6 +1213,12 @@ int encode_log_Wo(C2CONST *c2const, float Wo, int bits)
 
 \*---------------------------------------------------------------------------*/
 
+/**
+ * @brief decode_log_Wo 函数
+ *
+ * @param[in,out] 参数 由调用者提供的输入或输出数据。
+ * @return 函数执行结果。
+ */
 float decode_log_Wo(C2CONST *c2const, int index, int bits)
 {
     float Wo_min = c2const->Wo_min;
@@ -1082,6 +1244,12 @@ float decode_log_Wo(C2CONST *c2const, int index, int bits)
 
 \*---------------------------------------------------------------------------*/
 
+/**
+ * @brief encode_Wo_dt 函数
+ *
+ * @param[in,out] 参数 由调用者提供的输入或输出数据。
+ * @return 函数执行结果。
+ */
 int encode_Wo_dt(C2CONST *c2const, float Wo, float prev_Wo)
 {
     int   index, mask, max_index, min_index;
@@ -1093,7 +1261,7 @@ int encode_Wo_dt(C2CONST *c2const, float Wo, float prev_Wo)
     index = floorf(WO_LEVELS * norm + 0.5);
     //printf("ENC index: %d ", index);
 
-    /* hard limit */
+    /* 硬限制 */
 
     max_index = (1 << (WO_DT_BITS-1)) - 1;
     min_index = - (max_index+1);
@@ -1121,6 +1289,12 @@ int encode_Wo_dt(C2CONST *c2const, float Wo, float prev_Wo)
 
 \*---------------------------------------------------------------------------*/
 
+/**
+ * @brief decode_Wo_dt 函数
+ *
+ * @param[in,out] 参数 由调用者提供的输入或输出数据。
+ * @return 函数执行结果。
+ */
 float decode_Wo_dt(C2CONST *c2const, int index, float prev_Wo)
 {
     float Wo_min = c2const->Wo_min;
@@ -1129,7 +1303,7 @@ float decode_Wo_dt(C2CONST *c2const, int index, float prev_Wo)
     float Wo;
     int   mask;
 
-    /* sign extend index */
+    /* 对索引进行符号扩展 */
 
     //printf("DEC index: %d ");
     if (index & (1 << (WO_DT_BITS-1))) {
@@ -1163,6 +1337,12 @@ float decode_Wo_dt(C2CONST *c2const, int index, float prev_Wo)
 
 \*---------------------------------------------------------------------------*/
 
+/**
+ * @brief speech_to_uq_lsps 函数
+ *
+ * @param[in,out] 参数 由调用者提供的输入或输出数据。
+ * @return 函数执行结果。
+ */
 float speech_to_uq_lsps(float lsp[],
 			float ak[],
 		        float Sn[],
@@ -1182,7 +1362,7 @@ float speech_to_uq_lsps(float lsp[],
 	e += Wn[i]*Wn[i];
     }
 
-    /* trap 0 energy case as LPC analysis will fail */
+    /* 捕获能量为 0 的情况，否则 LPC 分析会失败 */
 
     if (e == 0.0) {
 	for(i=0; i<order; i++)
@@ -1207,7 +1387,7 @@ float speech_to_uq_lsps(float lsp[],
 
     roots = lpc_to_lsp(ak, order, lsp, 5, LSP_DELTA1);
     if (roots != order) {
-	/* if root finding fails use some benign LSP values instead */
+	/* 若求根失败，则使用稳定的 LSP 值 */
 	for(i=0; i<order; i++)
 	    lsp[i] = (PI/order)*(float)i;
     }
@@ -1226,6 +1406,12 @@ float speech_to_uq_lsps(float lsp[],
 
 \*---------------------------------------------------------------------------*/
 
+/**
+ * @brief encode_lsps_scalar 函数
+ *
+ * @param[in,out] 参数 由调用者提供的输入或输出数据。
+ * @return 函数执行结果。
+ */
 void encode_lsps_scalar(int indexes[], float lsp[], int order)
 {
     int    i,k,m;
@@ -1234,7 +1420,7 @@ void encode_lsps_scalar(int indexes[], float lsp[], int order)
     const float * cb;
     float se;
 
-    /* convert from radians to Hz so we can use human readable
+    /* 将弧度转换为 Hz，以便使用易读的
        frequencies */
 
     for(i=0; i<order; i++)
@@ -1262,6 +1448,12 @@ void encode_lsps_scalar(int indexes[], float lsp[], int order)
 
 \*---------------------------------------------------------------------------*/
 
+/**
+ * @brief decode_lsps_scalar 函数
+ *
+ * @param[in,out] 参数 由调用者提供的输入或输出数据。
+ * @return 函数执行结果。
+ */
 void decode_lsps_scalar(float lsp[], int indexes[], int order)
 {
     int    i,k;
@@ -1274,7 +1466,7 @@ void decode_lsps_scalar(float lsp[], int indexes[], int order)
 	lsp_hz[i] = cb[indexes[i]*k];
     }
 
-    /* convert back to radians */
+    /* 转换回弧度 */
 
     for(i=0; i<order; i++)
 	lsp[i] = (PI/4000.0)*lsp_hz[i];
@@ -1291,6 +1483,12 @@ void decode_lsps_scalar(float lsp[], int indexes[], int order)
 
 \*---------------------------------------------------------------------------*/
 
+/**
+ * @brief encode_mels_scalar 函数
+ *
+ * @param[in,out] 参数 由调用者提供的输入或输出数据。
+ * @return 函数执行结果。
+ */
 void encode_mels_scalar(int indexes[], float mels[], int order)
 {
     int    i,m;
@@ -1305,7 +1503,7 @@ void encode_mels_scalar(int indexes[], float mels[], int order)
 	m = mel_cb[i].m;
 	cb = mel_cb[i].cb;
         if (i%2) {
-            /* on odd mels quantise difference */
+            /* 对奇数 Mel 量化差值 */
             mel_ = mel_cb[i-1].cb[indexes[i-1]];
             dmel = mels[i] - mel_;
             indexes[i] = quantise(cb, &dmel, wt, 1, m, &se);
@@ -1331,6 +1529,12 @@ void encode_mels_scalar(int indexes[], float mels[], int order)
 
 \*---------------------------------------------------------------------------*/
 
+/**
+ * @brief decode_mels_scalar 函数
+ *
+ * @param[in,out] 参数 由调用者提供的输入或输出数据。
+ * @return 函数执行结果。
+ */
 void decode_mels_scalar(float mels[], int indexes[], int order)
 {
     int    i;
@@ -1339,7 +1543,7 @@ void decode_mels_scalar(float mels[], int indexes[], int order)
     for(i=0; i<order; i++) {
 	cb = mel_cb[i].cb;
         if (i%2) {
-            /* on odd mels quantise difference */
+            /* 对奇数 Mel 量化差值 */
             mels[i] = mels[i-1] + cb[indexes[i]];
         }
         else
@@ -1364,6 +1568,12 @@ void decode_mels_scalar(float mels[], int indexes[], int order)
 
 \*---------------------------------------------------------------------------*/
 
+/**
+ * @brief encode_lsps_diff_freq_vq 函数
+ *
+ * @param[in,out] 参数 由调用者提供的输入或输出数据。
+ * @return 函数执行结果。
+ */
 void encode_lsps_diff_freq_vq(int indexes[], float lsp[], int order)
 {
     int    i,k,m;
@@ -1379,7 +1589,7 @@ void encode_lsps_diff_freq_vq(int indexes[], float lsp[], int order)
 	wt[i] = 1.0;
     }
 
-    /* convert from radians to Hz so we can use human readable
+    /* 将弧度转换为 Hz，以便使用易读的
        frequencies */
 
     for(i=0; i<order; i++)
@@ -1426,6 +1636,12 @@ void encode_lsps_diff_freq_vq(int indexes[], float lsp[], int order)
 
 \*---------------------------------------------------------------------------*/
 
+/**
+ * @brief decode_lsps_diff_freq_vq 函数
+ *
+ * @param[in,out] 参数 由调用者提供的输入或输出数据。
+ * @return 函数执行结果。
+ */
 void decode_lsps_diff_freq_vq(float lsp_[], int indexes[], int order)
 {
     int    i,k,m;
@@ -1433,7 +1649,7 @@ void decode_lsps_diff_freq_vq(float lsp_[], int indexes[], int order)
     float  lsp__hz[order];
     const float * cb;
 
-    /* scalar LSP differences */
+    /* 标量 LSP 差值 */
 
     for(i=0; i<4; i++) {
 	cb = lsp_cbd[i].cb;
@@ -1452,7 +1668,7 @@ void decode_lsps_diff_freq_vq(float lsp_[], int indexes[], int order)
     for(i=4; i<order; i++)
 	lsp__hz[i] = cb[indexes[4]*k+i-4];
 
-    /* convert back to radians */
+    /* 转换回弧度 */
 
     for(i=0; i<order; i++)
 	lsp_[i] = (PI/4000.0)*lsp__hz[i];
@@ -1470,6 +1686,12 @@ void decode_lsps_diff_freq_vq(float lsp_[], int indexes[], int order)
 
 \*---------------------------------------------------------------------------*/
 
+/**
+ * @brief encode_lsps_diff_time 函数
+ *
+ * @param[in,out] 参数 由调用者提供的输入或输出数据。
+ * @return 函数执行结果。
+ */
 void encode_lsps_diff_time(int indexes[],
 			       float lsps[],
 			       float lsps__prev[],
@@ -1512,6 +1734,12 @@ void encode_lsps_diff_time(int indexes[],
 
 \*---------------------------------------------------------------------------*/
 
+/**
+ * @brief decode_lsps_diff_time 函数
+ *
+ * @param[in,out] 参数 由调用者提供的输入或输出数据。
+ * @return 函数执行结果。
+ */
 void decode_lsps_diff_time(
 			      float lsps_[],
 			      int indexes[],
@@ -1543,6 +1771,12 @@ void decode_lsps_diff_time(
 
 \*---------------------------------------------------------------------------*/
 
+/**
+ * @brief encode_lsps_vq 函数
+ *
+ * @param[in,out] 参数 由调用者提供的输入或输出数据。
+ * @return 函数执行结果。
+ */
 void encode_lsps_vq(int *indexes, float *x, float *xq, int order)
 {
   int i, n1, n2, n3;
@@ -1590,6 +1824,12 @@ void encode_lsps_vq(int *indexes, float *x, float *xq, int order)
 
 \*---------------------------------------------------------------------------*/
 
+/**
+ * @brief decode_lsps_vq 函数
+ *
+ * @param[in,out] 参数 由调用者提供的输入或输出数据。
+ * @return 函数执行结果。
+ */
 void decode_lsps_vq(int *indexes, float *xq, int order, int stages)
 {
   int i, n1, n2, n3;
@@ -1628,6 +1868,12 @@ void decode_lsps_vq(int *indexes, float *xq, int order, int stages)
 
 \*---------------------------------------------------------------------------*/
 
+/**
+ * @brief bw_expand_lsps 函数
+ *
+ * @param[in,out] 参数 由调用者提供的输入或输出数据。
+ * @return 函数执行结果。
+ */
 void bw_expand_lsps(float lsp[], int order, float min_sep_low, float min_sep_high)
 {
     int i;
@@ -1650,6 +1896,12 @@ void bw_expand_lsps(float lsp[], int order, float min_sep_low, float min_sep_hig
     }
 }
 
+/**
+ * @brief bw_expand_lsps2 函数
+ *
+ * @param[in,out] 参数 由调用者提供的输入或输出数据。
+ * @return 函数执行结果。
+ */
 void bw_expand_lsps2(float lsp[],
 		    int   order
 )
@@ -1695,6 +1947,12 @@ void bw_expand_lsps2(float lsp[],
 
 \*---------------------------------------------------------------------------*/
 
+/**
+ * @brief locate_lsps_jnd_steps 函数
+ *
+ * @param[in,out] 参数 由调用者提供的输入或输出数据。
+ * @return 函数执行结果。
+ */
 void locate_lsps_jnd_steps(float lsps[], int order)
 {
     int   i;
@@ -1757,6 +2015,12 @@ void locate_lsps_jnd_steps(float lsps[], int order)
 
 \*---------------------------------------------------------------------------*/
 
+/**
+ * @brief apply_lpc_correction 函数
+ *
+ * @param[in,out] 参数 由调用者提供的输入或输出数据。
+ * @return 函数执行结果。
+ */
 void apply_lpc_correction(MODEL *model)
 {
     if (model->Wo < (PI*150.0/4000)) {
@@ -1774,6 +2038,12 @@ void apply_lpc_correction(MODEL *model)
 
 \*---------------------------------------------------------------------------*/
 
+/**
+ * @brief encode_energy 函数
+ *
+ * @param[in,out] 参数 由调用者提供的输入或输出数据。
+ * @return 函数执行结果。
+ */
 int encode_energy(float e, int bits)
 {
     int   index, e_levels = 1<<bits;
@@ -1800,6 +2070,12 @@ int encode_energy(float e, int bits)
 
 \*---------------------------------------------------------------------------*/
 
+/**
+ * @brief decode_energy 函数
+ *
+ * @param[in,out] 参数 由调用者提供的输入或输出数据。
+ * @return 函数执行结果。
+ */
 float decode_energy(int index, int bits)
 {
     float e_min = E_MIN_DB;
@@ -1827,6 +2103,12 @@ float decode_energy(int index, int bits)
 
 \*---------------------------------------------------------------------------*/
 
+/**
+ * @brief decode_amplitudes 函数
+ *
+ * @param[in,out] 参数 由调用者提供的输入或输出数据。
+ * @return 函数执行结果。
+ */
 float decode_amplitudes(codec2_fft_cfg  fft_fwd_cfg,
 			MODEL *model,
 			float  ak[],
@@ -1851,6 +2133,12 @@ float decode_amplitudes(codec2_fft_cfg  fft_fwd_cfg,
 
 static float ge_coeff[2] = {0.8, 0.9};
 
+/**
+ * @brief compute_weights2 函数
+ *
+ * @param[in,out] 参数 由调用者提供的输入或输出数据。
+ * @return 函数执行结果。
+ */
 void compute_weights2(const float *x, const float *xp, float *w)
 {
   w[0] = 30;
@@ -1916,6 +2204,12 @@ void compute_weights2(const float *x, const float *xp, float *w)
 
 \*---------------------------------------------------------------------------*/
 
+/**
+ * @brief quantise_WoE 函数
+ *
+ * @param[in,out] 参数 由调用者提供的输入或输出数据。
+ * @return 函数执行结果。
+ */
 void quantise_WoE(C2CONST *c2const, MODEL *model, float *e, float xq[])
 {
   int          i, n1;
@@ -1976,6 +2270,12 @@ void quantise_WoE(C2CONST *c2const, MODEL *model, float *e, float xq[])
 
 \*---------------------------------------------------------------------------*/
 
+/**
+ * @brief encode_WoE 函数
+ *
+ * @param[in,out] 参数 由调用者提供的输入或输出数据。
+ * @return 函数执行结果。
+ */
 int encode_WoE(MODEL *model, float e, float xq[])
 {
   int          i, n1;
@@ -2021,6 +2321,12 @@ int encode_WoE(MODEL *model, float e, float xq[])
 
 \*---------------------------------------------------------------------------*/
 
+/**
+ * @brief decode_WoE 函数
+ *
+ * @param[in,out] 参数 由调用者提供的输入或输出数据。
+ * @return 函数执行结果。
+ */
 void decode_WoE(C2CONST *c2const, MODEL *model, float *e, float xq[], int n1)
 {
   int          i;

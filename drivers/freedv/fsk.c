@@ -4,7 +4,7 @@
   AUTHOR......: Brady O'Brien
   DATE CREATED: 7 January 2016
 
-  C Implementation of 2/4FSK modulator/demodulator, based on octave/fsk_horus.m
+  2/4FSK调制器/解调器的C语言实现，基于octave/fsk_horus.m
 
 \*---------------------------------------------------------------------------*/
 
@@ -31,33 +31,31 @@
 
 \*---------------------------------------------------------------------------*/
 
-/* P oversampling rate constant -- should probably be init-time configurable */
+/* P过采样率常数——可能应该在初始化时可配置*/
 #define horus_P 8
 
-/* Define this to enable EbNodB estimate */
-/* This needs square roots, may take more cpu time than it's worth */
+/* 定义此宏以启用EbNodB估计*/
+/* 这需要开平方运算，可能消耗的CPU时间超过其价值*/
 #define EST_EBNO
 
-/* This is a flag to make the mod/demod allocate their memory on the stack instead of the heap */
-/* At large sample rates, there's not enough stack space to run the demod */
+/* 此标志使调制/解调器在栈上而非堆上分配内存*/
+/* 在高采样率下，没有足够的栈空间来运行解调器*/
 #define DEMOD_ALLOC_STACK
 
-/* This is a flag for the freq. estimator to use a precomputed/rt computed hann window table
-   On platforms with slow cosf, this will produce a substantial speedup at the cost of a small
-    amount of memory 
+/* 此标志让频率估计器使用预计算/实时计算的汉宁窗表
+   在cosf较慢的平台上，这将以少量内存为代价带来显著的速度提升
+    数量
 */
 #define USE_HANN_TABLE
 
-/* This flag turns on run-time hann table generation. If USE_HANN_TABLE is unset,
-    this flag has no effect. If USE_HANN_TABLE is set and this flag is set, the
-    hann table will be allocated and generated when fsk_init or fsk_init_hbr is 
-    called. If this flag is not set, a hann function table of size fsk->Ndft MUST
-    be provided. On small platforms, this can be used with a precomputed table to
-    save memory at the cost of flash space.
+/* 此标志打开运行时汉宁表生成。如果未定义USE_HANN_TABLE，此标志无效。
+   如果同时定义了USE_HANN_TABLE和此标志，则在调用fsk_init或fsk_init_hbr时，
+   将分配并生成汉宁表。如果未设置此标志，则必须提供大小为fsk->Ndft的汉宁函数表。
+   在小型平台上，可配合预计算表使用，以闪存空间换取内存节省。
 */
 #define GENERATE_HANN_TABLE_RUNTIME
 
-/* Turn off table generation if on cortex M4 to save memory */
+/* 如果在Cortex M4上则关闭表生成以节省内存*/
 #ifdef CORTEX_M4
 #undef USE_HANN_TABLE
 #endif
@@ -87,15 +85,16 @@
 static void stats_init(struct FSK *fsk);
 
 #ifdef USE_HANN_TABLE
-/*
-   This is used by fsk_create and fsk_create_hbr to generate a hann function
-   table
-*/
+/**
+ * @brief 生成汉宁窗函数查找表
+ *
+ * @param fsk 
+ */
 static void fsk_generate_hann_table(struct FSK* fsk){
     int Ndft = fsk->Ndft;
     size_t i;
 
-    /* Set up complex oscilator to calculate hann function */
+    /* 设置复数振荡器以计算汉宁函数 */
     COMP dphi = comp_exp_j((2*M_PI)/((float)Ndft-1));
     COMP rphi = {.5,0};
     
@@ -104,7 +103,7 @@ static void fsk_generate_hann_table(struct FSK* fsk){
     for(i=0; i<Ndft; i++){
         rphi = cmult(dphi,rphi);
         float hannc = .5-rphi.real;
-        //float hann = .5-(.5*cosf((2*M_PI*(float)(i))/((float)Ndft-1)));
+        /* float hann = .5-(.5*cosf((2*M_PI*(float)(i))/((float)Ndft-1))); */
         
         fsk->hann_table[i] = hannc;
     }  
@@ -123,25 +122,35 @@ static void fsk_generate_hann_table(struct FSK* fsk){
   to the modem state/config struct. One modem config struct may be used
   for both mod and demod. returns NULL on failure.
 
-\*---------------------------------------------------------------------------*/
-
+\*---------------------------------------------------------------------------**/
+/**
+ * @brief 创建高波特率FSK调制解调器实例
+ *
+ * @param Fs 
+ * @param Rs 
+ * @param P 
+ * @param M 
+ * @param tx_f1 
+ * @param tx_fs 
+ * @return 
+ */
 struct FSK * fsk_create_hbr(int Fs, int Rs,int P,int M, int tx_f1, int tx_fs)
 {
     struct FSK *fsk;
     int i;
     int memold;
     int Ndft = 0;
-    /* Number of symbols in a processing frame */
+    /* 处理帧中的符号数 */
     int nsyms = 48;
-    /* Check configuration validity */
+    /* 检查配置有效性 */
     assert(Fs > 0 );
     assert(Rs > 0 );
     assert(tx_f1 > 0);
     assert(tx_fs > 0);
     assert(P > 0);
-    /* Ts (Fs/Rs) must be an integer */
+    /* Ts（Fs/Rs）必须为整数 */
     assert( (Fs%Rs) == 0 );
-    /* Ts/P (Fs/Rs/P) must be an integer */
+    /* Ts/P（Fs/Rs/P）必须为整数 */
     assert( ((Fs/Rs)%P) == 0 );
     assert( M==2 || M==4);
     
@@ -164,8 +173,8 @@ struct FSK * fsk_create_hbr(int Fs, int Rs,int P,int M, int tx_f1, int tx_fs)
     fsk->mode = M==2 ? MODE_2FSK : MODE_4FSK;
     fsk->Nbits = M==2 ? fsk->Nsym : fsk->Nsym*2;
     
-    /* Find smallest 2^N value that fits Fs for efficient FFT */
-    /* It would probably be better to use KISS-FFt's routine here */
+    /* 查找能容纳Fs且适合高效FFT的最小2^N值 */
+    /* 或许使用KISS-FFT的相关例程会更好 */
     for(i=1; i; i<<=1)
         if((fsk->N)&i)
             Ndft = i;
@@ -179,7 +188,7 @@ struct FSK * fsk_create_hbr(int Fs, int Rs,int P,int M, int tx_f1, int tx_fs)
     
     fsk->est_space = Rs-(Rs/5);
     
-    /* Set up rx state */
+    /* 初始化接收状态 */
     
     for( i=0; i<M; i++)
         fsk->phi_c[i] = comp_exp_j(0);
@@ -233,10 +242,10 @@ struct FSK * fsk_create_hbr(int Fs, int Rs,int P,int M, int tx_f1, int tx_fs)
     
     fsk->norm_rx_timing = 0;
     
-    /* Set up tx state */
+    /* 初始化发送状态 */
     fsk->tx_phase_c = comp_exp_j(0);
-    
-    /* Set up demod stats */
+
+    /* 初始化解调统计信息 */
     fsk->EbNodB = 0;
     
     for( i=0; i<M; i++)
@@ -273,8 +282,17 @@ struct FSK * fsk_create_hbr(int Fs, int Rs,int P,int M, int tx_f1, int tx_fs)
   to the modem state/config struct. One modem config struct may be used
   for both mod and demod. returns NULL on failure.
 
-\*---------------------------------------------------------------------------*/
-
+\*---------------------------------------------------------------------------**/
+/**
+ * @brief 创建FSK调制解调器实例
+ *
+ * @param Fs 
+ * @param Rs 
+ * @param M 
+ * @param tx_f1 
+ * @param tx_fs 
+ * @return 
+ */
 struct FSK * fsk_create(int Fs, int Rs,int M, int tx_f1, int tx_fs)
 {
     struct FSK *fsk;
@@ -397,8 +415,11 @@ struct FSK * fsk_create(int Fs, int Rs,int M, int tx_f1, int tx_fs)
     return fsk;
 }
 
-/* make sure stats have known values in case monitoring process reads stats before they are set */
-
+/**
+ * @brief 初始化解调器统计信息结构体
+ *
+ * @param fsk 
+ */
 static void stats_init(struct FSK *fsk) {
     /* Take a sample for the eye diagrams */
     int i,j,m;
@@ -434,6 +455,12 @@ static void stats_init(struct FSK *fsk) {
 }
 
 
+/**
+ * @brief 设置每帧符号数
+ *
+ * @param fsk 
+ * @param nsyms 
+ */
 void fsk_set_nsym(struct FSK *fsk,int nsyms){
     assert(nsyms>0);
     int Ndft,i;
@@ -464,14 +491,23 @@ void fsk_set_nsym(struct FSK *fsk,int nsyms){
     
 }
 
-/* Set the FSK modem into burst demod mode */
-
+/**
+ * @brief 启用FSK突发解调模式
+ *
+ * @param fsk 
+ * @param nsyms 
+ */
 void fsk_enable_burst_mode(struct FSK *fsk,int nsyms){
     fsk_set_nsym(fsk,nsyms);
     fsk->nin = fsk->N;
     fsk->burst_mode = 1;
 }
 
+/**
+ * @brief 清除频率估计器状态
+ *
+ * @param fsk 
+ */
 void fsk_clear_estimators(struct FSK *fsk){
     int i;
     /* Clear freq estimator state */
@@ -482,10 +518,21 @@ void fsk_clear_estimators(struct FSK *fsk){
     fsk->nin = fsk->N;
 }
 
+/**
+ * @brief 返回下一个解调周期所需的输入采样数
+ *
+ * @param fsk 
+ * @return 
+ */
 uint32_t fsk_nin(struct FSK *fsk){
     return (uint32_t)fsk->nin;
 }
 
+/**
+ * @brief 销毁FSK调制解调器并释放内存
+ *
+ * @param fsk 
+ */
 void fsk_destroy(struct FSK *fsk){
     free(fsk->fft_cfg);
     free(fsk->samp_old);
@@ -493,6 +540,12 @@ void fsk_destroy(struct FSK *fsk){
     free(fsk);
 }
 
+/**
+ * @brief 获取FSK解调器的统计信息
+ *
+ * @param fsk 
+ * @param stats 
+ */
 void fsk_get_demod_stats(struct FSK *fsk, struct MODEM_STATS *stats){
     /* copy from internal stats, note we can't overwrite stats completely
        as it has other states rqd by caller, also we want a consistent
@@ -516,8 +569,12 @@ void fsk_get_demod_stats(struct FSK *fsk, struct MODEM_STATS *stats){
     stats->Nc = fsk->stats->Nc;
 }
 
-/*
- * Set the minimum and maximum frequencies at which the freq. estimator can find tones
+/**
+ * @brief 设置频率估计器的频率范围限制
+ *
+ * @param fsk 
+ * @param est_min 
+ * @param est_max 
  */
 void fsk_set_est_limits(struct FSK *fsk,int est_min, int est_max){
     
@@ -527,15 +584,13 @@ void fsk_set_est_limits(struct FSK *fsk,int est_min, int est_max){
     fsk->est_max = est_max;
 }
 
-/*
- * Internal function to estimate the frequencies of the two tones within a block of samples.
- * This is split off because it is fairly complicated, needs a bunch of memory, and probably
- * takes more cycles than the rest of the demod.
- * Parameters:
- * fsk - FSK struct from demod containing FSK config
- * fsk_in - block of samples in this demod cycles, must be nin long
- * freqs - Array for the estimated frequencies
- * M - number of frequency peaks to find
+/**
+ * @brief 估计采样块内FSK音调的频率
+ *
+ * @param fsk 
+ * @param fsk_in 
+ * @param freqs 
+ * @param M 
  */
 void fsk_demod_freq_est(struct FSK *fsk, COMP fsk_in[],float *freqs,int M){
     int Ndft = fsk->Ndft;
@@ -606,9 +661,9 @@ void fsk_demod_freq_est(struct FSK *fsk, COMP fsk_in[],float *freqs,int M){
         kiss_fft(fft_cfg,fftin,fftout);
         
         /* Find the magnitude^2 of each freq slot and stash away in the real
-        * value, so this only has to be done once. Since we're only comparing
-        * these values and only need the mag of 2 points, we don't need to do
-        * a sqrt to each value */
+        * 的值，所以这只需要做一次。由于我们只比较
+        * 这些值，而且只需要两点的幅度，我们不需要对
+        * 对每个值开平方 */
         for(i=0; i<Ndft/2; i++){
             fftout[i].r = (fftout[i].r*fftout[i].r) + (fftout[i].i*fftout[i].i) ;
         }
@@ -676,6 +731,14 @@ void fsk_demod_freq_est(struct FSK *fsk, COMP fsk_in[],float *freqs,int M){
     #endif
 }
 
+/**
+ * @brief FSK解调器核心函数（支持2FSK/4FSK，可选软判决输出）
+ *
+ * @param fsk 
+ * @param rx_bits 
+ * @param rx_sd 
+ * @param fsk_in 
+ */
 void fsk2_demod(struct FSK *fsk, uint8_t rx_bits[], float rx_sd[], COMP fsk_in[]){
     int N = fsk->N;
     int Ts = fsk->Ts;
@@ -852,7 +915,7 @@ void fsk2_demod(struct FSK *fsk, uint8_t rx_bits[], float rx_sd[], COMP fsk_in[]
     
     /* Fine Timing Estimation */
     /* Apply magic nonlinearity to f1_int and f2_int, shift down to 0, 
-     * extract angle */
+     * 提取角度 */
      
     /* Figure out how much to spin the oscillator to extract magic spectral line */
     dphift = comp_exp_j(2*M_PI*((float)(Rs)/(float)(P*Rs)));
@@ -951,9 +1014,9 @@ void fsk2_demod(struct FSK *fsk, uint8_t rx_bits[], float rx_sd[], COMP fsk_in[]
             /* Get bits for 2FSK and 4FSK */
             /* TODO: Replace this with something more generic maybe */
             if(M==2){
-                rx_bits[i] = sym==1;                /* 2FSK. 1 bit per symbol */
+                rx_bits[i] = sym==1;                /* 2FSK。每个符号1比特*/
             }else if(M==4){
-                rx_bits[(i*2)+1] = (sym&0x1);       /* 4FSK. 2 bits per symbol */
+                rx_bits[(i*2)+1] = (sym&0x1);       /* 4FSK。每个符号2比特*/
                 rx_bits[(i*2)  ] = (sym&0x2)>>1;
             }
         }
@@ -1107,14 +1170,35 @@ void fsk2_demod(struct FSK *fsk, uint8_t rx_bits[], float rx_sd[], COMP fsk_in[]
     #endif
 }
 
+/**
+ * @brief FSK解调，输出硬判决比特
+ *
+ * @param fsk 
+ * @param rx_bits 
+ * @param fsk_in 
+ */
 void fsk_demod(struct FSK *fsk, uint8_t rx_bits[], COMP fsk_in[]){
     fsk2_demod(fsk,rx_bits,NULL,fsk_in);
 }
 
+/**
+ * @brief FSK解调，输出软判决值
+ *
+ * @param fsk 
+ * @param rx_sd 
+ * @param fsk_in 
+ */
 void fsk_demod_sd(struct FSK *fsk, float rx_sd[], COMP fsk_in[]){
     fsk2_demod(fsk,NULL,rx_sd,fsk_in);
 }
 
+/**
+ * @brief FSK调制（实信号输出）
+ *
+ * @param fsk 
+ * @param fsk_out 
+ * @param tx_bits 
+ */
 void fsk_mod(struct FSK *fsk,float fsk_out[],uint8_t tx_bits[]){
     COMP tx_phase_c = fsk->tx_phase_c; /* Current complex TX phase */
     int f1_tx = fsk->f1_tx;         /* '0' frequency */
@@ -1159,6 +1243,13 @@ void fsk_mod(struct FSK *fsk,float fsk_out[],uint8_t tx_bits[]){
     
 }
 
+/**
+ * @brief FSK调制（复信号输出）
+ *
+ * @param fsk 
+ * @param fsk_out 
+ * @param tx_bits 
+ */
 void fsk_mod_c(struct FSK *fsk,COMP fsk_out[],uint8_t tx_bits[]){
     COMP tx_phase_c = fsk->tx_phase_c; /* Current complex TX phase */
     int f1_tx = fsk->f1_tx;         /* '0' frequency */
@@ -1204,9 +1295,13 @@ void fsk_mod_c(struct FSK *fsk,COMP fsk_out[],uint8_t tx_bits[]){
 }
 
 
-/* Modulator that assume an external VCO.  The output is a voltage
-   that changes for each symbol */
-
+/**
+ * @brief FSK调制（外部VCO电压输出）
+ *
+ * @param fsk 
+ * @param vco_out 
+ * @param tx_bits 
+ */
 void fsk_mod_ext_vco(struct FSK *fsk, float vco_out[], uint8_t tx_bits[]) {
     int f1_tx = fsk->f1_tx;         /* '0' frequency */
     int fs_tx = fsk->fs_tx;         /* space between frequencies */
@@ -1242,6 +1337,12 @@ void fsk_mod_ext_vco(struct FSK *fsk, float vco_out[], uint8_t tx_bits[]) {
     }
 }
 
+/**
+ * @brief 设置眼图归一化使能开关
+ *
+ * @param fsk 
+ * @param normalise_enable 
+ */
 void fsk_stats_normalise_eye(struct FSK *fsk, int normalise_enable) {
     fsk->normalise_eye = normalise_enable;
 }

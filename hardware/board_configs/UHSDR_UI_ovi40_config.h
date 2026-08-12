@@ -2,11 +2,11 @@
 /************************************************************************************
  **                                                                                 **
  **                                        UHSDR                                    **
- **               a powerful firmware for STM32 based SDR transceivers              **
+ **                   一款用于基于 STM32 的 SDR 收发器的强大固件                    **
  **                                                                                 **
  **---------------------------------------------------------------------------------**
  **                                                                                 **
- **  Licence:       GNU GPLv3                                                       **
+ **  许可证:        GNU GPLv3                                                       **
  ************************************************************************************/
 #ifndef __UHSDR_UI_OVI40_CONFIG_H
 #define __UHSDR_UI_OVI40_CONFIG_H
@@ -26,12 +26,12 @@
     #error OVI40 boards support only CORTEX_M7 MCU!
 #endif //CORTEX_M7
 
-// NOT USED on OVI40 F7/H7 boards (defined as no-op)
-// compiler places tagged elements by its default rules
+// 在 OVI40 F7/H7 板卡上未使用（定义为空操作）
+// 编译器按其默认规则放置标记的元素
 #define __MCHF_SPECIALMEM
 
-// place tagged elements in a memory to peripheral DMA-able memory region
-// with the correct cache strategy set
+// 将标记的元素放入可供外设 DMA 访问的内存区域
+// 并设置正确的缓存策略
 #if defined(STM32H7)
     #define __UHSDR_DMAMEM __attribute__ ((section (".dmamem")))
 #else
@@ -81,303 +81,303 @@
 #define SERIALEEPROM_I2C            (&hi2c2)
 
 // -----------------------------------------------------------------------------
-//                      PORT PINS ALLOCATION
+//               端口引脚分配               
 // -----------------------------------------------------------------------------
 // -----------------------------------------------------------------------------
-// ----                         PORT A                                      ----
+// ----                         端口 A                                      ----
 // -----------------------------------------------------------------------------
-// pin 0
+// 引脚 0
 #define ENC_THREE_CH1           GPIO_PIN_0
 #define ENC_THREE_CH1_PIO       GPIOA
-// pin 1
+// 引脚 1
 #define ENC_THREE_CH2           GPIO_PIN_1
 #define ENC_THREE_CH2_PIO       GPIOA
-// pin 2
+// 引脚 2
 #define XADC3_FWD                GPIO_PIN_2
 #define XXADC3_FWD_PIO            GPIOA
-// pin 3
+// 引脚 3
 #define ADC2_RET                GPIO_PIN_3
 #define ADC2_RET_PIO            GPIOA
-// pin 4
+// 引脚 4
 #define DAC_CH1                 GPIO_PIN_4
 #define DAC_CH1_PIO             GPIOA
-// pin 5
+// 引脚 5
 #define DAC_CH2                 GPIO_PIN_5
 #define DAC_CH2_PIO             GPIOA
-// pin 6
+// 引脚 6
 #define ADC1_PWR                GPIO_PIN_6
 #define ADC1_PWR_PIO            GPIOA
-// pin 7
-// pin 8
+// 引脚 7
+// 引脚 8
 #define BAND1                   GPIO_PIN_8
 #define BAND1_PIO               GPIOA
-// pin 9
+// 引脚 9
 #define TP_CS                   GPIO_PIN_9
 #define TP_CS_PIO               GPIOA
-// pin 10
+// 引脚 10
 #define BAND2                   GPIO_PIN_10
 #define BAND2_PIO               GPIOA
-// pin 11
+// 引脚 11
 // USB DFU
 //
-// pin 12
+// 引脚 12
 // USB DFU
 //
 //
-// pin 13
+// 引脚 13
 // SWDIO
-// pin 14
+// 引脚 14
 // SWCLK
 //
 //
-// pin 15
+// 引脚 15
 #define BUTTON_F1               GPIO_PIN_15
 #define BUTTON_F1_PIO           GPIOA
 //
 // -----------------------------------------------------------------------------
-// ----                         PORT B                                      ----
+// ----                         端口 B                                      ----
 // -----------------------------------------------------------------------------
-// pin 0
+// 引脚 0
 #define BUTTON_BNDM             GPIO_PIN_0
 #define BUTTON_BNDM_PIO         GPIOB
-// pin 1
+// 引脚 1
 #define TXRX_CNTR                GPIO_PIN_1
 #define TXRX_CNTR_PIO            GPIOB
-// pin 2
+// 引脚 2
 #define BUTTON_BNDP             GPIO_PIN_2
 #define BUTTON_BNDP_PIO         GPIOB
-// pin 3
+// 引脚 3
 #define BUTTON_M2               GPIO_PIN_3
 #define BUTTON_M2_PIO           GPIOB
-// pin 4
+// 引脚 4
 #define ENC_ONE_CH1             GPIO_PIN_4
 #define ENC_ONE_CH1_PIO         GPIOB
-// pin 5
+// 引脚 5
 #define ENC_ONE_CH2             GPIO_PIN_5
 #define ENC_ONE_CH2_PIO         GPIOB
-// pin 6
+// 引脚 6
 #define I2C1_SCL_PIN            GPIO_PIN_6
 #define I2C1_SCL_GPIO           GPIOB
-// pin 7
+// 引脚 7
 #define I2C1_SDA_PIN            GPIO_PIN_7
 #define I2C1_SDA_GPIO           GPIOB
-// pin 8
+// 引脚 8
 #define BUTTON_G2               GPIO_PIN_8
 #define BUTTON_G2_PIO           GPIOB
-// pin 9
+// 引脚 9
 #define GREEN_LED               GPIO_PIN_9
 #define GREEN_LED_PIO           GPIOB
-// pin 10
+// 引脚 10
 #define I2C2_SCL_PIN            GPIO_PIN_10
 #define I2C2_SCL_GPIO           GPIOB
-// pin 11
+// 引脚 11
 #define I2C2_SDA_PIN            GPIO_PIN_11
 #define I2C2_SDA_GPIO           GPIOB
-// pin 12
+// 引脚 12
 #define RED_LED                 GPIO_PIN_12
 #define RED_LED_PIO             GPIOB
-// pin 13
+// 引脚 13
 #define LCD_SCK                 GPIO_PIN_13
 #define LCD_SCK_PIO             GPIOB
-// pin 14
+// 引脚 14
 // USB HOST
 //
-// pin 15
+// 引脚 15
 // USB HOST
 //
 //
 // -----------------------------------------------------------------------------
-// ----                         PORT C                                      ----
+// ----                         端口 C                                      ----
 // -----------------------------------------------------------------------------
-// pin 0
+// 引脚 0
 #define XBUTTON_G4               GPIO_PIN_0
 #define XBUTTON_G4_PIO           GPIOC
-// pin 1
+// 引脚 1
 #define BUTTON_M3               GPIO_PIN_1
 #define BUTTON_M3_PIO           GPIOC
-// pin 2
+// 引脚 2
 #define LCD_MISO                GPIO_PIN_2
 #define LCD_MISO_PIO            GPIOC
-// pin 3
+// 引脚 3
 #define LCD_MOSI                GPIO_PIN_3
 #define LCD_MOSI_PIO            GPIOC
-// pin 4
+// 引脚 4
 #define BUTTON_STEPM            GPIO_PIN_4
 #define BUTTON_STEPM_PIO        GPIOC
-// pin 5
+// 引脚 5
 #define BUTTON_STEPP            GPIO_PIN_5
 #define BUTTON_STEPP_PIO        GPIOC
-// pin 6
+// 引脚 6
 #define FREQ_ENC_CH1            GPIO_PIN_6
 #define FREQ_ENC_CH1_PIO        GPIOC
-// pin 7
+// 引脚 7
 #define FREQ_ENC_CH2            GPIO_PIN_7
 #define FREQ_ENC_CH2_PIO        GPIOC
-// pin 8
+// 引脚 8
 #define POWER_DOWN              GPIO_PIN_8
 #define POWER_DOWN_PIO          GPIOC
-// pin 9
+// 引脚 9
 #define IQ_CLOCK_DIV4_SIG             GPIO_PIN_9
 #define IQ_CLOCK_DIV4_SIG_PIO         GPIOC
-// pin 10
+// 引脚 10
 #define CODEC_I2S_SCK           GPIO_PIN_10
 #define CODEC_I2S_SCK_PIO       GPIOC
-// pin 11
+// 引脚 11
 #define CODEC_I2S_SDI           GPIO_PIN_11
 #define CODEC_I2S_SDI_PIO       GPIOC
-// pin 12
+// 引脚 12
 #define CODEC_I2S_SDO           GPIO_PIN_12
 #define CODEC_I2S_SDO_PIO       GPIOC
-// pin 13
+// 引脚 13
 #define XBUTTON_PWR              GPIO_PIN_13
 #define XBUTTON_PWR_PIO          GPIOC
-// pin 14
+// 引脚 14
 #define XBUTTON_M1               GPIO_PIN_14
 #define XBUTTON_M1_PIO           GPIOC
-// pin 15
+// 引脚 15
 #define XBUTTON_F3               GPIO_PIN_15
 #define XBUTTON_F3_PIO           GPIOC
 
-// pin 15
+// 引脚 15
 
 //
 // -----------------------------------------------------------------------------
-// ----                         PORT D                                      ----
+// ----                         端口 D                                      ----
 // -----------------------------------------------------------------------------
-// pin 0
+// 引脚 0
 #define LCD_D2                  GPIO_PIN_0
 #define LCD_D2_PIO              GPIOD
-// pin 1
+// 引脚 1
 #define LCD_D3                  GPIO_PIN_1
 #define LCD_D3_PIO              GPIOD
-// pin 2
+// 引脚 2
 #define LCD_BACKLIGHT           GPIO_PIN_2
 #define LCD_BACKLIGHT_PIO       GPIOD
-// pin 3
+// 引脚 3
 #define LCD_RESET               GPIO_PIN_3
 #define LCD_RESET_PIO           GPIOD
-// pin 4
+// 引脚 4
 #define LCD_RD                  GPIO_PIN_4
 #define LCD_RD_PIO              GPIOD
-// pin 5
+// 引脚 5
 #define LCD_WR                  GPIO_PIN_5
 #define LCD_WR_PIO              GPIOD
-// pin 6
+// 引脚 6
 #define XBUTTON_F1               GPIO_PIN_6
 #define XBUTTON_F1_PIO           GPIOD
-// pin 7
+// 引脚 7
 #define LCD_CSA                 GPIO_PIN_7
 #define LCD_CSA_PIO             GPIOD
-// pin 8
+// 引脚 8
 #define LCD_D13                 GPIO_PIN_8
 #define LCD_D13_PIO             GPIOD
-// pin 9
+// 引脚 9
 #define LCD_D14                 GPIO_PIN_9
 #define LCD_D14_PIO             GPIOD
-// pin 10
+// 引脚 10
 #define LCD_D15                 GPIO_PIN_10
 #define LCD_D15_PIO             GPIOD
-// pin 11
-//SAI INTERFACE: SAI2_SD_A
-// pin 12
+// 引脚 11
+//SAI 接口：SAI2_SD_A
+// 引脚 12
 #define ENC_TWO_CH1             GPIO_PIN_12
 #define ENC_TWO_CH1_PIO         GPIOD
-// pin 13
+// 引脚 13
 #define ENC_TWO_CH2             GPIO_PIN_13
 #define ENC_TWO_CH2_PIO         GPIOD
-// pin 14
+// 引脚 14
 #define LCD_D0                  GPIO_PIN_14
 #define LCD_D0_PIO              GPIOD
-// pin 15
+// 引脚 15
 #define LCD_D1                  GPIO_PIN_15
 #define LCD_D1_PIO              GPIOD
 //
 // -----------------------------------------------------------------------------
-// ----                         PORT E                                      ----
+// ----                         端口 E                                      ----
 // -----------------------------------------------------------------------------
-// pin 0
+// 引脚 0
 #define PADDLE_DAH              GPIO_PIN_0
 #define PADDLE_DAH_PIO          GPIOE
-// pin 1
+// 引脚 1
 #define PADDLE_DIT              GPIO_PIN_1
 #define PADDLE_DIT_PIO          GPIOE
-// pin 2
+// 引脚 2
 #define BUTTON_F2               GPIO_PIN_2
 #define BUTTON_F2_PIO           GPIOE
-// pin 3
+// 引脚 3
 #define BUTTON_F4               GPIO_PIN_3
 #define BUTTON_F4_PIO           GPIOE
-// pin 4
+// 引脚 4
 #define BUTTON_G3               GPIO_PIN_4
 #define BUTTON_G3_PIO           GPIOE
-// pin 5
+// 引脚 5
 #define BUTTON_F5               GPIO_PIN_5
 #define BUTTON_F5_PIO           GPIOE
-// pin 6
+// 引脚 6
 #define XBUTTON_G1               GPIO_PIN_6
 #define XBUTTON_G1_PIO           GPIOE
-// pin 7
+// 引脚 7
 #define LCD_D4                  GPIO_PIN_7
 #define LCD_D4_PIO              GPIOE
-// pin 8
+// 引脚 8
 #define LCD_D5                  GPIO_PIN_8
 #define LCD_D5_PIO              GPIOE
-// pin 9
+// 引脚 9
 #define LCD_D6                  GPIO_PIN_9
 #define LCD_D6_PIO              GPIOE
-// pin 10
+// 引脚 10
 #define LCD_D7                  GPIO_PIN_10
 #define LCD_D7_PIO              GPIOE
-// pin 11
+// 引脚 11
 #define LCD_D8                  GPIO_PIN_11
 #define LCD_D8_PIO              GPIOE
-// pin 12
+// 引脚 12
 #define LCD_D9                  GPIO_PIN_12
 #define LCD_D9_PIO              GPIOE
-// pin 13
+// 引脚 13
 #define LCD_D10                 GPIO_PIN_13
 #define LCD_D10_PIO             GPIOE
-// pin 14
+// 引脚 14
 #define LCD_D11                 GPIO_PIN_14
 #define LCD_D11_PIO             GPIOE
-// pin 15
+// 引脚 15
 #define LCD_D12                 GPIO_PIN_15
 #define LCD_D12_PIO             GPIOE
 
 // -----------------------------------------------------------------------------
-// ----                         PORT F                                      ----
+// ----                         端口 F                                      ----
 // -----------------------------------------------------------------------------
-// pin 0
+// 引脚 0
 #define BUTTON_M1               GPIO_PIN_0
 #define BUTTON_M1_PIO           GPIOF
 
-// pin 1
-// pin 2
+// 引脚 1
+// 引脚 2
 #define ADC3_FWD                GPIO_PIN_3
 #define ADC3_FWD_PIO            GPIOF
-// pin 3
-// pin 4
-// pin 5
+// 引脚 3
+// 引脚 4
+// 引脚 5
 #define BUTTON_E2               GPIO_PIN_5
 #define BUTTON_E2_PIO           GPIOF
-// pin 6
-// pin 7
-// pin 8
-// pin 9
-// pin 10
+// 引脚 6
+// 引脚 7
+// 引脚 8
+// 引脚 9
+// 引脚 10
 #define BUTTON_E3               GPIO_PIN_10
 #define BUTTON_E3_PIO           GPIOF
-// pin 11
+// 引脚 11
 #define BUTTON_S19              GPIO_PIN_11
 #define BUTTON_S19_PIO          GPIOF
-// pin 12
+// 引脚 12
 #define BLUE_LED                GPIO_PIN_12
 #define BLUE_LED_PIO            GPIOF
-// pin 13
+// 引脚 13
 #define BUTTON_E1               GPIO_PIN_13
 #define BUTTON_E1_PIO           GPIOF
-// pin 14
-// pin 15
+// 引脚 14
+// 引脚 15
 #define BUTTON_F3               GPIO_PIN_15
 #define BUTTON_F3_PIO           GPIOG
 
@@ -385,47 +385,47 @@
 #define BUTTON_F3_PIO_RTC       GPIOG
 
 // -----------------------------------------------------------------------------
-// ----                         PORT G                                      ----
+// ----                         端口 G                                      ----
 // -----------------------------------------------------------------------------
-// pin 0
+// 引脚 0
 #define BAND0                   GPIO_PIN_0
 #define BAND0_PIO               GPIOG
-// pin 1
+// 引脚 1
 #define BAND3                   GPIO_PIN_1
 #define BAND3_PIO               GPIOG
-// pin 2
+// 引脚 2
 #define BUTTON_PWR              GPIO_PIN_2
 #define BUTTON_PWR_PIO          GPIOG
-// pin 3
+// 引脚 3
 #define LCD_RS                  GPIO_PIN_3
 #define LCD_RS_PIO              GPIOG
-// pin 4
+// 引脚 4
 #define TP_IRQ                  GPIO_PIN_4
 #define TP_IRQ_PIO              GPIOG
-// pin 5
+// 引脚 5
 #define AUDIO_PA_EN             GPIO_PIN_5
 #define AUDIO_PA_EN_PIO         GPIOG
-// pin 6
+// 引脚 6
 #define BUTTON_G1               GPIO_PIN_6
 #define BUTTON_G1_PIO           GPIOG
-// pin 7
+// 引脚 7
 #define BUTTON_E4               GPIO_PIN_7
 #define BUTTON_E4_PIO           GPIOG
-// pin 8
+// 引脚 8
 #define AUDIO_MIC_BIAS          GPIO_PIN_8
 #define AUDIO_MIC_BIAS_PIO      GPIOG
-// pin 9
-// pin 10
-// pin 11
+// 引脚 9
+// 引脚 10
+// 引脚 11
 #define BUTTON_G4               GPIO_PIN_11
 #define BUTTON_G4_PIO           GPIOG
-// pin 12
-// pin 13
-// pin 14
-// pin 15
+// 引脚 12
+// 引脚 13
+// 引脚 14
+// 引脚 15
 
-// PORT H
-// pin1
+// 端口 H
+// 引脚 1
 #define BUTTON_S18              GPIO_PIN_1
 #define BUTTON_S18_PIO          GPIOH
 

@@ -1,26 +1,29 @@
 /*  -*-  mode: c; tab-width: 4; indent-tabs-mode: t; c-basic-offset: 4; coding: utf-8  -*-  */
 /************************************************************************************
 **                                                                                 **
-**                               mcHF QRP Transceiver                              **
+**                               mcHF QRP 收发信机                                 **
 **                             K Atanassov - M0NKA 2014                            **
 **                                                                                 **
 **---------------------------------------------------------------------------------**
 **                                                                                 **
-**  File name:                                                                     **
-**  Description:                                                                   **
-**  Last Modified:                                                                 **
-**  Licence:		GNU GPLv3                                                      **
+**  文件名: iir_antialias.c                                                        **
+**  描述:   抗混叠 IIR 滤波器系数集合（48kHz 采样率）                              **
+**  最后修改:                                                                      **
+**  许可证: GNU GPLv3                                                              **
 ************************************************************************************/
 
 #include "filters.h"
 //
-// IIR filter
-// lattice ARMA coefficients designed with MATLAb fdatools
+// IIR 滤波器
+// 格型 ARMA 系数，使用 MATLAB fdatools 设计
 // DD4WH 2016-03-05
-// inspired by Clint KA7OEI
+// 灵感来自 Clint KA7OEI
 //
-// LPF 5k elliptic, 60dB stopband, 48ksps
+// 5kHz 椭圆低通滤波器，阻带衰减 60dB，采样率 48k
 
+/// @brief 5kHz 抗混叠 IIR 低通滤波器实例
+/// 6 阶椭圆低通滤波器，采样率 48kHz，阻带衰减 60dB，
+/// 采用格型 ARMA 结构，系数为倒序排列。
 #define IIR_aa_5k_numStages 6
 const arm_iir_lattice_instance_f32 IIR_aa_5k =
 {
@@ -47,9 +50,12 @@ const arm_iir_lattice_instance_f32 IIR_aa_5k =
     }
 };
 
-// IIR elliptic 48ksps, 6th order, FStop = 10000Hz
-// -60dB stopband att, ARMA structure, coefficients in reversed order
+/// @brief 10kHz 抗混叠 IIR 低通滤波器实例
+/// 6 阶椭圆低通滤波器，采样率 48kHz，阻带衰减 60dB，
+/// 采用格型 ARMA 结构，系数为倒序排列。
 
+// IIR 椭圆滤波器，48k 采样率，6 阶，阻带频率 = 10000Hz
+// 阻带衰减 -60dB，ARMA 结构，系数为倒序排列
 #define IIR_aa_10k_numStages 6
 const arm_iir_lattice_instance_f32 IIR_aa_10k =
 {
@@ -76,9 +82,12 @@ const arm_iir_lattice_instance_f32 IIR_aa_10k =
     }
 };
 
-// IIR elliptic 48ksps, 6th order, FStop = 8000Hz
-// -60dB stopband att, ARMA structure, coefficients in reversed order
+/// @brief 8kHz 抗混叠 IIR 低通滤波器实例
+/// 6 阶椭圆低通滤波器，采样率 48kHz，阻带衰减 60dB，
+/// 采用格型 ARMA 结构，系数为倒序排列。
 
+// IIR 椭圆滤波器，48k 采样率，6 阶，阻带频率 = 8000Hz
+// 阻带衰减 -60dB，ARMA 结构，系数为倒序排列
 #define IIR_aa_8k_numStages 6
 const arm_iir_lattice_instance_f32 IIR_aa_8k =
 {
@@ -105,9 +114,12 @@ const arm_iir_lattice_instance_f32 IIR_aa_8k =
     }
 };
 
-// IIR elliptic 48ksps, 6th order, FStop = 8500Hz
-// -60dB stopband att, ARMA structure, coefficients in reversed order
+/// @brief 8.5kHz 抗混叠 IIR 低通滤波器实例
+/// 6 阶椭圆低通滤波器，采样率 48kHz，阻带衰减 60dB，
+/// 采用格型 ARMA 结构，系数为倒序排列。
 
+// IIR 椭圆滤波器，48k 采样率，6 阶，阻带频率 = 8500Hz
+// 阻带衰减 -60dB，ARMA 结构，系数为倒序排列
 #define IIR_aa_8k5_numStages 6
 const arm_iir_lattice_instance_f32 IIR_aa_8k5 =
 {
@@ -133,9 +145,12 @@ const arm_iir_lattice_instance_f32 IIR_aa_8k5 =
         -0.0167288132890575
     }
 };
-// IIR elliptic 48ksps, 6th order, FStop = 9000Hz
-// -60dB stopband att, ARMA structure, coefficients in reversed order
+/// @brief 9kHz 抗混叠 IIR 低通滤波器实例
+/// 6 阶椭圆低通滤波器，采样率 48kHz，阻带衰减 60dB，
+/// 采用格型 ARMA 结构，系数为倒序排列。
 
+// IIR 椭圆滤波器，48k 采样率，6 阶，阻带频率 = 9000Hz
+// 阻带衰减 -60dB，ARMA 结构，系数为倒序排列
 #define IIR_aa_9k_numStages 6
 const arm_iir_lattice_instance_f32 IIR_aa_9k =
 {
@@ -162,9 +177,12 @@ const arm_iir_lattice_instance_f32 IIR_aa_9k =
     }
 };
 
-// IIR elliptic 48ksps, 6th order, FStop = 9500Hz
-// -60dB stopband att, ARMA structure, coefficients in reversed order
+/// @brief 9.5kHz 抗混叠 IIR 低通滤波器实例
+/// 6 阶椭圆低通滤波器，采样率 48kHz，阻带衰减 60dB，
+/// 采用格型 ARMA 结构，系数为倒序排列。
 
+// IIR 椭圆滤波器，48k 采样率，6 阶，阻带频率 = 9500Hz
+// 阻带衰减 -60dB，ARMA 结构，系数为倒序排列
 #define IIR_aa_9k5_numStages 6
 const arm_iir_lattice_instance_f32 IIR_aa_9k5 =
 {

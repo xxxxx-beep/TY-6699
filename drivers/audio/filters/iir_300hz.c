@@ -1,36 +1,36 @@
 /*  -*-  mode: c; tab-width: 4; indent-tabs-mode: t; c-basic-offset: 4; coding: utf-8  -*-  */
 /************************************************************************************
 **                                                                                 **
-**                               mcHF QRP Transceiver                              **
+**                               mcHF QRP 收发信机                                 **
 **                             K Atanassov - M0NKA 2014                            **
 **                                                                                 **
 **---------------------------------------------------------------------------------**
 **                                                                                 **
-**  File name:                                                                     **
-**  Description:                                                                   **
-**  Last Modified:                                                                 **
-**  Licence:		GNU GPLv3                                                      **
+**  文件名:                                                                         **
+**  描述:                                                                          **
+**  最后修改:                                                                       **
+**  许可证:		GNU GPLv3                                                      **
 ************************************************************************************/
 
 #include "filters.h"
 //
-// Filter designed 20141202 by C. Turner, KA7OEI using MatLAB fdatools
+// 滤波器由 C. Turner, KA7OEI 于 20141202 使用 MatLAB fdatools 设计
 //
-// NOTE:
-//	- IIR structure is Lattice Autoregressive Moving-Average (ARMA)
-//	- ARM FIR/IIR algorithms require time reverse-order coefficients!!!
+// 注意：
+//	- IIR 结构为格型自回归滑动平均 (ARMA)
+//	- ARM FIR/IIR 算法要求系数按时间逆序排列！！！
 //
-// *** 12 KSPS Sample Rate!
+// *** 12 KSPS 采样率！
 //
-//	Nominal 750 Hz center-frequency Filter:
+//	标称 750 Hz 中心频率滤波器：
 //
-//	10th order Least pth Norm. bandpass filter
-//	Fstop:  500, 990 Hz
-//	Fpass:  613, 885 Hz
-//	-6dB points:  600, 895 Hz
-//	-20dB points:  577, 918
-//	-40dB points:  529, 962
-//	-55dB points:  500, 990
+//	10 阶最小 p 范数带通滤波器
+//	阻带：500, 990 Hz
+//	通带：613, 885 Hz
+//	-6dB 点：600, 895 Hz
+//	-20dB 点：577, 918
+//	-40dB 点：529, 962
+//	-55dB 点：500, 990
 //
 #define IIR_300hz_numStages 10
 const arm_iir_lattice_instance_f32 IIR_300hz_750 =
@@ -66,8 +66,7 @@ const arm_iir_lattice_instance_f32 IIR_300hz_750 =
     }
 };
 //
-// 800 Hz center frequency
-//
+// 800 Hz 中心频率
 const arm_iir_lattice_instance_f32 IIR_300hz_800 =
 {
     .numStages = IIR_300hz_numStages,
@@ -101,8 +100,7 @@ const arm_iir_lattice_instance_f32 IIR_300hz_800 =
     }
 };
 //
-// 850 Hz center frequency
-//
+// 850 Hz 中心频率
 const arm_iir_lattice_instance_f32 IIR_300hz_850 =
 {
     .numStages = IIR_300hz_numStages,
@@ -136,8 +134,7 @@ const arm_iir_lattice_instance_f32 IIR_300hz_850 =
     }
 };
 //
-// 900 Hz center frequency
-//
+// 900 Hz 中心频率
 const arm_iir_lattice_instance_f32 IIR_300hz_900 =
 {
     .numStages = IIR_300hz_numStages,
@@ -171,8 +168,7 @@ const arm_iir_lattice_instance_f32 IIR_300hz_900 =
     }
 };
 //
-// 950 Hz center frequency
-//
+// 950 Hz 中心频率
 const arm_iir_lattice_instance_f32 IIR_300hz_950 =
 {
     .numStages = IIR_300hz_numStages,
@@ -206,8 +202,7 @@ const arm_iir_lattice_instance_f32 IIR_300hz_950 =
     }
 };
 //
-// 700 Hz center frequency
-//
+// 700 Hz 中心频率
 const arm_iir_lattice_instance_f32 IIR_300hz_700 =
 {
     .numStages = IIR_300hz_numStages,
@@ -241,8 +236,7 @@ const arm_iir_lattice_instance_f32 IIR_300hz_700 =
     }
 };
 //
-// 650 Hz center frequency
-//
+// 650 Hz 中心频率
 const arm_iir_lattice_instance_f32 IIR_300hz_650 =
 {
     .numStages = IIR_300hz_numStages,
@@ -276,8 +270,7 @@ const arm_iir_lattice_instance_f32 IIR_300hz_650 =
     }
 };
 //
-// 600 Hz center frequency
-//
+// 600 Hz 中心频率
 const arm_iir_lattice_instance_f32 IIR_300hz_600 =
 {
     .numStages = IIR_300hz_numStages,
@@ -311,8 +304,7 @@ const arm_iir_lattice_instance_f32 IIR_300hz_600 =
     }
 };
 //
-// 550 Hz center frequency
-//
+// 550 Hz 中心频率
 const arm_iir_lattice_instance_f32 IIR_300hz_550 =
 {
     .numStages = IIR_300hz_numStages,
@@ -346,8 +338,7 @@ const arm_iir_lattice_instance_f32 IIR_300hz_550 =
     }
 };
 //
-// 500 Hz center frequency
-//
+// 500 Hz 中心频率
 const arm_iir_lattice_instance_f32 IIR_300hz_500 =
 {
     .numStages = IIR_300hz_numStages,

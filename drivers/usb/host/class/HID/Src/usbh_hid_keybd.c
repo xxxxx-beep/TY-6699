@@ -4,31 +4,30 @@
   * @author  MCD Application Team
   * @version V3.2.2
   * @date    07-July-2015
-  * @brief   This file is the application layer for USB Host HID Keyboard handling
-  *          QWERTY and AZERTY Keyboard are supported as per the selection in 
-  *          usbh_hid_keybd.h              
+  * @brief   本文件是 USB 主机 HID 键盘处理的应用层
+  *          按照 usbh_hid_keybd.h 中的选择,支持 QWERTY 与 AZERTY 键盘
+  *
   ******************************************************************************
   * @attention
   *
   * <h2><center>&copy; COPYRIGHT 2015 STMicroelectronics</center></h2>
   *
-  * Licensed under MCD-ST Liberty SW License Agreement V2, (the "License");
-  * You may not use this file except in compliance with the License.
-  * You may obtain a copy of the License at:
+  * 根据 MCD-ST Liberty 软件许可协议 V2("许可")授权使用;
+  * 除非遵守本许可,否则您不得使用本文件。
+  * 您可以在以下地址获取本许可副本:
   *
   *        http://www.st.com/software_license_agreement_liberty_v2
   *
-  * Unless required by applicable law or agreed to in writing, software 
-  * distributed under the License is distributed on an "AS IS" BASIS, 
-  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-  * See the License for the specific language governing permissions and
-  * limitations under the License.
+  * 除非适用法律要求或经书面同意,根据本许可分发的软件
+  * 按"原样"分发,不附带任何明示或暗示的担保或条件。
+  * 有关本许可下的具体权限与限制,
+  * 请参见本许可。
   *
   ******************************************************************************
   */ 
 
 
-/* Includes ------------------------------------------------------------------*/
+/* 头文件包含 ------------------------------------------------------------------*/
 #include "usbh_hid_keybd.h"
 #include "usbh_hid_parser.h"
 
@@ -45,7 +44,7 @@
 */
 
 /** @defgroup USBH_HID_KEYBD 
-* @brief    This file includes HID Layer Handlers for USB Host HID class.
+* @brief    本文件包含 USB 主机 HID 类的 HID 层处理程序。
 * @{
 */ 
 
@@ -85,7 +84,13 @@
 
 /** @defgroup USBH_HID_KEYBD_Private_FunctionPrototypes
 * @{
-*/ 
+*/
+/**
+ * @brief  USBH_HID_KeybdDecode
+ *         解码键盘数据。
+ * @param  phost: 主机句柄
+ * @return USBH 状态
+ */
 static USBH_StatusTypeDef USBH_HID_KeybdDecode(USBH_HandleTypeDef *phost);
 /**
 * @}
@@ -99,113 +104,113 @@ HID_KEYBD_Info_TypeDef     keybd_info;
 uint32_t                   keybd_report_data[2];
 
 static const HID_Report_ItemTypedef imp_0_lctrl={
-  (uint8_t*)keybd_report_data+0, /*data*/
-  1,     /*size*/
-  0,     /*shift*/
-  0,     /*count (only for array items)*/ 
-  0,     /*signed?*/ 
-  0,     /*min value read can return*/
-  1,     /*max value read can return*/
-  0,     /*min vale device can report*/
-  1,     /*max value device can report*/
-  1      /*resolution*/
+  (uint8_t*)keybd_report_data+0, /*数据*/
+  1,     /*位宽*/
+  0,     /*位移*/
+  0,     /*数量(仅用于数组项)*/ 
+  0,     /*是否有符号?*/ 
+  0,     /*读取可返回的最小值*/
+  1,     /*读取可返回的最大值*/
+  0,     /*设备可报告的最小值*/
+  1,     /*设备可报告的最大值*/
+  1      /*分辨率*/
 };
 static const HID_Report_ItemTypedef imp_0_lshift={
-  (uint8_t*)keybd_report_data+0, /*data*/
-  1,     /*size*/
-  1,     /*shift*/
-  0,     /*count (only for array items)*/  
-  0,     /*signed?*/ 
-  0,     /*min value read can return*/
-  1,     /*max value read can return*/
-  0,     /*min vale device can report*/
-  1,     /*max value device can report*/
-  1      /*resolution*/
+  (uint8_t*)keybd_report_data+0, /*数据*/
+  1,     /*位宽*/
+  1,     /*位移*/
+  0,     /*数量(仅用于数组项)*/  
+  0,     /*是否有符号?*/ 
+  0,     /*读取可返回的最小值*/
+  1,     /*读取可返回的最大值*/
+  0,     /*设备可报告的最小值*/
+  1,     /*设备可报告的最大值*/
+  1      /*分辨率*/
 };
 static const HID_Report_ItemTypedef imp_0_lalt={
-  (uint8_t*)keybd_report_data+0, /*data*/
-  1,     /*size*/
-  2,     /*shift*/
-  0,     /*count (only for array items)*/  
-  0,     /*signed?*/   
-  0,     /*min value read can return*/
-  1,     /*max value read can return*/
-  0,     /*min vale device can report*/
-  1,     /*max value device can report*/
-  1      /*resolution*/
+  (uint8_t*)keybd_report_data+0, /*数据*/
+  1,     /*位宽*/
+  2,     /*位移*/
+  0,     /*数量(仅用于数组项)*/  
+  0,     /*是否有符号?*/   
+  0,     /*读取可返回的最小值*/
+  1,     /*读取可返回的最大值*/
+  0,     /*设备可报告的最小值*/
+  1,     /*设备可报告的最大值*/
+  1      /*分辨率*/
 };
 static const HID_Report_ItemTypedef imp_0_lgui={
-  (uint8_t*)keybd_report_data+0, /*data*/
-  1,     /*size*/
-  3,     /*shift*/
-  0,     /*count (only for array items)*/  
-  0,     /*signed?*/
-  0,     /*min value read can return*/
-  1,     /*max value read can return*/
-  0,     /*min vale device can report*/
-  1,     /*max value device can report*/
-  1      /*resolution*/
+  (uint8_t*)keybd_report_data+0, /*数据*/
+  1,     /*位宽*/
+  3,     /*位移*/
+  0,     /*数量(仅用于数组项)*/  
+  0,     /*是否有符号?*/
+  0,     /*读取可返回的最小值*/
+  1,     /*读取可返回的最大值*/
+  0,     /*设备可报告的最小值*/
+  1,     /*设备可报告的最大值*/
+  1      /*分辨率*/
 };
 static const HID_Report_ItemTypedef imp_0_rctrl={
-  (uint8_t*)keybd_report_data+0, /*data*/
-  1,     /*size*/
-  4,     /*shift*/
-  0,     /*count (only for array items)*/  
-  0,     /*signed?*/
-  0,     /*min value read can return*/
-  1,     /*max value read can return*/
-  0,     /*min vale device can report*/
-  1,     /*max value device can report*/
-  1      /*resolution*/
+  (uint8_t*)keybd_report_data+0, /*数据*/
+  1,     /*位宽*/
+  4,     /*位移*/
+  0,     /*数量(仅用于数组项)*/  
+  0,     /*是否有符号?*/
+  0,     /*读取可返回的最小值*/
+  1,     /*读取可返回的最大值*/
+  0,     /*设备可报告的最小值*/
+  1,     /*设备可报告的最大值*/
+  1      /*分辨率*/
 };
 static const HID_Report_ItemTypedef imp_0_rshift={
-  (uint8_t*)keybd_report_data+0, /*data*/
-  1,     /*size*/
-  5,     /*shift*/
-  0,     /*count (only for array items)*/  
-  0,     /*signed?*/
-  0,     /*min value read can return*/
-  1,     /*max value read can return*/
-  0,     /*min vale device can report*/
-  1,     /*max value device can report*/
-  1      /*resolution*/
+  (uint8_t*)keybd_report_data+0, /*数据*/
+  1,     /*位宽*/
+  5,     /*位移*/
+  0,     /*数量(仅用于数组项)*/  
+  0,     /*是否有符号?*/
+  0,     /*读取可返回的最小值*/
+  1,     /*读取可返回的最大值*/
+  0,     /*设备可报告的最小值*/
+  1,     /*设备可报告的最大值*/
+  1      /*分辨率*/
 };
 static const HID_Report_ItemTypedef imp_0_ralt={
-  (uint8_t*)keybd_report_data+0, /*data*/
-  1,     /*size*/
-  6,     /*shift*/
-  0,     /*count (only for array items)*/  
-  0,     /*signed?*/
-  0,     /*min value read can return*/
-  1,     /*max value read can return*/
-  0,     /*min vale device can report*/
-  1,     /*max value device can report*/
-  1      /*resolution*/
+  (uint8_t*)keybd_report_data+0, /*数据*/
+  1,     /*位宽*/
+  6,     /*位移*/
+  0,     /*数量(仅用于数组项)*/  
+  0,     /*是否有符号?*/
+  0,     /*读取可返回的最小值*/
+  1,     /*读取可返回的最大值*/
+  0,     /*设备可报告的最小值*/
+  1,     /*设备可报告的最大值*/
+  1      /*分辨率*/
 };
 static const HID_Report_ItemTypedef imp_0_rgui={
-  (uint8_t*)keybd_report_data+0, /*data*/
-  1,     /*size*/
-  7,     /*shift*/
-  0,     /*count (only for array items)*/  
-  0,     /*signed?*/
-  0,     /*min value read can return*/
-  1,     /*max value read can return*/
-  0,     /*min vale device can report*/
-  1,     /*max value device can report*/
-  1      /*resolution*/
+  (uint8_t*)keybd_report_data+0, /*数据*/
+  1,     /*位宽*/
+  7,     /*位移*/
+  0,     /*数量(仅用于数组项)*/  
+  0,     /*是否有符号?*/
+  0,     /*读取可返回的最小值*/
+  1,     /*读取可返回的最大值*/
+  0,     /*设备可报告的最小值*/
+  1,     /*设备可报告的最大值*/
+  1      /*分辨率*/
 };
 
 static const HID_Report_ItemTypedef imp_0_key_array={
-  (uint8_t*)keybd_report_data+2, /*data*/
-  8,     /*size*/
-  0,     /*shift*/
-  6,     /*count (only for array items)*/
-  0,     /*signed?*/  
-  0,     /*min value read can return*/
-  101,   /*max value read can return*/
-  0,     /*min vale device can report*/
-  101,   /*max value device can report*/
-  1      /*resolution*/
+  (uint8_t*)keybd_report_data+2, /*数据*/
+  8,     /*位宽*/
+  0,     /*位移*/
+  6,     /*数量(仅用于数组项)*/
+  0,     /*是否有符号?*/  
+  0,     /*读取可返回的最小值*/
+  101,   /*读取可返回的最大值*/
+  0,     /*设备可报告的最小值*/
+  101,   /*设备可报告的最大值*/
+  1      /*分辨率*/
 };
 
 #ifdef QWERTY_KEYBOARD
@@ -307,10 +312,10 @@ static  const  uint8_t  HID_KEYBRD_Codes[] = {
 };
 
 /**
-  * @brief  USBH_HID_KeybdInit 
-  *         The function init the HID keyboard.
-  * @param  phost: Host handle
-  * @retval USBH Status
+  * @brief  USBH_HID_KeybdInit
+  *         初始化 HID 键盘。
+  * @param  phost: 主机句柄
+  * @retval USBH 状态
   */
 USBH_StatusTypeDef USBH_HID_KeybdInit(USBH_HandleTypeDef *phost)
 {
@@ -339,10 +344,10 @@ USBH_StatusTypeDef USBH_HID_KeybdInit(USBH_HandleTypeDef *phost)
 }
 
 /**
-  * @brief  USBH_HID_GetKeybdInfo 
-  *         The function return keyboard information.
-  * @param  phost: Host handle
-  * @retval keyboard information
+  * @brief  USBH_HID_GetKeybdInfo
+  *         返回键盘信息。
+  * @param  phost: 主机句柄
+  * @retval 键盘信息结构体指针
   */
 HID_KEYBD_Info_TypeDef *USBH_HID_GetKeybdInfo(USBH_HandleTypeDef *phost)
 {
@@ -357,10 +362,10 @@ HID_KEYBD_Info_TypeDef *USBH_HID_GetKeybdInfo(USBH_HandleTypeDef *phost)
 }
 
 /**
-  * @brief  USBH_HID_KeybdDecode 
-  *         The function decode keyboard data.
-  * @param  phost: Host handle
-  * @retval USBH Status
+  * @brief  USBH_HID_KeybdDecode
+  *         解码键盘数据。
+  * @param  phost: 主机句柄
+  * @retval USBH 状态
   */
 static USBH_StatusTypeDef USBH_HID_KeybdDecode(USBH_HandleTypeDef *phost)
 {
@@ -371,7 +376,7 @@ static USBH_StatusTypeDef USBH_HID_KeybdDecode(USBH_HandleTypeDef *phost)
   {
     return USBH_FAIL;
   }
-  /*Fill report */
+  /*填充报告 */
   if(hid_fifo_read(&HID_Handle->fifo, &keybd_report_data, HID_Handle->length) ==  HID_Handle->length)
   {
     
@@ -395,11 +400,11 @@ static USBH_StatusTypeDef USBH_HID_KeybdDecode(USBH_HandleTypeDef *phost)
 }
 
 /**
-  * @brief  USBH_HID_GetASCIICode 
-  *         The function decode keyboard data into ASCII characters.
-  * @param  phost: Host handle
-  * @param  info: Keyboard information
-  * @retval ASCII code
+  * @brief  USBH_HID_GetASCIICode
+  *         将键盘数据解码为 ASCII 字符。
+  * @param  info: 键盘信息结构体指针
+  * @param  idx: 按键数组索引
+  * @retval ASCII 码
   */
 uint8_t USBH_HID_GetASCIICode(HID_KEYBD_Info_TypeDef *info, uint32_t idx)
 {

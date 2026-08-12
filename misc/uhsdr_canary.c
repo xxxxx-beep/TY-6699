@@ -2,11 +2,11 @@
 /************************************************************************************
  **                                                                                 **
  **                                        UHSDR                                    **
- **               a powerful firmware for STM32 based SDR transceivers              **
+ **               适用于基于 STM32 的 SDR 收发信机的强大固件                      **
  **                                                                                 **
  **---------------------------------------------------------------------------------**
  **                                                                                 **
- **  Licence:       GNU GPLv3                                                       **
+ **  许可:          GNU GPLv3                                                       **
  ************************************************************************************/
 #include <malloc.h>
 #include <string.h>
@@ -17,7 +17,8 @@ static const uint8_t canary_word[] = { 'D', 'O', ' ', 'G', 'N', 'U', ' ', 'G', '
 uint8_t* canary_word_ptr;
 
 /**
- * this has to be called after all dynamic memory allocation has happened
+ * @brief 创建金丝雀(canary)字
+ * 必须在所有动态内存分配完成之后调用
  */
 void Canary_Create( void )
 {
@@ -27,17 +28,21 @@ void Canary_Create( void )
 }
 
 /**
- * Check if the canary was not destroyed (i.e. no additional allocation has happened and/or some code went wild.
+ * @brief 检查金丝雀字是否未被破坏(即没有发生额外的内存分配,并且/或者没有代码越界写内存)
  *
- * this has to be called after all dynamic memory allocation has happened AND Canary_Create has been called
+ * 必须在所有动态内存分配完成之后,且 Canary_Create 已被调用之后调用
  *
- * @return true if the previously written canary is still found in its location
+ * @return 如果先前写入的金丝雀字仍在其原位置找到,则返回 true
  */
 bool Canary_IsIntact( void )
 {
     return memcmp ( canary_word_ptr, canary_word, sizeof(canary_word) ) == 0;
 }
 
+/**
+ * @brief 获取金丝雀字所在内存地址
+ * @return 指向金丝雀字的指针
+ */
 uint8_t* Canary_GetAddr( void )
 {
     return canary_word_ptr;

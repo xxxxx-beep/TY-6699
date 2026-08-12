@@ -2,14 +2,14 @@
 /************************************************************************************
  **                                                                                 **
  **                                        UHSDR                                    **
- **               a powerful firmware for STM32 based SDR transceivers              **
+ **               一款功能强大的、面向基于 STM32 的 SDR 收发信机的固件              **
  **                                                                                 **
  **---------------------------------------------------------------------------------**
  **                                                                                 **
- **  File name:                                                                     **
- **  Description:                                                                   **
- **  Last Modified:                                                                 **
- **  Licence:		GNU GPLv3                                                      **
+ **  文件名:                                                                        **
+ **  描述:                                                                          **
+ **  最后修改时间:                                                                  **
+ **  许可证:		GNU GPLv3                                                       **
  ************************************************************************************/
 
 #ifndef __HW_SI570
@@ -17,10 +17,17 @@
 
 #include "osc_interface.h"
 
+/** @brief 初始化 Si570 振荡器：通过 I2C 读取寄存器、计算并验证启动频率，检测成功后注册全局振荡器接口 */
 void 	Si570_Init(void);
 
-// non-critical device information reading
+// 非关键设备信息读取
+/** @brief 获取 Si570 的启动频率（单位：MHz）
+ *  @return 启动频率值（浮点，单位 MHz）
+ */
 float32_t   Si570_GetStartupFrequency(void);
+/** @brief 获取 Si570 的 I2C 总线地址
+ *  @return I2C 地址字节
+ */
 uint8_t     Si570_GetI2CAddress(void);
 
 #endif

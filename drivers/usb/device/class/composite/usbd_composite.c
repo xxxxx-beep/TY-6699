@@ -4,7 +4,7 @@
  * @author  DB4PLE
  * @version V1.0.0
  * @date    11-December-2015
- * @brief   This file provides the composite core functions.
+ * @brief   本文件提供复合设备（Composite）类的核心功能函数。
  *
  *
  ******************************************************************************
@@ -12,22 +12,22 @@
  *
  * <h2><center>&copy; COPYRIGHT 2015 STMicroelectronics</center></h2>
  *
- * Licensed under MCD-ST Liberty SW License Agreement V2, (the "License");
- * You may not use this file except in compliance with the License.
- * You may obtain a copy of the License at:
+ * 本软件依据 MCD-ST Liberty 软件许可协议 V2（以下简称"许可"）授权；
+ * 除非遵守许可条款，否则不得使用本文件。
+ * 可在以下地址获取许可副本：
  *
  *        http://www.st.com/software_license_agreement_liberty_v2
  *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * 除非适用法律要求或书面同意，本软件按"原样"分发，
+ * 不附带任何明示或暗示的保证或条件，
+ * 包括但不限于适销性、特定用途适用性及不侵权的保证。
+ * 有关许可项下的具体权限与限制，
+ * 请参见许可协议。
  *
  ******************************************************************************
  */
 
-/* Includes ------------------------------------------------------------------*/
+/* 包含头文件 ------------------------------------------------------------------*/
 #include <drivers/usb/device/class/composite/usbd_composite.h>
 #include "usbd_desc.h"
 #include "usbd_ctlreq.h"
@@ -40,7 +40,7 @@
 
 
 /** @defgroup USBD_COMP
- * @brief usbd core module
+ * @brief USB 设备核心模块
  * @{
  */
 
@@ -132,7 +132,7 @@ USBD_ClassTypeDef  USBD_COMP =
 
 USBD_COMP_ItfTypeDef USBD_COMP_fops_FS;
 
-/* USB Standard Device Descriptor */
+/* USB 标准设备描述符 */
 __ALIGN_BEGIN static uint8_t USBD_COMP_DeviceQualifierDesc[USB_LEN_DEV_QUALIFIER_DESC] __ALIGN_END=
 {
         USB_LEN_DEV_QUALIFIER_DESC,
@@ -157,18 +157,28 @@ __ALIGN_BEGIN static uint8_t USBD_COMP_DeviceQualifierDesc[USB_LEN_DEV_QUALIFIER
 
 /**
  * @brief  USBD_COMP_Init
- *         Initialize the AUDIO interface
- * @param  pdev: device instance
- * @param  cfgidx: Configuration index
- * @retval status
+ *         初始化复合设备的所有子类接口
+ * @param  pdev: 设备实例句柄
+ * @param  cfgidx: 配置索引
+ * @retval 状态
  */
 
 
+/**
+ * @brief  切换到指定子类的运行上下文（恢复该子类的类数据与用户数据指针）
+ * @param  pdev: 设备实例句柄
+ * @param  class: 指向子类信息结构体的指针
+ */
 static inline void switchToClass(USBD_HandleTypeDef *pdev,USBD_ClassCompInfo* class)
 {
     pdev->pClassData = class->classData;
     pdev->pUserData = class->userData;
 }
+/**
+ * @brief  保存指定子类的运行上下文（保存该子类的类数据与用户数据指针）
+ * @param  pdev: 设备实例句柄
+ * @param  class: 指向子类信息结构体的指针
+ */
 static inline void saveClass(USBD_HandleTypeDef *pdev,USBD_ClassCompInfo* class)
 {
     class->classData = pdev->pClassData;
@@ -191,11 +201,11 @@ static uint8_t  USBD_COMP_Init (USBD_HandleTypeDef *pdev,
 }
 
 /**
- * @brief  USBD_COMP_Init
- *         DeInitialize the AUDIO layer
- * @param  pdev: device instance
- * @param  cfgidx: Configuration index
- * @retval status
+ * @brief  USBD_COMP_DeInit
+ *         去初始化复合设备的所有子类
+ * @param  pdev: 设备实例句柄
+ * @param  cfgidx: 配置索引
+ * @retval 状态
  */
 static uint8_t  USBD_COMP_DeInit (USBD_HandleTypeDef *pdev,
         uint8_t cfgidx)
@@ -212,11 +222,10 @@ static uint8_t  USBD_COMP_DeInit (USBD_HandleTypeDef *pdev,
 }
 
 /**
- * @brief  USBD_COMP_Setup
- *         Handle the AUDIO specific requests
- * @param  pdev: instance
- * @param  req: usb requests
- * @retval status
+ * @brief  USBD_COMP_FindDescriptor
+ *         在配置描述符中查找指定类型的描述符
+ * @param  desc_type: 要查找的描述符类型
+ * @retval 指向所找到描述符的指针，未找到时返回 NULL
  */
 
 static uint8_t* USBD_COMP_FindDescriptor(uint8_t desc_type)
@@ -237,6 +246,13 @@ static uint8_t* USBD_COMP_FindDescriptor(uint8_t desc_type)
     return retval;
 }
 
+/**
+ * @brief  USBD_COMP_Setup
+ *         处理复合设备类的特定请求
+ * @param  pdev: 设备实例句柄
+ * @param  req: USB 控制请求
+ * @retval 状态
+ */
 static uint8_t  USBD_COMP_Setup (USBD_HandleTypeDef *pdev,
         USBD_SetupReqTypedef *req)
 {
@@ -309,7 +325,7 @@ static uint8_t  USBD_COMP_Setup (USBD_HandleTypeDef *pdev,
             }
             else
             {
-                /* Call the error management function (command will be nacked */
+                /* 调用错误处理函数（该命令将被 NACK 应答） */
                 USBD_CtlError (pdev, req);
             }
             break;
@@ -325,10 +341,9 @@ static uint8_t  USBD_COMP_Setup (USBD_HandleTypeDef *pdev,
 
 /**
  * @brief  USBD_COMP_GetCfgDesc
- *         return configuration descriptor
- * @param  speed : current device speed
- * @param  length : pointer data length
- * @retval pointer to descriptor buffer
+ *         返回配置描述符
+ * @param  length: 指向数据长度的指针
+ * @retval 指向描述符缓冲区的指针
  */
 static uint8_t  *USBD_COMP_GetCfgDesc (uint16_t *length)
 {
@@ -339,10 +354,10 @@ static uint8_t  *USBD_COMP_GetCfgDesc (uint16_t *length)
 
 /**
  * @brief  USBD_COMP_DataIn
- *         handle data IN Stage
- * @param  pdev: device instance
- * @param  epnum: endpoint index
- * @retval status
+ *         处理数据 IN 阶段
+ * @param  pdev: 设备实例句柄
+ * @param  epnum: 端点编号
+ * @retval 状态
  */
 static uint8_t  USBD_COMP_DataIn (USBD_HandleTypeDef *pdev,
         uint8_t epnum)
@@ -366,9 +381,9 @@ static uint8_t  USBD_COMP_DataIn (USBD_HandleTypeDef *pdev,
 
 /**
  * @brief  USBD_COMP_EP0_RxReady
- *         handle EP0 Rx Ready event
- * @param  pdev: device instance
- * @retval status
+ *         处理 EP0 接收就绪事件
+ * @param  pdev: 设备实例句柄
+ * @retval 状态
  */
 static uint8_t  USBD_COMP_EP0_RxReady (USBD_HandleTypeDef *pdev)
 {
@@ -389,9 +404,9 @@ static uint8_t  USBD_COMP_EP0_RxReady (USBD_HandleTypeDef *pdev)
 }
 /**
  * @brief  USBD_COMP_EP0_TxReady
- *         handle EP0 TRx Ready event
- * @param  pdev: device instance
- * @retval status
+ *         处理 EP0 发送就绪事件
+ * @param  pdev: 设备实例句柄
+ * @retval 状态
  */
 static uint8_t  USBD_COMP_EP0_TxReady (USBD_HandleTypeDef *pdev)
 {
@@ -412,9 +427,9 @@ static uint8_t  USBD_COMP_EP0_TxReady (USBD_HandleTypeDef *pdev)
 }
 /**
  * @brief  USBD_COMP_SOF
- *         handle SOF event
- * @param  pdev: device instance
- * @retval status
+ *         处理 SOF（帧起始）事件
+ * @param  pdev: 设备实例句柄
+ * @retval 状态
  */
 static uint8_t  USBD_COMP_SOF (USBD_HandleTypeDef *pdev)
 {
@@ -437,10 +452,10 @@ static uint8_t  USBD_COMP_SOF (USBD_HandleTypeDef *pdev)
 
 /**
  * @brief  USBD_COMP_IsoINIncomplete
- *         handle data ISO IN Incomplete event
- * @param  pdev: device instance
- * @param  epnum: endpoint index
- * @retval status
+ *         处理等时 IN 传输未完成事件
+ * @param  pdev: 设备实例句柄
+ * @param  epnum: 端点编号
+ * @retval 状态
  */
 static uint8_t  USBD_COMP_IsoINIncomplete (USBD_HandleTypeDef *pdev, uint8_t epnum)
 {
@@ -461,10 +476,10 @@ static uint8_t  USBD_COMP_IsoINIncomplete (USBD_HandleTypeDef *pdev, uint8_t epn
 }
 /**
  * @brief  USBD_COMP_IsoOutIncomplete
- *         handle data ISO OUT Incomplete event
- * @param  pdev: device instance
- * @param  epnum: endpoint index
- * @retval status
+ *         处理等时 OUT 传输未完成事件
+ * @param  pdev: 设备实例句柄
+ * @param  epnum: 端点编号
+ * @retval 状态
  */
 static uint8_t  USBD_COMP_IsoOutIncomplete (USBD_HandleTypeDef *pdev, uint8_t epnum)
 {
@@ -485,10 +500,10 @@ static uint8_t  USBD_COMP_IsoOutIncomplete (USBD_HandleTypeDef *pdev, uint8_t ep
 }
 /**
  * @brief  USBD_COMP_DataOut
- *         handle data OUT Stage
- * @param  pdev: device instance
- * @param  epnum: endpoint index
- * @retval status
+ *         处理数据 OUT 阶段
+ * @param  pdev: 设备实例句柄
+ * @param  epnum: 端点编号
+ * @retval 状态
  */
 static uint8_t  USBD_COMP_DataOut (USBD_HandleTypeDef *pdev,
         uint8_t epnum)
@@ -513,10 +528,10 @@ static uint8_t  USBD_COMP_DataOut (USBD_HandleTypeDef *pdev,
 
 
 /**
- * @brief  DeviceQualifierDescriptor
- *         return Device Qualifier descriptor
- * @param  length : pointer data length
- * @retval pointer to descriptor buffer
+ * @brief  USBD_COMP_GetDeviceQualifierDesc
+ *         返回设备限定描述符
+ * @param  length: 指向数据长度的指针
+ * @retval 指向描述符缓冲区的指针
  */
 static uint8_t  *USBD_COMP_GetDeviceQualifierDesc (uint16_t *length)
 {
@@ -526,8 +541,10 @@ static uint8_t  *USBD_COMP_GetDeviceQualifierDesc (uint16_t *length)
 
 /**
  * @brief  USBD_COMP_RegisterInterface
- * @param  fops: Audio interface callback
- * @retval status
+ *         注册复合设备接口回调
+ * @param  pdev: 设备实例句柄
+ * @param  fops: 复合设备接口回调结构体指针
+ * @retval 状态
  */
 uint8_t  USBD_COMP_RegisterInterface  (USBD_HandleTypeDef   *pdev,
         USBD_COMP_ItfTypeDef *fops)

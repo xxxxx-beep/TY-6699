@@ -15,8 +15,9 @@
 #include <stdlib.h>
 #include <assert.h>
 #include "ui_spectrum.h"
+#include "uhsdr_types.h"
 #include "ui_lcd_hy28.h"
-// For spectrum display struct
+// 频谱显示结构体
 #include "audio_driver.h"
 #include "ui_driver.h"
 #include "ui_menu.h"
@@ -43,16 +44,19 @@ typedef struct
 
 SpectrumAreas_t slayout;
 
-// full area =      x[const]=58,                y[const]= 128,                          w[const]= 262,                  h[const]=94
-// draw area =      x[const]=full_area.x +2,    y[const]=full_area.y + 2,               w[const]=full_area.w - (2 + 2), h[const]=full_area.h - (2 + 2)
-// title area =     x[const]=draw_area.x,       y[const]=draw_area.y,                   w[const]=draw_area.w,           h[var]=big?0:16
-// scope area =     x[const]=draw_area.x,       y[var]=title_area.y+title_area.h,       w[const]=draw_area.w,           h[var]=scope_disabled?0:(draw_area.h - title_area.h - graticule_area.h)/(wfall_disabled?1:2)
-// graticule area = x[const]=draw_area.x,       y[var]=scope_area.y+scope_area.h,       w[const]=draw_area.w,           h[const]=16
-// wfall area =     x[const]=draw_area.x,       y[var]=graticule_area.y + graticule.h,  w[const]=draw_area.w,           h[var]=wfall_disabled?0:(draw_area.h - title_area.h - graticule_area.h)/(scope_disabled?1:2)
+// 全区域 =      x[const]=58,                y[const]= 128,                          w[const]= 262,                  h[const]=94
+// 绘图区 =      x[const]=full_area.x +2,    y[const]=full_area.y + 2,               w[const]=full_area.w - (2 + 2), h[const]=full_area.h - (2 + 2)
+// 标题区 =     x[const]=draw_area.x,       y[const]=draw_area.y,                   w[const]=draw_area.w,           h[var]=big?0:16
+// 示波器区 =     x[const]=draw_area.x,       y[var]=title_area.y+title_area.h,       w[const]=draw_area.w,           h[var]=scope_disabled?0:(draw_area.h - title_area.h - graticule_area.h)/(wfall_disabled?1:2)
+// 刻度区 = x[const]=draw_area.x,       y[var]=scope_area.y+scope_area.h,       w[const]=draw_area.w,           h[const]=16
+// 瀑布图区 =     x[const]=draw_area.x,       y[var]=graticule_area.y + graticule.h,  w[const]=draw_area.w,           h[var]=wfall_disabled?0:(draw_area.h - title_area.h - graticule_area.h)/(scope_disabled?1:2)
 
 /*
  * @brief Implements the full calculation of coordinates for a variable sized spectrum display
  * This algorithm can also be used to calculate the layout statically offline (we don't do this yet).
+ */
+/**
+ * @brief UiSpectrum_CalculateLayout：执行频谱显示相关操作。
  */
 void UiSpectrum_CalculateLayout(const bool is_big, const UiArea_t* full_ptr, const uint16_t padding)
 {
@@ -71,7 +75,7 @@ void UiSpectrum_CalculateLayout(const bool is_big, const UiArea_t* full_ptr, con
     slayout.title.x = slayout.draw.x;
     slayout.title.y = slayout.draw.y;
     slayout.title.w = slayout.draw.w;
-    slayout.title.h = is_big?0:16; // hide title if big
+    slayout.title.h = is_big?0:16; // 大屏模式隐藏标题
 
     slayout.graticule.x = slayout.draw.x;
     slayout.graticule.w = slayout.draw.w;
@@ -92,7 +96,10 @@ void UiSpectrum_CalculateLayout(const bool is_big, const UiArea_t* full_ptr, con
     slayout.wfall.h = slayout.draw.y+slayout.draw.h-slayout.wfall.y;
 }
 
-//sets graticule position according to control bits (to default for particular case)
+// 根据控制位将刻度线设置到相应情形的默认位置
+/**
+ * @brief UiSpectrum_ResetSpectrum：执行频谱显示相关操作。
+ */
 void UiSpectrum_ResetSpectrum()
 {
 	switch(ts.flags1&(FLAGS1_SCOPE_ENABLED | FLAGS1_WFALL_ENABLED))
@@ -110,11 +117,14 @@ void UiSpectrum_ResetSpectrum()
 		break;
 	}
 }
+/**
+ * @brief UiSprectrum_CheckNewGraticulePos：执行频谱显示相关操作。
+ */
 uint16_t UiSprectrum_CheckNewGraticulePos(uint16_t new_y)
 {
 	if((new_y<sd.Slayout->draw.y))
 	{
-		new_y=sd.Slayout->draw.y+sd.Slayout->draw.h/2-sd.Slayout->graticule.h/2;		//the default setting for graticule location if invalid value detected (first powerup issue)
+        new_y=sd.Slayout->draw.y+sd.Slayout->draw.h/2-sd.Slayout->graticule.h/2;        // 检测到无效值时使用的默认刻度位置（首次上电问题）
 	}
 	if((new_y<sd.Slayout->draw.y+MinimumScopeSize))
 	{
@@ -172,8 +182,8 @@ const pos_spectrum_display_t pos_spectrum_set[] =
 
 
 
-// in single resolution case we can set both of the to const, then the compiler will optimize
-// it all memory access to the data away and the code is as performant as with all constant coordinates.
+// 单分辨率情况下可将两者设为常量，编译器会优化
+// 消除对数据的内存访问，性能等同于使用全常量坐标。
 // const pos_spectrum_display_t* pos_spectrum = &pos_spectrum_set[0];
 // const disp_resolution_t disp_resolution;
 const pos_spectrum_display_t* pos_spectrum = &pos_spectrum_set[0];
@@ -182,13 +192,13 @@ const pos_spectrum_display_t* pos_spectrum = &pos_spectrum_set[0];
 
 
 // ------------------------------------------------
-// Spectrum display public
+// 频谱显示公共数据
 SpectrumDisplay  __MCHF_SPECIALMEM       sd;
 // this data structure is now located in the Core Connected Memory of the STM32F4
 // this is highly hardware specific code. This data structure nicely fills the 64k with roughly 60k.
 // If this data structure is being changed,  be aware of the 64k limit. See linker script arm-gcc-link.ld
 //
-// scaling factors for the various dB/division settings
+// 各种 dB/刻度设置的缩放因子
 //
 #define DB_SCALING_5                        63.2456     // 5dB/division scaling
 #define DB_SCALING_7                        42.1637     // 7.5dB/division scaling
@@ -209,7 +219,7 @@ typedef struct
 /*
 static const scope_scaling_info_t scope_scaling_factors[SCOPE_SCALE_NUM+1] =
 {
-        // scaling factors for the various dB/division settings
+        // 各种 dB/刻度设置的缩放因子
         { 0,                        "Waterfall      " }, // just a small trick, the scope will never use scaling index 0
         { DB_SCALING_5,             "SC(5dB/div)    " },
         { DB_SCALING_7,             "SC(7.5dB/div)  " },
@@ -224,7 +234,7 @@ static const scope_scaling_info_t scope_scaling_factors[SCOPE_SCALE_NUM+1] =
 
 static const scope_scaling_info_t scope_scaling_factors[SCOPE_SCALE_NUM+1] =
 {
-        // scaling factors for the various dB/division settings
+        // 各种 dB/刻度设置的缩放因子
         { 0,                        "Waterfall  " }, // just a small trick, the scope will never use scaling index 0
         { DB_SCALING_5,             "(5dB/div)  " },
         { DB_SCALING_7,             "(7.5dB/div)" },
@@ -239,8 +249,11 @@ static const scope_scaling_info_t scope_scaling_factors[SCOPE_SCALE_NUM+1] =
 static void     UiSpectrum_DrawFrequencyBar();
 static void		UiSpectrum_CalculateDBm();
 
-// FIXME: This is partially application logic and should be moved to UI and/or radio management
-// instead of monitoring change, changes should trigger update of spectrum configuration (from pull to push)
+// FIXME：此处部分属于应用逻辑，应移至 UI 和/或无线电管理模块。
+// 不应轮询变化，而应由变化触发频谱配置更新（从拉取改为推送）。
+/**
+ * @brief UiSpectrum_UpdateSpectrumPixelParameters：执行频谱显示相关操作。
+ */
 static void UiSpectrum_UpdateSpectrumPixelParameters()
 {
     static uint16_t old_magnify = 0xFF;
@@ -256,7 +269,7 @@ static void UiSpectrum_UpdateSpectrumPixelParameters()
     if (sd.magnify != old_magnify || force_update)
     {
         old_magnify = sd.magnify;
-        sd.hz_per_pixel = IQ_SAMPLE_RATE_F/((1 << sd.magnify) * slayout.scope.w);     // magnify mode is on
+        sd.hz_per_pixel = IQ_SAMPLE_RATE_F/((1 << sd.magnify) * slayout.scope.w);     // 放大模式已启用
         force_update = true;
     }
 
@@ -265,13 +278,13 @@ static void UiSpectrum_UpdateSpectrumPixelParameters()
         old_iq_freq_mode = ts.iq_freq_mode;
         force_update = true;
 
-        if(!sd.magnify)     // is magnify mode on?
+        if(!sd.magnify)     // 是否启用放大模式？
         {
-            sd.rx_carrier_pos = slayout.scope.w/2 - 0.5 - (AudioDriver_GetTranslateFreq()/sd.hz_per_pixel);
+            sd.rx_carrier_pos = (float32_t)(slayout.scope.w)/2 - 0.5 - (AudioDriver_GetTranslateFreq()/sd.hz_per_pixel);
         }
-        else        // magnify mode is on
+        else        // 放大模式已启用
         {
-            sd.rx_carrier_pos = slayout.scope.w/2 -0.5;                                // line is always in center in "magnify" mode
+            sd.rx_carrier_pos = (float32_t)(slayout.scope.w)/2 -0.5;                                // 放大模式下线条始终位于中央
         }
     }
     bool cur_lsb = RadioManagement_LSBActive(ts.dmod_mode);
@@ -286,7 +299,7 @@ static void UiSpectrum_UpdateSpectrumPixelParameters()
 
         float32_t tx_vfo_offset = ((float32_t)(((int32_t)RadioManagement_GetTXDialFrequency() - (int32_t)RadioManagement_GetRXDialFrequency())))/sd.hz_per_pixel;
 
-        // FIXME: DOES NOT WORK PROPERLY IN SPLIT MODE
+        // FIXME：分离模式下工作不正常
         sd.marker_num_prev = sd.marker_num;
         float32_t mode_marker_offset[SPECTRUM_MAX_MARKER];
         switch(ts.dmod_mode)
@@ -309,7 +322,7 @@ static void UiSpectrum_UpdateSpectrumPixelParameters()
                 break;
 #endif
             case DigitalMode_RTTY:
-                mode_marker[0] = 915; // Mark Frequency
+                mode_marker[0] = 915; // 标记频率
                 mode_marker[1] = mode_marker[0] + rtty_shifts[rtty_ctrl_config.shift_idx].value;
                 sd.marker_num = 2;
                 break;
@@ -342,7 +355,7 @@ static void UiSpectrum_UpdateSpectrumPixelParameters()
         for (uint16_t idx = sd.marker_num; idx < SPECTRUM_MAX_MARKER; idx++)
         {
         	sd.marker_offset[idx] = 0;
-        	sd.marker_pos[idx] = slayout.scope.w; // this is an invalid position out of screen
+        	sd.marker_pos[idx] = slayout.scope.w; // 无效位置，位于屏幕外
         }
 
         force_update = false;
@@ -370,6 +383,9 @@ static void UiSpectrum_UpdateSpectrumPixelParameters()
 			0.187912223,0.185518832,0.183137304,0.180767729,0.178410196,0.176064795,0.173731614,0.17141074,0.169102262,0.166806267,0.16452284,0.162252069,0.159994038,0.157748834,0.15551654,0.153297242,0.151091022,0.148897964,0.146718151,0.144551664,0.142398586,0.140258998,0.138132981,0.136020614,0.133921978,0.131837151,0.129766213,0.127709241,0.125666312,0.123637505,0.121622896,0.11962256,0.117636572,0.115665009,0.113707945,0.111765452,0.109837605,0.107924475,0.106026136,0.104142659,0.102274115,0.100420575,0.098582108,0.096758783,0.09495067,0.093157837,0.091380351,0.089618279,0.087871689,0.086140645,0.084425213,0.082725458,0.081041443,0.079373234,0.077720891,0.076084478,0.074464057,0.072859688,0.071271432,0.069699349,0.068143498,0.066603939,0.065080728,0.063573924,0.062083583,0.060609762,0.059152516,0.0577119,0.056287968,0.054880775,0.053490372,0.052116814,0.050760151,0.049420435,0.048097716,0.046792044,0.045503469,0.044232039,0.042977801,0.041740804,0.040521094,0.039318717,0.038133718,0.036966142,0.035816033,0.034683435,0.03356839,0.03247094,0.031391127,0.030328991,0.029284572,0.028257911,0.027249045,0.026258012,0.025284851,0.024329597,0.023392287,0.022472956,0.021571639,0.020688369,0.019823181,0.018976107,0.018147178,0.017336426,0.016543882,0.015769575,0.015013535,0.01427579,0.013556368,0.012855296,0.012172601,0.011508308,0.010862443,0.010235029,0.009626091,0.009035651,0.008463732,0.007910355,0.007375542,0.006859311,0.006361684,0.005882678,0.005422311,0.004980602,0.004557566,0.00415322,0.003767578,0.003400657,0.003052468,0.002723026,0.002412342,0.002120429,0.001847298,0.001592958,0.00135742,0.001140693,0.000942783,0.0007637,0.00060345,0.000462038,0.00033947,0.000235751,0.000150885,8.48748E-05,3.77227E-05,9.43077E-06,0};
 #endif
 
+/**
+ * @brief UiSpectrum_FFTWindowFunction：执行频谱显示相关操作。
+ */
 static void UiSpectrum_FFTWindowFunction(char mode)
 {
 
@@ -440,20 +456,23 @@ static void UiSpectrum_FFTWindowFunction(char mode)
 
 }
 
+/**
+ * @brief UiSpectrum_SpectrumTopBar_GetText：执行频谱显示相关操作。
+ */
 static void UiSpectrum_SpectrumTopBar_GetText(char* wfbartext)
 {
 
-    if(is_waterfallmode() && is_scopemode())           // dual waterfall
+    if(is_waterfallmode() && is_scopemode())           // 双瀑布图
     {
         sprintf(wfbartext,"Dual%s < Magnify %2ux >",scope_scaling_factors[ts.spectrum_db_scale].label, (1<<sd.magnify));
     }
-    else if(is_waterfallmode())           //waterfall
+    else if(is_waterfallmode())           // 瀑布图
     {
-        sprintf(wfbartext,"  %s   < Magnify %2ux >",scope_scaling_factors[0].label, (1<<sd.magnify));	// a small trick, we use the empty location of index 0 in the table
+        sprintf(wfbartext,"  %s   < Magnify %2ux >",scope_scaling_factors[0].label, (1<<sd.magnify));	// 小技巧：使用表中索引 0 的空位置
     }
-    else                                                // scope
+    else                                                // 示波器
     {
-        sprintf(wfbartext," SC %s < Magnify %2ux >",scope_scaling_factors[ts.spectrum_db_scale].label, (1<<sd.magnify));	// a small trick, we use the empty location of index 0 in the table
+        sprintf(wfbartext," SC %s < Magnify %2ux >",scope_scaling_factors[ts.spectrum_db_scale].label, (1<<sd.magnify));	// 小技巧：使用表中索引 0 的空位置
     }
 
 
@@ -462,31 +481,34 @@ static void UiSpectrum_SpectrumTopBar_GetText(char* wfbartext)
 /**
  * tells us if x is on a vertical grid line. Called for all slayout.scope.w lines
  */
+/**
+ * @brief UiSpectrum_Draw_XposIsOnVertGrid：执行频谱显示相关操作。
+ */
 static bool UiSpectrum_Draw_XposIsOnVertGrid(const uint16_t x)
 {
     bool repaint_v_grid = false;
 
 #if 0
     int k;
-    // Enumerate all saved x positions
+    // 枚举所有保存的 x 位置
     for(k = 0; k < 7; k++)
     {
-        // Exit on match
+        // 匹配后退出
         if(x == sd.vert_grid_id[k])
         {
             repaint_v_grid = true;
             break;
-            // leave loop, found match
+            // 已找到匹配项，退出循环
         }
         else if (sd.vert_grid_id[k]>x)
         {
-            // leave loop, no need to look further, we passed the area where x could have hit a vertical grid line.
-            // assume low to high order in sd.vert_grid_id
+            // 已越过 x 可能命中的垂直网格区域，无需继续查找。
+            // 假定 sd.vert_grid_id 按从小到大排列
             break;
         }
     }
 #else
-    // this should be faster in case of power of 2 vert grid distance than the generic lookup code above
+    // 对于 2 的幂次垂直网格间距，这应更快 in case of power of 2 vert grid distance than the generic lookup code above
     // since the compiler should detect that module power 2 means just masking the higher bits
     // we have special check if we are on the rightmost pixel, this one is not a vertical line.
     return ((x + 1) % sd.vert_grid == 0) && (x != (slayout.scope.w - 1));
@@ -494,6 +516,9 @@ static bool UiSpectrum_Draw_XposIsOnVertGrid(const uint16_t x)
     return repaint_v_grid;
 }
 
+/**
+ * @brief UiSpectrum_DrawLine：执行频谱显示相关操作。
+ */
 static void UiSpectrum_DrawLine(uint16_t x, uint16_t y_pos_prev, uint16_t y_pos, uint16_t clr)
 {
 
@@ -512,9 +537,12 @@ static void UiSpectrum_DrawLine(uint16_t x, uint16_t y_pos_prev, uint16_t y_pos,
 
 }
 
+/**
+ * @brief UiSpectrum_ScopeStandard_UpdateVerticalDataLine：执行频谱显示相关操作。
+ */
 static void UiSpectrum_ScopeStandard_UpdateVerticalDataLine(uint16_t x, uint16_t y_old_pos, uint16_t y_new_pos, uint16_t clr_scope, uint16_t clr_bgr, bool is_carrier_line)
 {
-    // normal scope
+    // 普通示波器
     if(y_old_pos > y_new_pos)
     {
         // is old line going to be overwritten by new line, anyway?
@@ -524,10 +552,10 @@ static void UiSpectrum_ScopeStandard_UpdateVerticalDataLine(uint16_t x, uint16_t
     {
         // is old line is longer than the new line?
 
-        // repaint the vertical grid
+        // 重绘垂直网格
         bool repaint_v_grid = UiSpectrum_Draw_XposIsOnVertGrid(x - slayout.scope.x);
 
-        // we need to delete by overwriting with background color or grid color if we are on a vertical grid line
+        // 通过背景色或垂直网格色覆盖以擦除旧线
         uint16_t clr_bg =
                 is_carrier_line?
                         sd.scope_centre_grid_colour_active
@@ -553,11 +581,14 @@ static void UiSpectrum_ScopeStandard_UpdateVerticalDataLine(uint16_t x, uint16_t
     }
 }
 
+/**
+ * @brief UiSpectrum_CreateDrawArea：执行频谱显示相关操作。
+ */
 static void UiSpectrum_CreateDrawArea()
 {
 	//Since we have now highlighted spectrum, the grid is to be drawn in UiSpectrum_DrawScope().
-	//Here we only calculate positions of grid and write it to appropriate arrays
-	//Also the vertical grid array is used for frequency labels in freq ruler
+	// 此处仅计算网格位置并写入相应数组
+	// 垂直网格数组也用于频率标尺标签
     UiSpectrum_UpdateSpectrumPixelParameters();
     //const bool is_scope_light = (ts.flags1 & FLAGS1_SCOPE_LIGHT_ENABLE) != 0;
     // get grid colour of all but center line
@@ -566,7 +597,7 @@ static void UiSpectrum_CreateDrawArea()
     UiMenu_MapColors(ts.spectrum_centre_line_colour,NULL, &sd.scope_centre_grid_colour_active);
 
     // Clear screen where frequency information will be under graticule
-    UiLcdHy28_DrawFullRect(slayout.graticule.x, slayout.graticule.y, slayout.graticule.h, slayout.graticule.w, Black);    // Clear screen under spectrum scope by drawing a single, black block (faster with SPI!)
+    UiLcdHy28_DrawFullRect(slayout.graticule.x, slayout.graticule.y, slayout.graticule.h, slayout.graticule.w, Black);    // 绘制单个黑色块清除频谱区域（SPI 下更快！）
 
     //sd.wfall_DrawDirection=1;
 
@@ -615,24 +646,24 @@ static void UiSpectrum_CreateDrawArea()
 				0);
     }
 
-    // Horizontal grid lines
+    // 水平网格线
     sd.upper_horiz_gridline = slayout.scope.h / pos_spectrum->SCOPE_GRID_HORIZ;
 
     // array must be filled from higher to the y coordinates
     // the lookup code for a match counts on this.
     for(int i = 0; i < sd.upper_horiz_gridline; i++)
     {
-        // Save y position for grid draw and repaint
+        // 保存网格绘制和重绘所需的 y 坐标
         sd.horz_grid_id[i] = (slayout.scope.y + slayout.scope.h  - ((i+1) * pos_spectrum->SCOPE_GRID_HORIZ));
     }
 
-    // Vertical grid lines
+    // 垂直网格线
     // array must be filled from low to higher x coordinates
     // the lookup code for a match counts on this.
     sd.vert_grid = slayout.scope.w / pos_spectrum->SCOPE_GRID_VERT_COUNT;
     for(int i = 1; i < pos_spectrum->SCOPE_GRID_VERT_COUNT; i++)
     {
-        // Save x position for grid draw and repaint
+        // 保存网格绘制和重绘所需的 x 坐标
         sd.vert_grid_id[i - 1] = (i*sd.vert_grid - 1);
     }
 
@@ -666,10 +697,13 @@ static void UiSpectrum_CreateDrawArea()
     sd.old_right_filter_border_pos=slayout.scope.w+slayout.scope.x;
 }
 
+/**
+ * @brief UiSpectrum_Clear：执行频谱显示相关操作。
+ */
 void UiSpectrum_Clear()
 {
-    UiLcdHy28_DrawFullRect(slayout.full.x, slayout.full.y, slayout.full.h, slayout.full.w, Black);	// Clear screen under spectrum scope by drawing a single, black block (faster with SPI!)
-    ts.VirtualKeysShown_flag=false;	//if virtual keypad was shown, switch it off
+    UiLcdHy28_DrawFullRect(slayout.full.x, slayout.full.y, slayout.full.h, slayout.full.w, Black);	// 绘制单个黑色块清除频谱区域（SPI 下更快！）
+    ts.VirtualKeysShown_flag=false;	// 如果显示了虚拟键盘，则关闭它
 }
 
 // This version of "Draw Scope" is revised from the original in that it interleaves the erasure with the drawing
@@ -681,6 +715,9 @@ void UiSpectrum_Clear()
 //
 //  This should reduce the amount of CGRAM access - especially via SPI mode - to a minimum.
 
+/**
+ * @brief UiSpectrum_DrawScope：执行频谱显示相关操作。
+ */
 static void    UiSpectrum_DrawScope(uint16_t *old_pos, float32_t *fft_new)
 {
 
@@ -805,7 +842,7 @@ static void    UiSpectrum_DrawScope(uint16_t *old_pos, float32_t *fft_new)
             	}
 
 
-                // delete old line if previously inside screen limits
+                // 若旧线在屏幕范围内则删除
 
                 if(is_scope_light)
                 {
@@ -952,6 +989,9 @@ static void    UiSpectrum_DrawScope(uint16_t *old_pos, float32_t *fft_new)
 /**
  * @brief init data strctures for both "Scope Display" and "Waterfall" Display
  */
+/**
+ * @brief UiSpectrum_InitSpectrumDisplayData：执行频谱显示相关操作。
+ */
 static void UiSpectrum_InitSpectrumDisplayData()
 {
 	//init colour of markers
@@ -1088,17 +1128,23 @@ static void UiSpectrum_InitSpectrumDisplayData()
     sd.enabled		= 1;
 }
 
+/**
+ * @brief UiSpectrum_WaterfallClearData：执行频谱显示相关操作。
+ */
 void UiSpectrum_WaterfallClearData()
 {
-    // this assume sd.watefall being an array, not a pointer to one!
+    // 假定 sd.waterfall 是数组而非指针
     memset(sd.waterfall,0, sizeof(sd.waterfall));
     memset(sd.waterfall_frequencies,0,sizeof(sd.waterfall_frequencies));
 }
 
 
+/**
+ * @brief UiSpectrum_DrawWaterfall：执行频谱显示相关操作。
+ */
 static void UiSpectrum_DrawWaterfall()
 {
-    sd.wfall_line %= sd.wfall_size; // make sure that the circular buffer is clipped to the size of the display area
+    sd.wfall_line %= sd.wfall_size; // 确保环形缓冲区限制在显示区域大小内
 
     // Contrast:  100 = 1.00 multiply factor:  125 = multiply by 1.25 - "sd.wfall_contrast" already converted to 100=1.00
     arm_scale_f32(sd.FFT_Samples, sd.wfall_contrast, sd.FFT_Samples, sd.spec_len);
@@ -1255,10 +1301,13 @@ static void UiSpectrum_DrawWaterfall()
 
 }
 
+/**
+ * @brief UiSpectrum_ScaleFFTValue：执行频谱显示相关操作。
+ */
 static float32_t  UiSpectrum_ScaleFFTValue(const float32_t value, float32_t* min_p)
 {
-    float32_t sig = sd.display_offset + Math_log10f_fast(value) * sd.db_scale;     // take FFT data, do a log10 and multiply it to scale 10dB (fixed)
-    // apply "AGC", vertical "sliding" offset (or brightness for waterfall)
+    float32_t sig = sd.display_offset + Math_log10f_fast(value) * sd.db_scale;     // 对 FFT 数据取 log10 并乘以因子，缩放为固定 10dB
+    // 应用“AGC”垂直“滑动”偏移（瀑布图中表示亮度）
 
     if (sig < *min_p)
     {
@@ -1268,16 +1317,19 @@ static float32_t  UiSpectrum_ScaleFFTValue(const float32_t value, float32_t* min
     return  (sig < 1)? 1 : sig;
 }
 
+/**
+ * @brief UiSpectrum_ScaleFFT：执行频谱显示相关操作。
+ */
 static void UiSpectrum_ScaleFFT(float32_t dest[], float32_t source[], float32_t* min_p )
 {
-    // not an in-place algorithm
+    // 不是原地算法
     assert(dest != source);
 
     for(uint16_t i = 0; i < (sd.spec_len/2); i++)
     {
         dest[sd.spec_len - i - 1] = UiSpectrum_ScaleFFTValue(source[i + sd.spec_len/2], min_p);
-        // take FFT data, do a log10 and multiply it to scale 10dB (fixed)
-        // apply "AGC", vertical "sliding" offset (or brightness for waterfall)
+        // 对 FFT 数据取 log10 并乘以因子，缩放为固定 10dB
+        // 应用“AGC”垂直“滑动”偏移（瀑布图中表示亮度）
     }
 
 
@@ -1285,8 +1337,8 @@ static void UiSpectrum_ScaleFFT(float32_t dest[], float32_t source[], float32_t*
     {
         // build right half of spectrum data
         dest[sd.spec_len - i - 1] = UiSpectrum_ScaleFFTValue(source[i - sd.spec_len/2], min_p);
-        // take FFT data, do a log10 and multiply it to scale 10dB (fixed)
-        // apply "AGC", vertical "sliding" offset (or brightness for waterfall)
+        // 对 FFT 数据取 log10 并乘以因子，缩放为固定 10dB
+        // 应用“AGC”垂直“滑动”偏移（瀑布图中表示亮度）
     }
 
 }
@@ -1296,6 +1348,9 @@ static void UiSpectrum_ScaleFFT(float32_t dest[], float32_t source[], float32_t*
  * Please note, that there is no gain correction in this algorithm,
  * We rely on the gain correction taking place elsewhere!
  * required gain correction is (float32_t)to_len/(float32_t)from_len
+ */
+/**
+ * @brief UiSpectrum_ScaleFFT2SpectrumWidth：执行频谱显示相关操作。
  */
 static void UiSpectrum_ScaleFFT2SpectrumWidth(float32_t samples[], uint16_t from_len, uint16_t to_len)
 {
@@ -1346,6 +1401,9 @@ static void UiSpectrum_ScaleFFT2SpectrumWidth(float32_t samples[], uint16_t from
  * @briefs implement a staged calculation and drawing of the spectrum scope / waterfall
  * should not be called directly, go through UiSpectrum_Redraw which implements a rate limiter
  * it relies on the audio driver implementing the first stage of data collection.
+ */
+/**
+ * @brief UiSpectrum_RedrawSpectrum：执行频谱显示相关操作。
  */
 static void UiSpectrum_RedrawSpectrum()
 {
@@ -1524,6 +1582,9 @@ static void UiSpectrum_RedrawSpectrum()
 /**
  * @brief Initialize data and display for spectrum display
  */
+/**
+ * @brief UiSpectrum_Init：执行频谱显示相关操作。
+ */
 void UiSpectrum_Init()
 {
 
@@ -1569,6 +1630,9 @@ void UiSpectrum_Init()
 }
 /**
  * @brief Calculate parameters for display filter bar. This function is used also for spectrum BW highlight.
+ */
+/**
+ * @brief UiSpectrum_CalculateDisplayFilterBW：执行频谱显示相关操作。
  */
 void UiSpectrum_CalculateDisplayFilterBW(float32_t* width_pixel_, float32_t* left_filter_border_pos_)
 {
@@ -1618,6 +1682,9 @@ void UiSpectrum_CalculateDisplayFilterBW(float32_t* width_pixel_, float32_t* lef
 /**
  * @brief Show a small horizontal line below the spectrum to indicate the rx passband of the currently active filter
  */
+/**
+ * @brief UiSpectrum_DisplayFilterBW：执行频谱显示相关操作。
+ */
 void UiSpectrum_DisplayFilterBW()
 {
 
@@ -1642,6 +1709,9 @@ void UiSpectrum_DisplayFilterBW()
 
 /**
  * @brief Draw the frequency information on the frequency bar at the bottom of the spectrum scope based on the current frequency
+ */
+/**
+ * @brief UiSpectrum_DrawFrequencyBar：执行频谱显示相关操作。
  */
 static void UiSpectrum_DrawFrequencyBar()
 {
@@ -1678,7 +1748,7 @@ static void UiSpectrum_DrawFrequencyBar()
         }
         else if(sd.magnify == 5)
         {
-            freq_calc = roundf(freq_calc/50) / 20; // round graticule frequency to the nearest 50Hz
+            freq_calc = roundf(freq_calc/50) / 20; // 将刻度频率四舍五入到最近的 50Hz
         }
 
 
@@ -1712,7 +1782,7 @@ static void UiSpectrum_DrawFrequencyBar()
                 char *c;
                 if(sd.magnify < 3)
                 {
-                    snprintf(txt,16, "%02lu", ((uint32_t)(freq_calc+(idx*grat)))%100);   // build string for middle-left frequency (1khz precision)
+                    snprintf(txt,16, "%02lu", ((ulong)(freq_calc+(idx*grat)))%100);   // build string for middle-left frequency (1khz precision)
                     c = txt;  // point at 2nd character from the end
                 }
                 else
@@ -1743,9 +1813,12 @@ static void UiSpectrum_DrawFrequencyBar()
 
 
 
+/**
+ * @brief UiSpectrum_Redraw：执行频谱显示相关操作。
+ */
 void UiSpectrum_Redraw()
 {
-    // Only in RX mode and NOT while powering down or in menu mode or if displaying memory information
+    // 仅在接收模式且未关机、未处于菜单模式、未显示存储信息时
     if (
             (ts.txrx_mode == TRX_MODE_RX)
           //&& (ts.menu_mode == false)
@@ -1873,13 +1946,16 @@ void UiSpectrum_CwSnapDisplay (float32_t delta)
 }
 
 
+/**
+ * @brief UiSpectrum_CalculateSnap：执行频谱显示相关操作。
+ */
 void UiSpectrum_CalculateSnap(float32_t Lbin, float32_t Ubin, int posbin, float32_t bin_BW)
 {
-	// SNAP is used to estimate the frequency of a carrier and subsequently tune the Rx frequency to that carrier frequency
-	// At the moment (January 2018), it is usable in the following demodulation modes:
-	// AM & SAM
-	// CW -> a morse activity detector (built-in in the CW decoding algorithm) detects whenever a CW signal is present and allows
-	//       frequency estimation update ONLY when a carrier is present
+    // SNAP 用于估算载波频率，并随后将接收频率调谐到该载波。
+    // 当前可用于以下解调模式：
+    // AM 和 SAM
+    // CW——内置于 CW 解码算法中的莫尔斯活动检测器检测 CW 信号，
+    //       仅在存在载波时更新频率估算
 	// DIGIMODE -> BPSK
 	// DD4WH, Jan 2018
 	//
@@ -1987,6 +2063,9 @@ void UiSpectrum_CalculateSnap(float32_t Lbin, float32_t Ubin, int posbin, float3
 	}
 }
 
+/**
+ * @brief UiSpectrum_CalculateDBm：执行频谱显示相关操作。
+ */
 static void UiSpectrum_CalculateDBm()
 {
 
@@ -2124,7 +2203,7 @@ static void UiSpectrum_CalculateDBm()
 /*
 #ifdef X_USE_DISP_480_320_SPEC
 //Waterfall memory pointer allocation.
-//It sets memory pointer to Height/2 array located in CCM for f4 devices with low ram amount. For all rest allocates memory by calling malloc.
+// 对低 RAM 的 F4 设备将内存指针设为位于 CCM 的 Height/2 数组，其余情况通过 malloc 分配内存。
 void UiSpectrum_SetWaterfallMemoryPointer(uint16_t ramsize)
 {
 	if(ramsize<256)

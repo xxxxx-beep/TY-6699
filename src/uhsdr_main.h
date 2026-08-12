@@ -2,17 +2,17 @@
 /************************************************************************************
  **                                                                                 **
  **                                        UHSDR                                    **
- **               a powerful firmware for STM32 based SDR transceivers              **
+ **              基于 STM32 的 SDR 收发信机的功能强大的固件                         **
  **                                                                                 **
  **---------------------------------------------------------------------------------**
  **                                                                                 **
- **  File name:                                                                     **
- **  Description:                                                                   **
- **  Last Modified:                                                                 **
- **  Licence:		GNU GPLv3                                                      **
+ **  文件名:                                                                        **
+ **  描述:                                                                          **
+ **  最后修改:                                                                      **
+ **  许可:		GNU GPLv3                                                            **
  ************************************************************************************/
 
-/* Define to prevent recursive inclusion -------------------------------------*/
+/* 防止头文件被重复包含的定义 -------------------------------------*/
 #ifndef _MCHF_MAIN_H
 #define _MCHF_MAIN_H
 
@@ -23,13 +23,18 @@ extern "C" {
 #endif
 
 
+/**
+ * @brief mcHF 收发信机主入口,完成初始化并进入收发信机主循环
+ *
+ * @return 正常情况下不会返回;函数仅在极端情况下返回 0
+ */
 int mchfMain(void);
 
 #ifdef __cplusplus
 }
 #endif
 
-#endif  /* _MCHF_MAIN */
+#endif  /* _MCHF_MAIN 头文件保护宏 */
 
 
 

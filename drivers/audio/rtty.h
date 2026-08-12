@@ -53,8 +53,8 @@ typedef struct
     char* label;
 } rtty_speed_item_t;
 
-// TODO: Probably we should define just a few for the various value types and let
-// the id be an uint32_t
+/** 配置 RTTY 频移的项目标识符和标签。 */
+// TODO：也许我们应该仅为各种值类型定义少数几种类型，并让
 typedef struct
 {
     rtty_shift_t id;
@@ -65,20 +65,24 @@ typedef struct
 
 extern const rtty_speed_item_t rtty_speeds[RTTY_SPEED_NUM];
 extern const rtty_shift_item_t rtty_shifts[RTTY_SHIFT_NUM];
+/** 对数值应用加权平均更新。 */
 extern float32_t decayavg(float32_t average, float32_t input, int weight);
 
-// TODO: maybe this should be placed in the ui or radio management part
+// TODO：也许这应该放在 UI 或无线电管理部分
 typedef struct
 {
     rtty_shift_t shift_idx;
     rtty_speed_t speed_idx;
     rtty_stop_t stopbits_idx;
-    bool atc_disable; // should the automatic level control be turned off?
+    bool atc_disable; // 是否应关闭自动电平控制？
 }  rtty_ctrl_t;
 
 extern rtty_ctrl_t rtty_ctrl_config;
+/** 根据选定的输出采样率初始化 RTTY 调制解调器。 */
 void Rtty_Modem_Init(uint32_t output_sample_rate);
+/** 处理一个解调器输入采样。 */
 void Rtty_Demodulator_ProcessSample(float32_t sample);
+/** 生成一个调制器输出采样。 */
 int16_t Rtty_Modulator_GenSample(void);
 
 #endif

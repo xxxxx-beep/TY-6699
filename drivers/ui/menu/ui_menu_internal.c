@@ -10,11 +10,11 @@
 #include "ui_lcd_hy28.h" // for colors!
 #include <stdio.h>
 
-// we show MENUSIZE items at the same time to the user.
-// right now the render code uses this global variable since
-// only a single active menu is supported right now.
+// 同时向用户显示 MENUSIZE 个项目。
+// 当前渲染代码使用这个全局变量，因为
+// 目前仅支持一个活动菜单。
 
-//Because of dynamic resolution change we have to declare the maximum amount of items displayed at once for the highest option
+// 由于分辨率会动态变化，必须为最高选项声明一次最多显示的项目数
 MenuDisplaySlot menu[MAX_MENUSIZE];
 
 bool init_done = false;
@@ -206,7 +206,7 @@ static inline bool UiMenu_IsLastActiveItemInMenuGroup(const MenuDescriptor* here
 
     for (; lastActive != NULL && UiMenu_IsEnabled(lastActive) == false && lastActive != here; lastActive = UiMenu_GetPrevEntryInGroup(lastActive)  )
     {
-    	// we need to do nothing here
+        // 此处无需执行任何操作
     }
     return lastActive == here;
 }
@@ -221,9 +221,9 @@ static inline bool UiMenu_IsFirstInMenuGroup(const MenuDescriptor* here)
 
 
 // ===================== BEGIN MENU ITERATION STRATEGY =====================
-// this code implements a specific strategy to walk through a menu structure
+// 以下代码实现了遍历菜单结构的特定策略
 
-// Helper Functions
+// 辅助函数
 const MenuDescriptor* UiMenu_FindNextEntryInUpperLevel(const MenuDescriptor* here)
 {
     const MenuDescriptor* next = NULL, *focus = here;
@@ -231,8 +231,8 @@ const MenuDescriptor* UiMenu_FindNextEntryInUpperLevel(const MenuDescriptor* her
     {
         while(focus != NULL && next == NULL)
         {
-            // we have a parent group, we are member of a sub menu group,
-            // we need next entry in containing menu group, no matter if our menu group is folded or not
+            // 我们有一个父菜单组，当前条目属于子菜单组，
+            // 无论当前菜单组是否折叠，都需要获取包含菜单组中的下一个条目
             next = UiMenu_GetNextEntryInGroup(UiMenu_GetParentForEntry(focus));
             if (next == NULL)
             {
@@ -258,14 +258,14 @@ const MenuDescriptor* UiMenu_FindLastEntryInLowerLevel(const MenuDescriptor* her
 }
 
 
-// Main Strategy  Functions
+// 主要策略函数
 /*
- * Strategy: Provide a 'virtual' flat list of menu entries, list members are dynamically inserted/removed if menu groups are (un)folded.
- * External code navigates through only with next/prev operations.
+ * 策略：提供菜单条目的“虚拟”扁平列表；菜单组展开或折叠时，动态插入或移除列表成员。
+ * 外部代码仅通过 next/prev 操作进行导航。
  *
  */
 /*
- * @brief Get next menu entry. If a menu group is unfolded, next entry after menu group item is first item from menu group
+ * @brief 获取下一个菜单条目。若菜单组已展开，菜单组条目之后的下一个条目就是该组的第一个条目
  *
  */
 const MenuDescriptor* UiMenu_NextMenuEntry(const MenuDescriptor* here)
@@ -276,7 +276,7 @@ const MenuDescriptor* UiMenu_NextMenuEntry(const MenuDescriptor* here)
     {
         if (UiMenu_IsGroup(here))
         {
-            // is group entry
+            // 当前是菜单组条目
 
             if (UiMenu_GroupIsUnfolded(here))
             {
@@ -284,31 +284,30 @@ const MenuDescriptor* UiMenu_NextMenuEntry(const MenuDescriptor* here)
                 next = UiMenu_GroupGetFirst(group);
                 if (next == NULL)
                 {
-                    // this is an empty menu group, should not happen, does make  sense
-                    // but we handle this anyway
+                    // 这是一个空菜单组，理论上不应发生，
+                    // 但这里仍作相应处理
                     next = UiMenu_FindNextEntryInUpperLevel(here);
                 }
             }
             else
             {
-                // folded group, so we behave  like a normal entry
+                // 菜单组已折叠，因此按普通条目处理
                 next = UiMenu_GetNextEntryInGroup(here);
             }
         }
         if (next == NULL)
         {
-            // we are currently at a normal entry or a folded group or empty group (in this case these are treated as simple entries)
-            // only 3 cases possible:
-            //   - final entry of menu, fill next slot with blank entry, return false
-            //   - next entry is normal entry (group or entry, no difference), just use this one
-            //   - last entry in menu group, go up, and search for next entry in this parent menu (recursively).
+            // 当前位于普通条目、折叠菜单组或空菜单组（这些情况均按普通条目处理）
+            // 这里只有三种情况：
+            //   - 菜单最后一个条目：用空白条目填充下一个槽位并返回 false
+            //   - 下一个条目是普通条目（菜单组或条目无区别）：直接使用该条目
+            //   - 当前是菜单组最后一个条目：上移并在父菜单中递归查找下一个条目
 
             if (UiMenu_IsLastActiveItemInMenuGroup(here))
             {
-                // we need the parent menu in order to ask for the  entry after our
-                // menu group entry
-                // if we cannot find the parent group, we  are top level and the last menu entry
-                // so there is no further entry
+                // 需要父菜单，以便获取当前菜单组条目之后的条目
+                // 如果找不到父组，说明当前位于顶层且已是最后一个菜单条目，
+                // 因此不存在后续条目
                 next = UiMenu_FindNextEntryInUpperLevel(here);
             }
             else
@@ -322,7 +321,7 @@ const MenuDescriptor* UiMenu_NextMenuEntry(const MenuDescriptor* here)
 
 
 /*
- * @brief Get previous menu entry. If on first item of a menu group, show the last entry of the previous menu group/menu item
+ * @brief 获取上一个菜单条目。若当前位于菜单组第一个条目，则显示上一个菜单组的最后一个条目或上一个菜单项目
  *
  */
 const MenuDescriptor* UiMenu_PrevMenuEntry(const MenuDescriptor* here)
@@ -334,13 +333,13 @@ const MenuDescriptor* UiMenu_PrevMenuEntry(const MenuDescriptor* here)
     {
         if (UiMenu_IsFirstInMenuGroup(here))
         {
-            // we go up, get previous entry
-            // if first entry,  go one further level up, ...
-            //  if not first entry -> get prev entry
-            //     if normal entry or folded menu -> we are done
-            //     if unfolded menu_entry -> go to last entry
-            //           -> if normal entry or folded menu -> we are done
-            //           -> if unfolded menu entry -> go to last entry
+            // 上移一级并获取上一个条目
+            // 如果是第一个条目，则再上移一级……
+            // 若不是第一个条目，则获取上一个条目
+            //     若是普通条目或折叠菜单，则处理完成
+            //     若是展开的菜单条目，则获取最后一个条目
+            //           若是普通条目或折叠菜单，则处理完成
+            //           若是展开的菜单条目，则获取最后一个条目
             prev = UiMenu_GetParentForEntry(here);
         }
         else
@@ -375,7 +374,7 @@ bool UiMenu_FillSlotWithEntry(MenuDisplaySlot* here, const MenuDescriptor* entry
 // DISPLAY SPECIFIC CODE BEGIN
 void UiMenu_DisplayValue(const char* value,uint32_t clr,uint16_t pos)
 {
-    UiLcdHy28_PrintTextRight(ts.Layout->MENU_CURSOR_X - 4, ts.Layout->MENU_IND.y + (pos * 12), value, clr, Black, 0);       // yes, normal position
+    UiLcdHy28_PrintTextRight(ts.Layout->MENU_CURSOR_X - 4, ts.Layout->MENU_IND.y + (pos * 12), value, clr, Black, 0);       // 是，普通位置
 }
 static void UiMenu_DisplayLabel(const char* label,uint32_t clr,uint16_t pos)
 {
@@ -390,8 +389,8 @@ static void UiMenu_DisplayCursor(const char* label,uint32_t clr,uint16_t pos)
 
 void UiMenu_MoveCursor(uint32_t newpos)
 {
-    static uint32_t oldpos = 999;  // y position of option cursor, previous
-    if(oldpos != 999)         // was the position of a previous cursor stored?
+    static uint32_t oldpos = 999;  // 选项光标的旧 y 位置
+    if(oldpos != 999)         // 是否保存了先前光标的位置？
     {
         UiMenu_DisplayCursor(" ", Green, oldpos);
     }
@@ -419,23 +418,23 @@ static void UiMenu_UpdateHWInfoLines(uchar index, MenuProcessingMode_t mode, int
 static void UiMenu_UpdateLines(uint16_t select, MenuProcessingMode_t mode, int pos)
 {
     char options[32];
-    const char* txt_ptr = NULL; // if filled, we use this string for display, otherwise options
+    const char* txt_ptr = NULL; // 若已填充则使用此字符串显示，否则使用选项
     uint32_t clr = White;       // color used it display of adjusted options
 
-    int var; // holder for the menu item value change
+    int var; // 菜单项目值的变化量
 
 
-    if(mode == MENU_RENDER_ONLY)        // are we in update/display mode?
+    if(mode == MENU_RENDER_ONLY)        // 当前是否处于更新/显示模式？
     {
-        var = 0;        // prevent any change of variable
+        var = 0;        // 防止修改变量
     }
-    else                // this is "change" mode
+    else                // 这是“修改”模式
     {
-        var = ts.menu_var;      // change from encoder
-        ts.menu_var = 0;        // clear encoder change detect
+        var = ts.menu_var;      // 编码器产生的变化量
+        ts.menu_var = 0;        // 清除编码器变化检测值
     }
 
-    strcpy(options, "ERROR");   // pre-load to catch error condition
+    strcpy(options, "ERROR");   // 预先填入以捕获错误情况
 
     UiMenu_UpdateItem(select, mode, pos, var, options,&txt_ptr , &clr);
 
@@ -452,7 +451,7 @@ static void UiMenu_UpdateLines(uint16_t select, MenuProcessingMode_t mode, int p
 }
 
 /*
- * Render a menu entry on a given menu position
+ * 在指定菜单位置渲染菜单条目
  */
 void UiMenu_UpdateMenuEntry(const MenuDescriptor* entry, MenuProcessingMode_t mode, uint8_t pos)
 {
@@ -565,7 +564,7 @@ void UiMenu_DisplayInitSlotsBackwards(const MenuDescriptor* entry)
 }
 
 /*
- * @returns true if at least one slot was moved, false if no change done
+ * @returns 如果至少移动了一个槽位则返回 true，否则表示未发生变化
  */
 bool UiMenu_DisplayMoveSlotsBackwards(int16_t change)
 {
@@ -583,9 +582,9 @@ bool UiMenu_DisplayMoveSlotsBackwards(int16_t change)
         }
         else
         {
-            // we stop here, since no more previous elements.
-            // TODO: Decide if roll over, in this case we would have to get very last element and
-            // then continue from there.
+            // 到此停止，因为没有更多的上一个元素。
+            // TODO: 决定是否循环，此时应获取最后一个元素并
+            // 从那里继续。
             dist = 0;
             break;
         }
@@ -607,7 +606,7 @@ bool UiMenu_DisplayMoveSlotsBackwards(int16_t change)
     return retval;
 }
 /*
- * @returns true if at least one slot was moved, false if no change done
+ * @returns 如果至少移动了一个槽位则返回 true，否则表示未发生变化
  */
 bool UiMenu_DisplayMoveSlotsForward(int16_t change)
 {
@@ -615,8 +614,8 @@ bool UiMenu_DisplayMoveSlotsForward(int16_t change)
     int dist = (change % ts.Layout->MENUSIZE);
     int screens = change / ts.Layout->MENUSIZE;
     bool retval = false;
-    // first jump screens. we have to iterate through the menu structure one by one
-    // in order to respect fold/unfold state etc.
+    // 首先跳过若干屏幕。必须逐个遍历菜单结构
+    // 以遵守展开/折叠状态等规则。
     for (idx = 0; idx < screens; idx++)
     {
         const MenuDescriptor *next = UiMenu_NextMenuEntry(menu[ts.Layout->MENUSIZE-1].entryItem);
@@ -627,8 +626,8 @@ bool UiMenu_DisplayMoveSlotsForward(int16_t change)
         }
         else
         {
-            // stop here
-            // TODO: Rollover?
+            // 到此停止
+            // TODO: 循环？
             dist = 0;
             break;
         }
@@ -650,8 +649,8 @@ bool UiMenu_DisplayMoveSlotsForward(int16_t change)
 
 
 /*
- * @brief Display and change menu items
- * @param mode   0=show all, 1=update current item, 3=restore default setting for selected item
+ * @brief 显示并修改菜单项目
+ * @param mode   0=显示全部，1=更新当前项目，3=恢复所选项目的默认设置
  *
  */
 void UiMenu_RenderMenu(MenuProcessingMode_t mode)
@@ -680,7 +679,7 @@ void UiMenu_RenderMenu(MenuProcessingMode_t mode)
     case MENU_PROCESS_VALUE_SETDEFAULT:
     case MENU_PROCESS_VALUE_CHANGE:
     {
-        // wrapping to next screen (and from end to start and vice versa)
+        // 换到下一屏（并在末尾与开头之间双向循环）
         if (ts.menu_item >= ts.Layout->MENUSIZE)
         {
             if (UiMenu_RenderNextScreen() == false)
@@ -736,8 +735,8 @@ void UiMenu_RenderChangeItem(int16_t pot_diff)
     {
     	ts.menu_item++;
     }
-    ts.menu_var = 0;            // clear variable that is used to change a menu item
-    UiMenu_RenderMenu(MENU_PROCESS_VALUE_CHANGE);      // Update that menu item
+    ts.menu_var = 0;            // 清除用于修改菜单项目的变量
+    UiMenu_RenderMenu(MENU_PROCESS_VALUE_CHANGE);      // 更新该菜单项目
 }
 
 void UiMenu_RenderLastScreen()

@@ -1,4 +1,25 @@
 {
-    "cmake.sourceDirectory": "/wsl.localhost/Ubuntu-24.04/home/qq1991664032/mchf-eclipse",
+    // This workspace is intended to be opened through VS Code Remote - WSL.
+    // All paths below are resolved inside the WSL environment, not on Windows.
+    "cmake.sourceDirectory": "${workspaceFolder}",
+    "cmake.buildDirectory": "${workspaceFolder}/build",
+    "cmake.configurePreset": "f4-debug",
+    "cmake.buildPreset": "f4-debug",
+    "cmake.configureOnOpen": true,
+
+    // Use clangd for completion, diagnostics, navigation, and semantic
+    // highlighting. Disable the competing cpptools IntelliSense engine.
+    "C_Cpp.intelliSenseEngine": "disabled",
+    "clangd.arguments": [
+        "--compile-commands-dir=${workspaceFolder}/build",
+        "--background-index",
+        "--clang-tidy",
+        "--completion-style=detailed",
+        "--header-insertion=iwyu",
+        "--query-driver=${env:HOME}/.local/bin/arm-none-eabi-gcc,/usr/bin/arm-none-eabi-gcc,/usr/local/bin/arm-none-eabi-gcc"
+    ],
+
+    // Keep the existing Python setting, but make it independent of the host
+    // Windows username and installation paths.
     "python-envs.defaultEnvManager": "ms-python.python:system"
 }

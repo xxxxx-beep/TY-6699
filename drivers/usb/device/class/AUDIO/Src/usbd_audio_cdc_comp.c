@@ -4,39 +4,37 @@
   * @author  MCD Application Team
   * @version V2.4.2
   * @date    11-December-2015
-  * @brief   This file provides the Audio core functions.
+  * @brief   本文件提供音频核心功能。
   *
   * @verbatim
   *      
   *          ===================================================================      
-  *                                AUDIO Class  Description
-  *          ===================================================================
- *           This driver manages the Audio Class 1.0 following the "USB Device Class Definition for
-  *           Audio Devices V1.0 Mar 18, 98".
-  *           This driver implements the following aspects of the specification:
-  *             - Device descriptor management
-  *             - Configuration descriptor management
-  *             - Standard AC Interface Descriptor management
-  *             - 1 Audio Streaming Interface (with single channel, PCM, Stereo mode)
-  *             - 1 Audio Streaming Endpoint
-  *             - 1 Audio Terminal Input (1 channel)
-  *             - Audio Class-Specific AC Interfaces
-  *             - Audio Class-Specific AS Interfaces
-  *             - AudioControl Requests: only SET_CUR and GET_CUR requests are supported (for Mute)
-  *             - Audio Feature Unit (limited to Mute control)
-  *             - Audio Synchronization type: Asynchronous
-  *             - Single fixed audio sampling rate (configurable in usbd_conf.h file)
-  *          The current audio class version supports the following audio features:
-  *             - Pulse Coded Modulation (PCM) format
-  *             - sampling rate: 48KHz. 
-  *             - Bit resolution: 16
-  *             - Number of channels: 2
-  *             - No volume control
-  *             - Mute/Unmute capability
-  *             - Asynchronous Endpoints 
+  *                                音频类说明
+  *           此驱动程序遵循《USB 设备类定义：音频设备 V1.0（1998 年 3 月 18 日）》实现音频类 1.0。
+  *           本驱动程序实现规范中的以下方面：
+  *             - 设备描述符管理
+  *             - 配置描述符管理
+  *             - 标准 AC 接口描述符管理
+  *             - 1 个音频流接口（单声道、PCM、立体声模式）
+  *             - 1 个音频流端点
+  *             - 1 个音频终端输入（1 个通道）
+  *             - 音频类专用 AC 接口
+  *             - 音频类专用 AS 接口
+  *             - 音频控制请求：仅支持 SET_CUR 和 GET_CUR 请求（用于静音）
+  *             - 音频特性单元（仅支持静音控制）
+  *             - 音频同步类型：异步
+  *             - 单一固定音频采样率（可在 usbd_conf.h 文件中配置）
+  *          当前音频类版本支持以下音频特性：
+  *             - 脉冲编码调制（PCM）格式
+  *             - 采样率：48KHz。
+  *             - 位分辨率：16
+  *             - 通道数：2
+  *             - 不支持音量控制
+  *             - 支持静音/取消静音
+  *             - 异步端点
   *          
-  * @note     In HS mode and when the DMA is used, all variables and data structures
-  *           dealing with the DMA during the transaction process should be 32-bit aligned.
+  * @note     在高速模式下使用 DMA 时，事务处理过程中涉及 DMA 的所有变量和数据结构
+  *           都应按 32 位对齐。
   *           
   *      
   *  @endverbatim
@@ -74,7 +72,7 @@
 
 
 /** @defgroup USBD_AUDIO 
-  * @brief usbd core module
+  * @brief usbd 核心模块
   * @{
   */ 
 
@@ -127,9 +125,9 @@
 #define AUDIO_REQ_GET_RES                             0x84
 
 
-// mcHF USB Config below
+// mcHF USB配置如下
 
-/* AudioFreq * DataSize (2 bytes) * NumChannels (Stereo: 2) */
+/* 音频频率 * 数据大小（2字节）* 通道数（立体声：2） */
 #define MCHF_AUDIO_OUT_PACKET                              (uint32_t)(((USBD_AUDIO_FREQ * USBD_AUDIO_OUT_CHANNELS * 2) /1000))
 
 
@@ -143,7 +141,7 @@
 
 
 #define OUT_PACKET_NUM                                   4
-/* Total size of the audio transfer buffer */
+/* 音频传输缓冲区的总大小 */
 #define TOTAL_OUT_BUF_SIZE                           ((uint32_t)(AUDIO_OUT_PACKET * OUT_PACKET_NUM))
 
 
@@ -151,37 +149,35 @@ uint8_t  IsocOutBuff [TOTAL_OUT_BUF_SIZE * 2];
 uint8_t* IsocOutWrPtr = IsocOutBuff;
 uint8_t* IsocOutRdPtr = IsocOutBuff;
 
+/**
+ * @brief 推进输出环形缓冲区并处理一个接收的数据包。
+ * @param pdev USB 设备实例。
+ * @param haudio 音频类状态。
+ * @param ops 音频接口回调。
+ */
 static void audio_out_packet(USBD_HandleTypeDef* pdev, USBD_AUDIO_HandleTypeDef   *haudio, USBD_AUDIO_ItfTypeDef *ops)
 {
-    // mchf_board_green_led(PlayFlag != 0);
-    // during init the first buffer part was already set up to receive data
-    // if we end up here, one chunk of data has arrived. Thats cool. And it is
-    // a good time to hand over the packet to the next layer.
-    // we do that now, since we can be sure that there is at least one packet of
-    // data.
-    // The buffer implementation is quite interesting, since it uses
-    // OUT_PACKET_NUM + 1 slots but allocates OUT_PACKET_NUM *  2 slots
-    // just to be on the save side I guess. Don't know which side this is, though.
-
-    /* If all available buffers have been consumed, stop playing */
+    /* 初始化期间已准备好第一个缓冲区段。数据包现已到达，将其传递到下一层。 */
+    /* 环形缓冲区使用 OUT_PACKET_NUM + 1 个逻辑槽位，并为安全起见分配两倍 OUT_PACKET_NUM 个槽位。 */
+    /* 所有可用缓冲区均已消耗时，停止播放 */
     if (IsocOutWrPtr >= (IsocOutBuff + (AUDIO_OUT_PACKET * OUT_PACKET_NUM)))
     {
-        /* All buffers are full: roll back */
+        /* 所有缓冲区已满：回绕 */
         IsocOutWrPtr = IsocOutBuff;
     }
     else
     {
-        /* Increment the buffer pointer */
+        /* 增加缓冲区指针 */
         IsocOutWrPtr += AUDIO_OUT_PACKET;
     }
 
-    /* Toggle the frame index */
+    /* 切换帧索引 */
     /*
     ((USB_OTG_CORE_HANDLE*)pdev)->dev.out_ep[epnum].even_odd_frame =
         (((USB_OTG_CORE_HANDLE*)pdev)->dev.out_ep[epnum].even_odd_frame)? 0:1;
 
 */
-    /* Prepare Out endpoint to receive next audio packet */
+    /* 准备输出端点以接收下一个音频数据包 */
    USBD_LL_PrepareReceive(pdev,
                      AUDIO_OUT_EP,
                      (uint8_t*)(IsocOutWrPtr),
@@ -190,37 +186,43 @@ static void audio_out_packet(USBD_HandleTypeDef* pdev, USBD_AUDIO_HandleTypeDef 
     if (haudio->PlayFlag)
     {
         haudio->PlayFlag = 5;
-        /* Start playing received packet */
+        /* 开始播放接收的数据包 */
         ops->AudioCmd(IsocOutRdPtr,
                 AUDIO_OUT_PACKET,
                 AUDIO_CMD_PLAY);
 
-        /* Increment the Buffer pointer or roll it back when all buffers all full */
+        /* 增加缓冲区指针；所有缓冲区已满时回绕 */
         if (IsocOutRdPtr >= (IsocOutBuff + (AUDIO_OUT_PACKET * OUT_PACKET_NUM)))
         {
-            /* Roll back to the start of buffer */
+            /* 回绕到缓冲区起始位置 */
             IsocOutRdPtr = IsocOutBuff;
         }
         else
         {
-            /* Increment to the next sub-buffer */
+            /* 增加到下一个子缓冲区 */
             IsocOutRdPtr += AUDIO_OUT_PACKET;
         }
     }
 
-    /* Increment the Buffer pointer or roll it back when all buffers are full */
+    /* 增加缓冲区指针；所有缓冲区已满时回绕 */
 
-    /* Trigger the start of streaming only when half buffer is full */
+    /* 仅当缓冲区达到一半容量时触发流启动 */
     if (haudio->PlayFlag == 0)
     {
         if (IsocOutWrPtr >= (IsocOutBuff + ((AUDIO_OUT_PACKET * OUT_PACKET_NUM) / 2)))
         {
-            /* Enable start of Streaming */
+            /* 启用流启动 */
             haudio->PlayFlag = 5;
         }
     }
 }
 
+/**
+ * @brief 准备输出流，并在倒计时结束时停止播放。
+ * @param pdev USB 设备实例。
+ * @param haudio 音频类状态。
+ * @param ops 音频接口回调。
+ */
 static void audio_out_packet_prepare(USBD_HandleTypeDef* pdev, USBD_AUDIO_HandleTypeDef   *haudio, USBD_AUDIO_ItfTypeDef *ops)
 {
     if (haudio->PlayFlag)
@@ -228,15 +230,15 @@ static void audio_out_packet_prepare(USBD_HandleTypeDef* pdev, USBD_AUDIO_Handle
         haudio->PlayFlag--;
         if (haudio->PlayFlag == 0)
         {
-            /* Pause the audio stream */
-            ops->AudioCmd(IsocOutBuff,   /* Samples buffer pointer */
-                    AUDIO_OUT_PACKET,          /* Number of samples in Bytes */
-                    AUDIO_CMD_PAUSE);          /* Command to be processed */
+            /* 暂停音频流 */
+            ops->AudioCmd(IsocOutBuff,   /* 样本缓冲区指针 */
+                    AUDIO_OUT_PACKET,          /* 以字节计的样本数 */
+                    AUDIO_CMD_PAUSE);          /* 要处理的命令 */
 
-            /* Stop entering play loop */
+            /* 停止进入播放循环 */
             haudio->PlayFlag = 0;
 
-            /* Reset buffer pointers */
+            /* 重置缓冲区指针 */
             IsocOutRdPtr = IsocOutBuff;
             IsocOutWrPtr = IsocOutBuff;
         }
@@ -246,19 +248,18 @@ static void audio_out_packet_prepare(USBD_HandleTypeDef* pdev, USBD_AUDIO_Handle
 
 
 
-// local stuff
+// 本地内容
 #define USB_AUDIO_IN_NUM_BUF 8
 #define USB_AUDIO_IN_PKT_SIZE   (AUDIO_IN_PACKET/2)
-// size in samples not size in bytes
+// 以样本计而非以字节计的大小
 #define USB_AUDIO_IN_BUF_SIZE (USB_AUDIO_IN_NUM_BUF * USB_AUDIO_IN_PKT_SIZE)
-
 
 
 
 static int16_t Silence[USB_AUDIO_IN_PKT_SIZE];
 
 typedef struct {
-    int16_t  buffer[USB_AUDIO_IN_BUF_SIZE]; //buffer for filtered PCM data from Recv.
+    int16_t  buffer[USB_AUDIO_IN_BUF_SIZE]; // 用于存放接收端滤波后的 PCM 数据。
     uint16_t buffer_tail;
     uint16_t buffer_head;
     uint16_t buffer_overflow;
@@ -266,19 +267,26 @@ typedef struct {
 
 static volatile audio_buffer_t in;
 
+/**
+ * @brief 向输入环形缓冲区追加一个 PCM 样本。
+ * @param sample PCM sample to append.
+ */
 void UsbdAudio_PutSample(int16_t sample)
 {
     in.buffer[in.buffer_head] = sample;
     in.buffer_head=  (in.buffer_head + 1) %USB_AUDIO_IN_BUF_SIZE;
-    // now test buffer full
+    // 检查输入缓冲区是否已满。
     if (in.buffer_head == in.buffer_tail)
     {
-        // ok. We loose data now, should never ever happen, but so what
-        // will cause minor distortion if only a few bytes.
+        // 丢弃数据可能导致轻微失真；正常情况下不应发生。
         in.buffer_overflow++;
     }
 }
 
+/**
+ * @brief 返回下一个完整的 PCM 输入数据包（如果可用）。
+ * @return Pointer to a packet, or NULL when insufficient samples are buffered.
+ */
 volatile int16_t* audio_in_buffer_next_pkt()
 {
     int16_t *retval;
@@ -295,16 +303,23 @@ volatile int16_t* audio_in_buffer_next_pkt()
     }
     return retval;
 }
+/**
+ * @brief 从环形缓冲区释放一个输入数据包。
+ * @param ptr Packet previously returned by audio_in_buffer_next_pkt().
+ */
 void audio_in_buffer_pop_pkt(int16_t* ptr)
 {
     if (ptr)
     {
-        // there was data and pkt has been used
-        // free  the space
+        // 数据可用且数据包已消费；释放其空间。
         in.buffer_tail = (in.buffer_tail+USB_AUDIO_IN_PKT_SIZE)%USB_AUDIO_IN_BUF_SIZE;
     }
 }
 
+/**
+ * @brief 使用 PCM 数据或静音填充 USB 输入端点 FIFO。
+ * @param pdev USB 设备实例。
+ */
 static void audio_in_fill_ep_fifo(void *pdev)
   {
       uint8_t *pkt = (uint8_t*)audio_in_buffer_next_pkt();
@@ -322,7 +337,7 @@ static void audio_in_fill_ep_fifo(void *pdev)
               fill_buffer = USB_AUDIO_IN_NUM_BUF/2 + 1;
           }
           fill_buffer--;
-          // transmit something if we do not have enough in buffer
+          // 输入缓冲区数据不足时发送静音。
           USBD_LL_Transmit(pdev,AUDIO_IN_EP, (uint8_t*)Silence, AUDIO_IN_PACKET);
       }
   }
@@ -408,7 +423,7 @@ USBD_ClassTypeDef  USBD_AUDIO =
   USBD_AUDIO_GetDeviceQualifierDesc,
 };
 
-/* USB Standard Device Descriptor */
+/* USB 标准设备描述符 */
 __ALIGN_BEGIN static uint8_t USBD_AUDIO_DeviceQualifierDesc[USB_LEN_DEV_QUALIFIER_DESC] __ALIGN_END=
 {
   USB_LEN_DEV_QUALIFIER_DESC,
@@ -445,20 +460,20 @@ static uint8_t  USBD_AUDIO_Init (USBD_HandleTypeDef *pdev,
 {
   USBD_AUDIO_HandleTypeDef   *haudio;
   
-  /* Open EP OUT */
+  /* 打开 OUT 端点 */
   USBD_LL_OpenEP(pdev,
                  AUDIO_OUT_EP,
                  USBD_EP_TYPE_ISOC,
                  AUDIO_OUT_PACKET);
 
-  /* Open EP IN */
+  /* 打开 IN 端点 */
   USBD_LL_OpenEP(pdev,
               AUDIO_IN_EP,
               USBD_EP_TYPE_ISOC,
               AUDIO_IN_PACKET);
 
   
-  /* Allocate Audio structure */
+  /* 分配音频结构 */
   pdev->pClassData = USBD_malloc(sizeof (USBD_AUDIO_HandleTypeDef));
   
   if(pdev->pClassData == NULL)
@@ -475,13 +490,13 @@ static uint8_t  USBD_AUDIO_Init (USBD_HandleTypeDef *pdev,
     haudio->rd_ptr = 0;  
     haudio->rd_enable = 0;
 #endif
-    /* Initialize the Audio output Hardware layer */
+    /* 初始化音频输出硬件层 */
     if (((USBD_AUDIO_ItfTypeDef *)pdev->pUserData)->Init(USBD_AUDIO_FREQ, AUDIO_DEFAULT_VOLUME, 0) != USBD_OK)
     {
       return USBD_FAIL;
     }
     
-    /* Prepare Out endpoint to receive 1st packet */ 
+    /* 准备输出端点以接收第一个数据包 */ 
     USBD_LL_PrepareReceive(pdev,
                            AUDIO_OUT_EP,
                            IsocOutBuff,
@@ -492,7 +507,7 @@ static uint8_t  USBD_AUDIO_Init (USBD_HandleTypeDef *pdev,
 
 /**
   * @brief  USBD_AUDIO_Init
-  *         DeInitialize the AUDIO layer
+  *         反初始化音频层
   * @param  pdev: device instance
   * @param  cfgidx: Configuration index
   * @retval status
@@ -501,15 +516,15 @@ static uint8_t  USBD_AUDIO_DeInit (USBD_HandleTypeDef *pdev,
                                  uint8_t cfgidx)
 {
   
-  /* Open EP OUT */
+  /* 打开 OUT 端点 */
   USBD_LL_CloseEP(pdev,
               AUDIO_OUT_EP);
 
-  /* Open EP OUT */
+  /* 打开 OUT 端点 */
   USBD_LL_CloseEP(pdev,
               AUDIO_IN_EP);
 
-  /* DeInit  physical Interface components */
+  /* 反初始化物理接口组件 */
   if(pdev->pClassData != NULL)
   {
    ((USBD_AUDIO_ItfTypeDef *)pdev->pUserData)->DeInit(0);
@@ -521,7 +536,7 @@ static uint8_t  USBD_AUDIO_DeInit (USBD_HandleTypeDef *pdev,
 
 /**
   * @brief  USBD_AUDIO_Setup
-  *         Handle the AUDIO specific requests
+  *         处理音频专用请求
   * @param  pdev: instance
   * @param  req: usb requests
   * @retval status
@@ -559,7 +574,7 @@ static uint8_t  USBD_AUDIO_Setup (USBD_HandleTypeDef *pdev,
     switch (req->bRequest)
     {
     case USB_REQ_GET_DESCRIPTOR:      
-        // handled at composite level
+        // 由复合设备层处理
       break;
       
     case USB_REQ_GET_INTERFACE :
@@ -588,7 +603,7 @@ static uint8_t  USBD_AUDIO_Setup (USBD_HandleTypeDef *pdev,
       }
       else
       {
-        /* Call the error management function (command will be nacked */
+        /* 调用错误管理函数（命令将被否定确认 */
         USBD_CtlError (pdev, req);
       }
       break;      
@@ -604,7 +619,7 @@ static uint8_t  USBD_AUDIO_Setup (USBD_HandleTypeDef *pdev,
 
 /**
   * @brief  USBD_AUDIO_GetCfgDesc 
-  *         return configuration descriptor
+  *         返回配置描述符
   * @param  speed : current device speed
   * @param  length : pointer data length
   * @retval pointer to descriptor buffer
@@ -618,7 +633,7 @@ static uint8_t  *USBD_AUDIO_GetCfgDesc (uint16_t *length)
 
 /**
   * @brief  USBD_AUDIO_DataIn
-  *         handle data IN Stage
+  *         处理数据 IN 阶段
   * @param  pdev: device instance
   * @param  epnum: endpoint index
   * @retval status
@@ -629,7 +644,7 @@ static uint8_t  USBD_AUDIO_DataIn (USBD_HandleTypeDef *pdev,
     uint8_t retval = USBD_OK;
     if (epnum == (AUDIO_IN_EP & 0x7f))
     {
-        USBD_LL_FlushEP(pdev,AUDIO_IN_EP); //very important!!!
+        USBD_LL_FlushEP(pdev,AUDIO_IN_EP); // 非常重要！！！
         audio_in_fill_ep_fifo(pdev);
     }
     return retval;
@@ -637,7 +652,7 @@ static uint8_t  USBD_AUDIO_DataIn (USBD_HandleTypeDef *pdev,
 
 /**
   * @brief  USBD_AUDIO_EP0_RxReady
-  *         handle EP0 Rx Ready event
+  *         处理 EP0 接收就绪事件
   * @param  pdev: device instance
   * @retval status
   */
@@ -676,18 +691,18 @@ static uint8_t  USBD_AUDIO_EP0_RxReady (USBD_HandleTypeDef *pdev)
 }
 /**
   * @brief  USBD_AUDIO_EP0_TxReady
-  *         handle EP0 TRx Ready event
+  *         处理 EP0 收发就绪事件
   * @param  pdev: device instance
   * @retval status
   */
 static uint8_t  USBD_AUDIO_EP0_TxReady (USBD_HandleTypeDef *pdev)
 {
-  /* Only OUT control data are processed */
+  /* 仅处理OUT控制数据 */
   return USBD_OK;
 }
 /**
   * @brief  USBD_AUDIO_SOF
-  *         handle SOF event
+  *         处理 SOF 事件
   * @param  pdev: device instance
   * @retval status
   */
@@ -697,7 +712,7 @@ static uint8_t  USBD_AUDIO_SOF (USBD_HandleTypeDef *pdev)
 
     if (haudio->SendFlag == 1)
     {
-        USBD_LL_FlushEP(pdev,AUDIO_IN_EP);//very important!!!
+        USBD_LL_FlushEP(pdev,AUDIO_IN_EP);// 非常重要！！！
         audio_in_fill_ep_fifo(pdev);
         haudio->SendFlag = 2;
     }
@@ -709,7 +724,7 @@ static uint8_t  USBD_AUDIO_SOF (USBD_HandleTypeDef *pdev)
 #if 0
 /**
   * @brief  USBD_AUDIO_SOF
-  *         handle SOF event
+  *         处理 SOF 事件
   * @param  pdev: device instance
   * @retval status
   */
@@ -768,7 +783,7 @@ void  USBD_AUDIO_Sync (USBD_HandleTypeDef *pdev, AUDIO_OffsetTypeDef offset)
 #endif
 /**
   * @brief  USBD_AUDIO_IsoINIncomplete
-  *         handle data ISO IN Incomplete event
+  *         处理 ISO IN 数据未完成事件
   * @param  pdev: device instance
   * @param  epnum: endpoint index
   * @retval status
@@ -780,7 +795,7 @@ static uint8_t  USBD_AUDIO_IsoINIncomplete (USBD_HandleTypeDef *pdev, uint8_t ep
 }
 /**
   * @brief  USBD_AUDIO_IsoOutIncomplete
-  *         handle data ISO OUT Incomplete event
+  *         处理 ISO OUT 数据未完成事件
   * @param  pdev: device instance
   * @param  epnum: endpoint index
   * @retval status
@@ -792,7 +807,7 @@ static uint8_t  USBD_AUDIO_IsoOutIncomplete (USBD_HandleTypeDef *pdev, uint8_t e
 }
 /**
   * @brief  USBD_AUDIO_DataOut
-  *         handle data OUT Stage
+  *         处理数据 OUT 阶段
   * @param  pdev: device instance
   * @param  epnum: endpoint index
   * @retval status
@@ -809,12 +824,12 @@ static uint8_t  USBD_AUDIO_DataOut (USBD_HandleTypeDef *pdev,
     audio_out_packet(pdev, haudio, (USBD_AUDIO_ItfTypeDef *)pdev->pUserData);
 
 #if 0
-    /* Increment the Buffer pointer or roll it back when all buffers are full */
+    /* 增加缓冲区指针；所有缓冲区已满时回绕 */
 
     haudio->wr_ptr += AUDIO_OUT_PACKET;
     
     if (haudio->wr_ptr == AUDIO_TOTAL_BUF_SIZE)
-    {/* All buffers are full: roll back */
+    {/* 所有缓冲区已满：回绕 */
       haudio->wr_ptr = 0;
       
       if(haudio->offset == AUDIO_OFFSET_UNKNOWN)
@@ -834,7 +849,7 @@ static uint8_t  USBD_AUDIO_DataOut (USBD_HandleTypeDef *pdev,
       }
     }
     
-    /* Prepare Out endpoint to receive next audio packet */
+    /* 准备输出端点以接收下一个音频数据包 */
     USBD_LL_PrepareReceive(pdev,
                            AUDIO_OUT_EP,
                            &haudio->buffer[haudio->wr_ptr], 
@@ -847,7 +862,7 @@ static uint8_t  USBD_AUDIO_DataOut (USBD_HandleTypeDef *pdev,
 
 /**
   * @brief  AUDIO_Req_GetCurrent
-  *         Handles the GET_CUR Audio control request.
+  *         处理 GET_CUR 音频控制请求。
   * @param  pdev: instance
   * @param  req: setup class request
   * @retval status
@@ -858,7 +873,7 @@ static void AUDIO_REQ_GetCurrent(USBD_HandleTypeDef *pdev, USBD_SetupReqTypedef 
   haudio = (USBD_AUDIO_HandleTypeDef*) pdev->pClassData;
   
   UsbAudioUnit *unit = &usbUnits[HIBYTE(req->wIndex) == AUDIO_OUT_STREAMING_CTRL?UnitVolumeTX:UnitVolumeRX];
-  // find the right unit by index
+  // 根据索引查找正确的单元
 
   memset(haudio->control.data, 0, 64);
   int16_t* word =(int16_t*) &haudio->control.data[0];
@@ -875,14 +890,14 @@ static void AUDIO_REQ_GetCurrent(USBD_HandleTypeDef *pdev, USBD_SetupReqTypedef 
       word[0] = unit->res;
       break;
   case AUDIO_REQ_GET_CUR:
-      // we load the current value from the application layer and convert it.
-      // not the most beautiful approach
+      // 从应用层读取当前值并进行转换。
+      // 这不是最理想的方法。
       unit->cur = (((int16_t)(*unit->ptr))-31)*0x100;
       word[0] = unit->cur;
       break;
   }
 
-  /* Send the current mute state */
+  /* 发送当前静音状态 */
   USBD_CtlSendData (pdev, 
                     haudio->control.data,
                     req->wLength);
@@ -890,7 +905,7 @@ static void AUDIO_REQ_GetCurrent(USBD_HandleTypeDef *pdev, USBD_SetupReqTypedef 
 
 /**
   * @brief  AUDIO_Req_SetCurrent
-  *         Handles the SET_CUR Audio control request.
+  *         处理 SET_CUR 音频控制请求。
   * @param  pdev: instance
   * @param  req: setup class request
   * @retval status
@@ -902,21 +917,21 @@ static void AUDIO_REQ_SetCurrent(USBD_HandleTypeDef *pdev, USBD_SetupReqTypedef 
   
   if (req->wLength)
   {
-    /* Prepare the reception of the buffer over EP0 */
+    /* 准备通过 EP0 接收缓冲区 */
     USBD_CtlPrepareRx (pdev,
                        haudio->control.data,                                  
                        req->wLength);    
     
-    haudio->control.cmd = AUDIO_REQ_SET_CUR;     /* Set the request value */
-    haudio->control.len = req->wLength;          /* Set the request data length */
-    haudio->control.unit = HIBYTE(req->wIndex);  /* Set the request target unit */
+    haudio->control.cmd = AUDIO_REQ_SET_CUR;     /* 设置请求值 */
+    haudio->control.len = req->wLength;          /* 设置请求数据长度 */
+    haudio->control.unit = HIBYTE(req->wIndex);  /* 设置请求目标单元 */
   }
 }
 
 
 /**
 * @brief  DeviceQualifierDescriptor 
-*         return Device Qualifier descriptor
+*         返回设备限定描述符
 * @param  length : pointer data length
 * @retval pointer to descriptor buffer
 */
@@ -928,7 +943,7 @@ static uint8_t  *USBD_AUDIO_GetDeviceQualifierDesc (uint16_t *length)
 
 /**
 * @brief  USBD_AUDIO_RegisterInterface
-* @param  fops: Audio interface callback
+* @param  fops: 音频接口回调
 * @retval status
 */
 uint8_t  USBD_AUDIO_RegisterInterface  (USBD_HandleTypeDef   *pdev, 

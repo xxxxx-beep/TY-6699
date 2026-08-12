@@ -15,10 +15,8 @@
 #include "arm_const_structs.h"
 #include "filters.h"
 
-// we cannot use a shared buffer structure with FreeDV,
-// because we need to filter with convolution and simultaneously
-// use FreeDV buffers, if we switch on digital voice mode FreeDV
-// user code
+// 不能与 FreeDV 共用缓冲区结构，因为卷积滤波与 FreeDV 缓冲区需要同时使用；
+// 切换到数字语音模式时，FreeDV 用户代码仍需使用这些缓冲区。
 
 #ifdef USE_CONVOLUTION
 __IO int32_t Sample_in_head = 0;
@@ -29,6 +27,11 @@ __IO int32_t Sample_out_tail = 0;
 Sample_Buffer* Sample_in_buffers[SAMPLE_BUFFER_FIFO_SIZE];
 Sample_Buffer* Sample_out_buffers[SAMPLE_BUFFER_FIFO_SIZE];
 
+/**
+ * @brief 查看输入采样缓冲区队首元素。
+ * @param c_ptr 输出队首缓冲区指针。
+ * @return 非空数据数量（0 或 1）。
+ */
 int Sample_in_buffer_peek(Sample_Buffer** c_ptr)
 {
     int ret = 0;
@@ -43,6 +46,11 @@ int Sample_in_buffer_peek(Sample_Buffer** c_ptr)
 }
 
 
+/**
+ * @brief 移除并返回输入采样缓冲区队首元素。
+ * @param c_ptr 输出被移除的缓冲区指针。
+ * @return 是否成功移除（0 或 1）。
+ */
 int Sample_in_buffer_remove(Sample_Buffer** c_ptr)
 {
     int ret = 0;
@@ -57,7 +65,12 @@ int Sample_in_buffer_remove(Sample_Buffer** c_ptr)
     return ret;
 }
 
-/* no room left in the buffer returns 0 */
+/* 缓冲区无剩余空间时返回 0 */
+/**
+ * @brief 向输入采样环形队列追加缓冲区。
+ * @param c 待追加的缓冲区。
+ * @return 队列未满时返回 1，否则返回 0。
+ */
 int Sample_in_buffer_add(NR_Buffer* c)
 {
     int ret = 0;
@@ -65,7 +78,7 @@ int Sample_in_buffer_add(NR_Buffer* c)
 
     if (next_head != Sample_in_tail)
     {
-        /* there is room */
+        /* 有可用空间 */
         Sample_in_buffers[Sample_in_head] = c;
         Sample_in_head = next_head;
         ret ++;
@@ -73,27 +86,42 @@ int Sample_in_buffer_add(NR_Buffer* c)
     return ret;
 }
 
+/**
+ * @brief 重置输入采样缓冲区队列。
+ */
 void Sample_in_buffer_reset()
 {
     Sample_in_tail = Sample_in_head;
 }
 
+/**
+ * @brief 获取输入队列中的数据数量。
+ * @return 当前数据数量。
+ */
 int8_t Sample_in_has_data()
 {
     int32_t len = Sample_in_head - Sample_in_tail;
     return len < 0?len+SAMPLE_BUFFER_FIFO_SIZE:len;
 }
 
+/**
+ * @brief 获取输入队列剩余空间。
+ * @return 可用槽位数量。
+ */
 int32_t Sample_in_has_room()
 {
-    // FIXME: Since we cannot completely fill the buffer
-    // we need to say full 1 element earlier
+    // FIXME: 由于环形缓冲区不能完全填满，必须提前一个元素报告已满
     return SAMPLE_BUFFER_FIFO_SIZE - 1 - Sample_in_has_data();
 }
 
 
 //*********Out Buffer handling
 
+/**
+ * @brief 查看输出采样缓冲区队首元素。
+ * @param c_ptr 输出队首缓冲区指针。
+ * @return 非空数据数量（0 或 1）。
+ */
 int Sample_out_buffer_peek(Sample_Buffer** c_ptr)
 {
     int ret = 0;
@@ -108,6 +136,11 @@ int Sample_out_buffer_peek(Sample_Buffer** c_ptr)
 }
 
 
+/**
+ * @brief 移除并返回输出采样缓冲区队首元素。
+ * @param c_ptr 输出被移除的缓冲区指针。
+ * @return 是否成功移除（0 或 1）。
+ */
 int Sample_out_buffer_remove(NR_Buffer** c_ptr)
 {
     int ret = 0;
@@ -122,7 +155,12 @@ int Sample_out_buffer_remove(NR_Buffer** c_ptr)
     return ret;
 }
 
-/* no room left in the buffer returns 0 */
+/* 缓冲区无剩余空间时返回 0 */
+/**
+ * @brief 向输出采样环形队列追加缓冲区。
+ * @param c 待追加的缓冲区。
+ * @return 队列未满时返回 1，否则返回 0。
+ */
 int Sample_out_buffer_add(Sample_Buffer* c)
 {
     int ret = 0;
@@ -130,7 +168,7 @@ int Sample_out_buffer_add(Sample_Buffer* c)
 
     if (next_head != Sample_out_tail)
     {
-        /* there is room */
+        /* 有可用空间 */
         Sample_out_buffers[Sample_out_head] = c;
         Sample_out_head = next_head;
         ret ++;
@@ -138,21 +176,31 @@ int Sample_out_buffer_add(Sample_Buffer* c)
     return ret;
 }
 
+/**
+ * @brief 重置输出采样缓冲区队列。
+ */
 void Sample_out_buffer_reset()
 {
     Sample_out_tail = Sample_out_head;
 }
 
+/**
+ * @brief 获取输出队列中的数据数量。
+ * @return 当前数据数量。
+ */
 int8_t Sample_out_has_data()
 {
     int32_t len = Sample_out_head - Sample_out_tail;
     return len < 0?len+SAMPLE_BUFFER_FIFO_SIZE:len;
 }
 
+/**
+ * @brief 获取输出队列剩余空间。
+ * @return 可用槽位数量。
+ */
 int32_t Sample_out_has_room()
 {
-    // FIXME: Since we cannot completely fill the buffer
-    // we need to say full 1 element earlier
+    // FIXME: 由于环形缓冲区不能完全填满，必须提前一个元素报告已满
     return SAMPLE_BUFFER_FIFO_SIZE - 1 - Sample_out_has_data();
 }
 #endif
@@ -162,14 +210,24 @@ int32_t Sample_out_has_room()
 static ConvolutionBuffers cob;
 ConvolutionBuffersShared cbs;
 
+/**
+ * @brief 计算分块卷积滤波器系数。
+ * @param N 系数长度。
+ * @param f_low 下截止频率。
+ * @param f_high 上截止频率。
+ * @param samplerate 采样率。
+ * @param wintype 窗函数类型。
+ * @param rtype 响应类型。
+ * @param scale 缩放因子。
+ */
 void AudioDriver_CalcConvolutionFilterCoeffs (int N, float32_t f_low, float32_t f_high, float32_t samplerate, int wintype, int rtype, float32_t scale)
 {
 	/****************************************************************
-	 *  Partitioned Convolution code adapted from wdsp library
-	 *  (c) by Warren Pratt under GNU GPLv3
+	 * 改编自 wdsp 库的分块卷积代码
+	 * (c) Warren Pratt，遵循 GNU GPLv3 许可
 	 ****************************************************************/
 
-	// TODO: how can I define an array with a function ???
+	// TODO: 如何定义包含函数的数组？
 	//float32_t *c_impulse = (float32_t *) malloc0 (N * sizeof (complex));
 	//float32_t c_impulse[CONVOLUTION_MAX_NO_OF_COEFFS * 2];
 	float32_t ft = (f_high - f_low) / (2.0 * samplerate);
@@ -241,17 +299,26 @@ void AudioDriver_CalcConvolutionFilterCoeffs (int N, float32_t f_low, float32_t 
 
 
 #ifdef USE_CONVOLUTION
+/**
+ * @brief 设置复数带通卷积滤波器。
+ * @param nc 卷积系数长度。
+ * @param f_low 下截止频率。
+ * @param f_high 上截止频率。
+ * @param samplerate 采样率。
+ * @param wintype 窗函数类型。
+ * @param gain 增益。
+ */
 void AudioDriver_SetConvolutionFilter (int nc, float32_t f_low, float32_t f_high, float32_t samplerate, int wintype, float32_t gain)
 {
 	/****************************************************************
-	 *  Partitioned Convolution code adapted from wdsp library
-	 *  (c) by Warren Pratt under GNU GPLv3
+	 * 改编自 wdsp 库的分块卷积代码
+	 * (c) Warren Pratt，遵循 GNU GPLv3 许可
 	 ****************************************************************/
 
   int i;
-  // this calculates the impulse response (=coefficients) of a complex bandpass filter
-  // it needs to be complex in order to allow for SSB demodulation
-  // this writes the calculated coeffs into the adb.impulse array
+  // 计算复数带通滤波器的脉冲响应（即系数）
+  // 必须使用复数形式以支持 SSB 解调
+  // 将计算出的系数写入 adb.impulse 数组
   AudioDriver_CalcConvolutionFilterCoeffs (nc, f_low, f_high, samplerate, wintype, 1, gain);
   cbs.buffidx = 0;
   for (i = 0; i < cbs.nfor; i++)
@@ -271,9 +338,9 @@ void AudioDriver_SetConvolutionFilter (int nc, float32_t f_low, float32_t f_high
     }
     //memcpy (&(a->maskgen[2 * a->size]), &(impulse[2 * a->size * i]), a->size * sizeof(complex));
 
-    // do FFT
+    // 执行 FFT
     arm_cfft_f32(&arm_cfft_sR_f32_len256, cbs.maskgen, 0, 1);
-    // take input from maskgen and put output into fmask
+    // 从 maskgen 读取输入并将输出写入 fmask
     for(int idx = 0; idx < cbs.size * 4; idx++)
     {
     	cob.fmask[i][idx] = cbs.maskgen[idx];
@@ -281,15 +348,18 @@ void AudioDriver_SetConvolutionFilter (int nc, float32_t f_low, float32_t f_high
 
     //fftw_execute (a->maskplan[i]);
   }
-  // after the loop is finished,  fmask[nfor][FFT_size * 2] is filled with the FFT outputs of the partitioned filter response
+  // 循环结束后，fmask[nfor][FFT_size * 2] 保存分块滤波器响应的 FFT 输出
 
 }
 #endif
 
 #ifdef USE_CONVOLUTION
+/**
+ * @brief 处理一个分块卷积音频块。
+ */
 void convolution_handle()
 {
-	// put everything that should happen, when 128 samples are ready, into this function
+	// 将 128 个采样就绪时需要执行的全部处理放入此函数
 	/****************************************************************
 	 *
 	 *  Partitioned Convolution code adapted from wdsp library
@@ -322,19 +392,19 @@ void convolution_handle()
 	            // <-      2 * cbs.size          -><-      2 * cbs.size          ->
 
 	            // FFT of fftin
-	            // output of FFT is copied into fftout[buffidx]
+	            // FFT 输出复制到 fftout[buffidx]
 	            // IQIQIQIQIQIQIQIQIQIQIQIQIQIQIQIQIQIQIQIQIQIQIQIQIQIQIQIQIQIQIQIQ
 	            // <-      2 * cbs.size          -><-      2 * cbs.size          ->
-	            // there are as many FFT output buffers as there are convolution blocks
+	            // FFT 输出缓冲区数量等于卷积块数量
 
-	            // Complex multiply / accumulate with all FFT outputs of nfor last rounds, see below :-) !
+	            // 将最近 nfor 轮的 FFT 输出执行复数乘加
 
-	            // inverse FFT of the accumulated complex multiply outputs
+	            // 执行逆 FFT of the accumulated complex multiply outputs
 	            // IQIQIQIQIQIQIQIQIQIQIQIQIQIQIQIQIQIQIQIQIQIQIQIQIQIQIQIQIQIQIQIQ
 	            // <-      2 * cbs.size          -><-      2 * cbs.size          ->
-	            // inverse FFT result is in accum
+	            // 执行逆 FFT result is in accum
 
-	            // discard first half of inverse FFT output and separate I & Q into separate buffers
+	            // 丢弃逆 FFT 输出的前半部分，并将 I/Q 分离到独立缓冲区
 	            // XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXIQIQIQIQIQIQIQIQIQIQIQIQIQIQIQIQ
 	            // <-      2 * cbs.size          -><-      2 * cbs.size          ->
 	            //
@@ -346,15 +416,15 @@ void convolution_handle()
 	            // q_buffer_convolution
 	            // QQQQQQQQQQQQQQQQ
 	            // <- cbs.size   ->
-	            // this is the filtered audio of Q
+	            // 这是 Q 路滤波音频
 
 	 /*
 	  * partitioned block overlap-and-save algorithm
 	  */
 	            	int fft_conv_size = cbs.size * 2;
 	                int i, j, k;
-	                // copy input buffer to right half of FFT input buffer
-	                // left half already contains data from last round
+	                // 将输入缓冲区复制到 FFT 输入缓冲区的右半部分
+	                // 左半部分已包含上一轮数据
 	                for(int idx=0; idx < cbs.size; idx++)
 	                {
 	                	cob.fftin[fft_conv_size + 2 * idx + 0] = cob.i_buffer_convolution[idx];
@@ -365,7 +435,7 @@ void convolution_handle()
 	                // fftout[nfor] --> changing output buffers !
 	                // FFT performed on fftin inplace
 	                arm_cfft_f32(&arm_cfft_sR_f32_len256, cob.fftin, 0, 1);
-	                // copy output from fftin into current fftout buffer
+	                // 将 fftin 输出复制到当前 fftout 缓冲区
 	                for (int idx = 0; idx < fft_conv_size * 2; idx++)
 	                {
 	                	cob.fftout[cbs.buffidx][idx] = cob.fftin[idx];
@@ -373,7 +443,7 @@ void convolution_handle()
 	                //fftw_execute (a->pcfor[a->buffidx]);
 
 	                k = cbs.buffidx;
-	                // fill the array accum with zeros
+	                // 将 accum 数组清零
 	                for (int idx = 0; idx < fft_conv_size * 2; idx++)
 	                {
 	                	cob.accum[idx] = 0;
@@ -407,26 +477,26 @@ void convolution_handle()
 	                	cbs.buffidx = 0;
 	                }
 	                // a->buffidx = (a->buffidx + 1) & a->idxmask;
-	                // inverse FFT
+	                // 执行逆 FFT
 	                // input: accum
 	                // audio is in right half of the output buffer accum
 	                arm_cfft_f32(&arm_cfft_sR_f32_len256, cob.accum, 1, 1);
 	                // fftw_execute (a->crev);
-	                // copy FFT input buffer to left half of FFT input buffer for next round
-	                // --> overlap 50%
+	                // 将 FFT 输入缓冲区复制到左半部分，供下一轮使用
+	                // --> 50% 重叠
 	                for(int idx=0; idx < cbs.size; idx++)
 	                {
 	                	cob.fftin[2 * idx + 0] = cob.fftin[fft_conv_size + 2 * idx + 0];
 	                	cob.fftin[2 * idx + 1] = cob.fftin[fft_conv_size + 2 * idx + 1];
 	                }
 	                //memcpy (a->fftin, &(a->fftin[2 * a->size]), a->size * sizeof(complex));
-	                // copy I & Q inverse FFT results (from second half of accum) to adb.i_buffer_convolution and adb.q_buffer_convolution
+	                // 将 I/Q 逆 FFT 结果（accum 的后半部分）复制到对应缓冲区
 	                for(int idx = 0; idx < cbs.size; idx++)
 	                {
 	                	cob.i_buffer_convolution[idx] = cob.accum[fft_conv_size + 2 * idx + 0];
 	                	cob.q_buffer_convolution[idx] = cob.accum[fft_conv_size + 2 * idx + 1];
 	                }
-	                // these buffers now contain the bandpass filtered audio
+	                // 这些缓冲区现在包含带通滤波后的音频
 	                // which already has suppressed opposite sideband (if cutoff-frequencies have been set correctly for the BP filter)
 	                // so no further "demodulation" is necessary for SSB / CW
 
@@ -437,7 +507,7 @@ void convolution_handle()
 	/* ************************************************
 	 *  AGC
 	 * ************************************************/
-	            // perform AGC on I and Q
+	            // 对 I 和 Q 执行 AGC
 	                // we need the stereo version of the AGC
 	    AudioDriver_RxAgcWdsp(cbs.size, cob.i_buffer_convolution, cob.q_buffer_convolution);
 
@@ -477,11 +547,17 @@ void convolution_handle()
 //* Output Parameters   :
 //* Functions called    :
 //*----------------------------------------------------------------------------
+/**
+ * @brief 处理接收音频并执行卷积滤波、解调及输出缩放。
+ * @param src 输入音频块。
+ * @param dst 输出音频块。
+ * @param blockSize 音频块采样数。
+ */
 void AudioDriver_RxProcessorConvolution(AudioSample_t * const src, AudioSample_t * const dst, const uint16_t blockSize)
 {
-    // this is the main RX audio function
-	// it is driven with 32 samples in the complex buffer scr, meaning 32 * I AND 32 * Q
-	// blockSize is thus 32, DD4WH 2018_02_06
+    // 这是主要的接收音频函数
+	// 复数缓冲区每次包含 32 个采样，即 32 个 I 采样和 32 个 Q 采样
+	// 因此 blockSize 为 32，DD4WH 2018_02_06
 
 	//	const int16_t blockSizeDecim = blockSize/(int16_t)ads.decimation_rate;
 	const int16_t blockSizeDecim = blockSize/(int16_t)cbs.DF;
@@ -530,22 +606,22 @@ void AudioDriver_RxProcessorConvolution(AudioSample_t * const src, AudioSample_t
             adb.q_buffer[i] = (float32_t)src[i].r;
         }
 
-        // artificial amplitude imbalance for testing of the automatic IQ imbalance correction
+        // 人为制造幅度不平衡以测试自动 IQ 不平衡校正
         //    arm_scale_f32 (adb.i_buffer, 0.6, adb.i_buffer, blockSize);
 
 
         AudioDriver_RxHandleIqCorrection(blockSize);
 
 
-        // Spectrum display sample collect for magnify == 0
+        // 收集频谱显示采样（magnify == 0）
         AudioDriver_SpectrumNoZoomProcessSamples(blockSize);
 
-        if(iq_freq_mode)            // is receive frequency conversion to be done?
+        if(iq_freq_mode)            // 是否执行接收频率转换？
         {
             AudioDriver_FreqConversion(adb.i_buffer, adb.q_buffer, blockSize, iq_freq_mode == FREQ_IQ_CONV_P6KHZ || iq_freq_mode == FREQ_IQ_CONV_P12KHZ);
         }
 
-        // Spectrum display sample collect for magnify != 0
+        // 收集频谱显示采样（magnify != 0）
         AudioDriver_SpectrumZoomProcessSamples(blockSize);
 
         //  Demodulation, optimized using fast ARM math functions as much as possible
@@ -606,14 +682,14 @@ void AudioDriver_RxProcessorConvolution(AudioSample_t * const src, AudioSample_t
 
                 for (int k = 0; k < blockSizeDecim; k++) //transfer our noisy audio to our NR-input buffer
                 {
-                	// use new buffers for I & Q, because we cannot use FreeDV buffers
+                	// 为 I/Q 使用新缓冲区，因为不能使用 FreeDV 缓冲区
                 	cob.i_buffer_convolution[Sample_fill_in_pt][trans_count_in] = adb.i_buffer[k];
                 	cob.q_buffer_convolution[Sample_fill_in_pt][trans_count_in] = adb.q_buffer[k];
 
                     //mmb.nr_audio_buff[Sample_fill_in_pt].samples[trans_count_in].real=inout_buffer[k];
                     //mmb.nr_audio_buff[Sample_fill_in_pt].samples[trans_count_in].imag=inout_buffer[k+1];
                     //trans_count_in++;
-                    trans_count_in++; // count the samples towards FFT-size
+                    trans_count_in++; // 累计采样数，直到达到 FFT 大小
                 }
 
                 if (trans_count_in >= (cbs.size * 2)) // FFT size is always (input block size * 2)
@@ -769,7 +845,7 @@ void AudioDriver_RxProcessorConvolution(AudioSample_t * const src, AudioSample_t
 
                 }
 
-                // Apply audio  bandpass filter
+                // 应用音频带通滤波器
                 if ((IIR_PreFilter[0].numStages > 0))   // yes, we want an audio IIR filter
                 {
                     arm_iir_lattice_f32(&IIR_PreFilter[0], adb.a_buffer[0], adb.a_buffer[0], blockSizeDecim);
@@ -781,7 +857,7 @@ void AudioDriver_RxProcessorConvolution(AudioSample_t * const src, AudioSample_t
 #endif
                 }
 
-                // now process the samples and perform the receiver AGC function
+                // 处理采样并执行接收机 AGC
 #ifdef USE_TWO_CHANNEL_AUDIO
                     AudioDriver_RxAgcWdsp(blockSizeDecim, adb.a_buffer[0], adb.a_buffer[1]);
 #else
@@ -877,7 +953,7 @@ void AudioDriver_RxProcessorConvolution(AudioSample_t * const src, AudioSample_t
 #endif
 
                 }
-                // additional antialias filter for specific bandwidths
+                // 特定带宽的附加抗混叠滤波器
                 // IIR ARMA-type lattice filter
                 if (IIR_AntiAlias[0].numStages > 0)   // yes, we want an interpolation IIR filter
                 {
@@ -921,7 +997,7 @@ void AudioDriver_RxProcessorConvolution(AudioSample_t * const src, AudioSample_t
 
     // interpolation
 
-// TODO: at this point we have 128 real audio samples filtered and AGC�ed in the variable 	 (for mono modes)
+// TODO: at this point we have 128 real audio samples filtered and AGC�ed in the variable 	 (for mono modes)
     // for stereo modes (not yet implemented), the other channel is in cob.q_buffer_convolution
 
     // now we have to make blocks of 32 samples out of that for further processing
@@ -935,7 +1011,7 @@ void AudioDriver_RxProcessorConvolution(AudioSample_t * const src, AudioSample_t
             || ts.audio_dac_muting_buffer_count > 0
             || (ads.af_disabled)
             || ((dmod_mode == DEMOD_FM) && ads.fm_squelched);
-    // this flag is set during rx tx transition, so once this is active we mute our output to the I2S Codec
+    // 该标志在收发切换期间置位，此时将输出静音到 I2S 编解码器
 
     if (do_mute_output)
         // fill audio buffers with zeroes if we are to mute the receiver completely while still processing data OR it is in FM and squelched
@@ -953,7 +1029,7 @@ void AudioDriver_RxProcessorConvolution(AudioSample_t * const src, AudioSample_t
 #ifdef USE_TWO_CHANNEL_AUDIO
         // BOTH CHANNELS "FIXED" GAIN as input for audio amp and headphones/lineout
         // each output path has its own gain control.
-    	// Do fixed scaling of audio for LINE OUT
+    	// 对 LINE OUT 音频执行固定缩放
     	arm_scale_f32(adb.a_buffer[1], LINE_OUT_SCALING_FACTOR, adb.a_buffer[1], blockSize);
     	if (use_stereo)
     	{
@@ -961,13 +1037,13 @@ void AudioDriver_RxProcessorConvolution(AudioSample_t * const src, AudioSample_t
     	}
     	else
     	{
-    		// we simply copy the data from the other channel
+    		// 直接复制另一通道的数据
     		arm_copy_f32(adb.a_buffer[1], adb.a_buffer[0], blockSize);
     	}
 #else
         // VARIABLE LEVEL FOR SPEAKER
         // LINE OUT (constant level)
-    	arm_scale_f32(adb.a_buffer[1], LINE_OUT_SCALING_FACTOR, adb.a_buffer[0], blockSize);       // Do fixed scaling of audio for LINE OUT and copy to "a" buffer in one operation
+    	arm_scale_f32(adb.a_buffer[1], LINE_OUT_SCALING_FACTOR, adb.a_buffer[0], blockSize);       // 对 LINE OUT 音频执行固定缩放 and copy to "a" buffer in one operation
 #endif
     	//
         // AF gain in "ts.audio_gain-active"
@@ -975,9 +1051,9 @@ void AudioDriver_RxProcessorConvolution(AudioSample_t * const src, AudioSample_t
         // 17 - 20: soft gain after decoder
         //
 #ifdef UI_BRD_MCHF
-        if(ts.rx_gain[RX_AUDIO_SPKR].value > CODEC_SPEAKER_MAX_VOLUME)    // is volume control above highest hardware setting?
+        if(ts.rx_gain[RX_AUDIO_SPKR].value > CODEC_SPEAKER_MAX_VOLUME)    // 音量控制是否高于硬件最高设置？
         {
-            arm_scale_f32(adb.a_buffer[1], (float32_t)ts.rx_gain[RX_AUDIO_SPKR].active_value, adb.a_buffer[1], blockSize);    // yes, do software volume control adjust on "b" buffer
+            arm_scale_f32(adb.a_buffer[1], (float32_t)ts.rx_gain[RX_AUDIO_SPKR].active_value, adb.a_buffer[1], blockSize);    // 是：对 b 缓冲区执行软件音量调节
         }
 #endif
     }
@@ -986,13 +1062,13 @@ void AudioDriver_RxProcessorConvolution(AudioSample_t * const src, AudioSample_t
 
     float32_t usb_audio_gain = ts.rx_gain[RX_AUDIO_DIG].value/31.0;
 
-    // Transfer processed audio to DMA buffer
+    // 将处理后的音频传输到 DMA 缓冲区
     for(int i=0; i < blockSize; i++)                            // transfer to DMA buffer and do conversion to INT
     {
         // TODO: move to softdds ...
-        if((ts.beep_active) && (ads.beep.step))         // is beep active?
+        if((ts.beep_active) && (ads.beep.step))         // 蜂鸣声是否有效？
         {
-            // Yes - Calculate next sample
+            // 是：计算下一个采样
             // shift accumulator to index sine table
             adb.a_buffer[1][i] += (float32_t)softdds_nextSample(&ads.beep) * ads.beep_loudness_factor; // load indexed sine wave value, adding it to audio, scaling the amplitude and putting it on "b" - speaker (ONLY)
         }
@@ -1011,7 +1087,7 @@ void AudioDriver_RxProcessorConvolution(AudioSample_t * const src, AudioSample_t
         	dst[i].l = adb.a_buffer[1][i];
         	dst[i].r = adb.a_buffer[0][i];
         }
-        // Unless this is DIGITAL I/Q Mode, we sent processed audio
+        // 除 DIGITAL I/Q 模式外，发送处理后的音频
         if (tx_audio_source != TX_AUDIO_DIGIQ)
         {
         	int16_t vals[2];

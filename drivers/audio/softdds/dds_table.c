@@ -15,11 +15,11 @@
 #include "uhsdr_types.h"
 #include "dds_table.h"
 
-// this table represents 2*PI, i.e. a full sine wave
+// 此表包含一个完整的正弦波周期（2*pi 弧度）。
 const int16_t DDS_TABLE[DDS_TBL_SIZE] =
 {
 
-    // 1024 points
+    // 1024 个采样点
     0,
     201, 402, 603, 804, 1005, 1206, 1406, 1607, 1808, 2009, 2209, 2410, 2610, 2811, 3011,
     3211, 3411, 3611, 3811, 4011, 4210, 4409, 4608, 4807, 5006, 5205, 5403, 5601, 5799, 5997, 6195,

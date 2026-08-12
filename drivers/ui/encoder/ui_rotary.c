@@ -1,25 +1,25 @@
 /*  -*-  mode: c; tab-width: 4; indent-tabs-mode: t; c-basic-offset: 4; coding: utf-8  -*-  */
 /************************************************************************************
  **                                                                                 **
- **                               mcHF QRP Transceiver                              **
+ **                               mcHF QRP 收发信机                                 **
  **                             K Atanassov - M0NKA 2014                            **
  **                                                                                 **
  **---------------------------------------------------------------------------------**
  **                                                                                 **
- **  File name:                                                                     **
- **  Description:                                                                   **
- **  Last Modified:                                                                 **
- **  Licence:		GNU GPLv3                                                      **
+ **  文件名:                                                                        **
+ **  描述:                                                                          **
+ **  最后修改:                                                                      **
+ **  许可:		GNU GPLv3                                                          **
  ************************************************************************************/
 
-// Common
+// 公共
 #include "uhsdr_board.h"
 #include "ui_driver.h"
 #include "stdlib.h"
 #include "ui_rotary.h"
 #include "tim.h"
 // ------------------------------------------------
-// Encoder 1-4 Array
+// 编码器 1-4 数组
 __IO EncoderSelection		encSel[4];
 
 typedef struct
@@ -77,10 +77,16 @@ const encoder_io_t encoderIO[4] =
         }
 };
 
+/**
+ * @brief   初始化指定 ID 的旋转编码器
+ * @details 复位编码器状态变量并将硬件定时器配置为正交编码器接口,
+ *          然后启动 TIM 编码器模式(通道 1 和通道 2)。
+ * @param   id 编码器索引,取值参见 enum EncoderId(ENC1、ENC2、ENC3、ENCFREQ)
+ */
 void UiRotaryEncoderInit(uint8_t id)
 {
     const encoder_io_t* encIO = &encoderIO[id];
-    // Init encoder one
+    // 初始化编码器 1
     encSel[id].value_old      = 0;
     encSel[id].value_new          = ENCODER_RANGE;
     encSel[id].de_detent          = 0;
@@ -104,7 +110,7 @@ void UiRotaryEncoderInit(uint8_t id)
 
     TIM_TimeBaseInitTypeDef     TIM_TimeBaseStructure;
 
-    TIM_TimeBaseStructure.TIM_Period = (ENCODER_RANGE/ENCODER_LOG_D) + (ENCODER_FLICKR_BAND*2); // range + 3 + 3
+    TIM_TimeBaseStructure.TIM_Period = (ENCODER_RANGE/ENCODER_LOG_D) + (ENCODER_FLICKR_BAND*2); // 量程 + 3 + 3
     TIM_TimeBaseStructure.TIM_Prescaler = 0;
     TIM_TimeBaseStructure.TIM_ClockDivision = 0;
     TIM_TimeBaseStructure.TIM_CounterMode = TIM_CounterMode_Up;
@@ -117,52 +123,36 @@ void UiRotaryEncoderInit(uint8_t id)
 }
 
 
-//*----------------------------------------------------------------------------
-//* Function Name       : UiRotaryFreqEncoderInit
-//* Object              :
-//* Input Parameters    :
-//* Output Parameters   :
-//* Functions called    :
-//*----------------------------------------------------------------------------
+/**
+ * @brief 初始化频率编码器(ENCFREQ)
+ */
 void UiRotaryFreqEncoderInit(void)
 {
     ///RCC_APB2PeriphClockCmd(RCC_APB2Periph_TIM8, ENABLE);
     UiRotaryEncoderInit(ENCFREQ);
 }
 
-//*----------------------------------------------------------------------------
-//* Function Name       : UiRotaryEncoderOneInit
-//* Object              : audio gain
-//* Input Parameters    :
-//* Output Parameters   :
-//* Functions called    :
-//*----------------------------------------------------------------------------
+/**
+ * @brief 初始化编码器 1(ENC1,用于音频增益)
+ */
 void UiRotaryEncoderOneInit(void)
 {
     ///RCC_APB1PeriphClockCmd(RCC_APB1Periph_TIM3, ENABLE);
     UiRotaryEncoderInit(ENC1);
 }
 
-//*----------------------------------------------------------------------------
-//* Function Name       : UiRotaryEncoderTwoInit
-//* Object              : rfgain
-//* Input Parameters    :
-//* Output Parameters   :
-//* Functions called    :
-//*----------------------------------------------------------------------------
+/**
+ * @brief 初始化编码器 2(ENC2,用于 RF 增益)
+ */
 void UiRotaryEncoderTwoInit(void)
 {
     ///RCC_APB1PeriphClockCmd(RCC_APB1Periph_TIM4, ENABLE);
     UiRotaryEncoderInit(ENC2);
 }
 
-//*----------------------------------------------------------------------------
-//* Function Name       : UiRotaryEncoderThreeInit
-//* Object              :
-//* Input Parameters    :
-//* Output Parameters   :
-//* Functions called    :
-//*----------------------------------------------------------------------------
+/**
+ * @brief 初始化编码器 3(ENC3)
+ */
 void UiRotaryEncoderThreeInit(void)
 {
     ///RCC_APB1PeriphClockCmd(RCC_APB1Periph_TIM5, ENABLE);
@@ -170,6 +160,13 @@ void UiRotaryEncoderThreeInit(void)
 }
 
 
+/**
+ * @brief   读取指定编码器自上次读取以来的计数变化量
+ * @details 从定时器计数器读取当前值,处理上溢/下溢回绕,
+ *          并执行软件去定位(de-detent)处理后返回差值。
+ * @param   encId 编码器索引,取值参见 enum EncoderId
+ * @return  编码器计数差值;无变化或 ID 无效时返回 0
+ */
 int UiDriverEncoderRead(const uint32_t encId)
 {
     bool no_change = false;
@@ -182,7 +179,7 @@ int UiDriverEncoderRead(const uint32_t encId)
 
         if (encSel[encId].value_old != encSel[encId].value_new)
         {
-        	//checking for the overflow/underflow crossing
+        	// 检查上溢/下溢跨越
         	delta=encSel[encId].value_new - encSel[encId].value_old;
         	if(delta>(ENCODER_RANGE/2))
         	{
@@ -199,16 +196,16 @@ int UiDriverEncoderRead(const uint32_t encId)
         }
 
 
-        // SW de-detent routine
-        //left this code but think that it is useless because in our encoders (detent count)=(steps per rotation). 03.06.2018 SP9BSL
+        // 软件去定位(de-detent)处理
+        // 保留此代码,但认为它没有用处,因为我们的编码器(定位点数)=(每圈步数)。03.06.2018 SP9BSL
 
         if (no_change == false)
         {
-            encSel[encId].de_detent+=abs(delta);// corrected detent behaviour
-            // double counts are now processed - not count lost!
+            encSel[encId].de_detent+=abs(delta);// 修正后的定位行为
+            // 双重计数现在会被处理 - 不会丢失计数!
             if (encSel[encId].de_detent < USE_DETENTED_VALUE)
             {
-                encSel[encId].value_old = encSel[encId].value_new;  // update and skip
+                encSel[encId].value_old = encSel[encId].value_new;  // 更新并跳过
                 no_change = true;
             }
             else
@@ -216,7 +213,7 @@ int UiDriverEncoderRead(const uint32_t encId)
                 encSel[encId].de_detent = 0;
             }
         }
-        // Encoder value to difference
+        // 编码器值转换为差值
         if (no_change == false)
         {
             pot_diff = delta;
@@ -226,7 +223,7 @@ int UiDriverEncoderRead(const uint32_t encId)
     return pot_diff;
 }
 
-//left for some time only for reference.
+// 仅暂时保留以供参考。
 
 /*
 
@@ -238,7 +235,7 @@ int UiDriverEncoderRead(const uint32_t encId)
     if (encId < ENC_MAX)
     {
         encSel[encId].value_new = encSel[encId].tim->CNT;
-        // Ignore lower value flickr
+        // 忽略低值抖动
         if (encSel[encId].value_new < ENCODER_FLICKR_BAND)
         {
             no_change = true;
@@ -253,15 +250,15 @@ int UiDriverEncoderRead(const uint32_t encId)
             no_change = true;
         }
 
-        // SW de-detent routine
+        // 软件去定位(de-detent)处理
 
         if (no_change == false)
         {
-            encSel[encId].de_detent+=abs(encSel[encId].value_new - encSel[encId].value_old);// corrected detent behaviour
-            // double counts are now processed - not count lost!
+            encSel[encId].de_detent+=abs(encSel[encId].value_new - encSel[encId].value_old);// 修正后的定位行为
+            // 双重计数现在会被处理 - 不会丢失计数!
             if (encSel[encId].de_detent < USE_DETENTED_VALUE)
             {
-                encSel[encId].value_old = encSel[encId].value_new;  // update and skip
+                encSel[encId].value_old = encSel[encId].value_new;  // 更新并跳过
                 no_change = true;
             }
             else
@@ -269,7 +266,7 @@ int UiDriverEncoderRead(const uint32_t encId)
                 encSel[encId].de_detent = 0;
             }
         }
-        // Encoder value to difference
+        // 编码器值转换为差值
         if (no_change == false)
         {
             pot_diff = encSel[encId].value_new - encSel[encId].value_old;

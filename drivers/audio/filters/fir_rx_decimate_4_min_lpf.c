@@ -1,44 +1,45 @@
 /*  -*-  mode: c; tab-width: 4; indent-tabs-mode: t; c-basic-offset: 4; coding: utf-8  -*-  */
 /************************************************************************************
 **                                                                                 **
-**                               mcHF QRP Transceiver                              **
+**                               mcHF QRP 收发信机                                  **
 **                             K Atanassov - M0NKA 2014                            **
 **                                                                                 **
 **---------------------------------------------------------------------------------**
 **                                                                                 **
-**  File name:                                                                     **
-**  Description:                                                                   **
-**  Last Modified:                                                                 **
-**  Licence:		GNU GPLv3                                                      **
+**  文件名:                                                                        **
+**  描述:                                                                          **
+**  最后修改:                                                                      **
+**  许可证:		GNU GPLv3                                                      **
 ************************************************************************************/
 
 #include "filters.h"
 
 /**************************************************************
 
-KA7OEI, November, 2014
+KA7OEI，2014 年 11 月
 
-IMPORTANT NOTE:
+重要说明：
 
-This is a MINIMAL FIR Lowpass filter that is applied to the RX input
-decimation.  It is NOT designed to provide any significant filtering!
+这是一个应用于接收端输入抽取的极简 FIR 低通滤波器。
+它的设计目的并非提供显著的滤波效果！
 
-The majority anti-aliasing for this decimation operation is provided ONLY by the
-Phase-Added Hilbert Transformer that precedes this!
+本次抽取操作的主要抗混叠功能**完全**由位于其前级的
+相位叠加希尔伯特变换器提供！
 
-This is an absolutely minimized operation to reduce processor overhead!
+这是一个经过极致精简的运算，旨在降低处理器开销！
 
-3rd order, Least Pth-Norm, 48 ksps, Fpass=10000, Fstop=15000, Wpass=10, Wstop=1
+3 阶，最小 P 范数，48 ksps，通带 Fpass=10000 Hz，阻带 Fstop=15000 Hz，
+通带权重 Wpass=10，阻带权重 Wstop=1
 
-Response:
+响应特性：
 
-DC-10330 Hz:  >=-0.5dB
--1dB @ 10900 Hz Hz
+直流 — 10330 Hz：  >=-0.5dB
+-1dB @ 10900 Hz
 -3dB @ 13089 Hz
 -6dB @ 14900 Hz
 -10dB @ 16700 Hz
-Notch @ 19590 Hz with -20dB points at 18510 and 20880 Hz.
-Min. -13.8dB @ 23.6 kHz
+陷波 @ 19590 Hz，-20dB 点位于 18510 Hz 和 20880 Hz
+最小衰减 -13.8dB @ 23.6 kHz
 
 ***************************************************************/
 

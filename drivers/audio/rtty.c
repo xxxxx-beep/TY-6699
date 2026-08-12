@@ -7,7 +7,7 @@
  **  Licence:        GNU GPLv3, see LICENSE.md                                      **
  ************************************************************************************/
 
-// Common
+// 通用组件
 #include <assert.h>
 #include "uhsdr_board.h"
 #include "profiling.h"
@@ -18,12 +18,12 @@
 
 #include "softdds.h"
 #include "rtty.h"
-#include "ui_driver.h" // only necessary because of UiDriver_TextMsgPutChar
-#include "radio_management.h" // only necessary because of RadioManagement_Request_TxOff
+#include "ui_driver.h" // 仅因使用 UiDriver_TextMsgPutChar 而需要
+#include "radio_management.h" // 仅因使用 RadioManagement_Request_TxOff 而需要
 #include "uhsdr_digi_buffer.h"
 
 
-// character tables borrowed from fldigi / rtty.cxx
+// 字符表借自 fldigi / rtty.cxx
 static const char RTTYLetters[] = {
     '\0',   'E',    '\n',   'A',    ' ',    'S',    'I',    'U',
     '\r',   'D',    'R',    'J',    'N',    'F',    'C',    'K',
@@ -39,7 +39,7 @@ static const char RTTYSymbols[32] = {
 };
 
 
-// bits 0-4 -> baudot, bit 5 1 == LETTER, 0 == NUMBER/FIGURE
+// 位 0–4 为 Baudot 码，第 5 位为 1 表示字母，0 表示数字/符号
 const uint8_t Ascii2Baudot[128] =
 {
 		0,
@@ -175,11 +175,11 @@ const uint8_t Ascii2Baudot[128] =
 #define RTTY_SYMBOL_CODE (0b11011)
 #define RTTY_LETTER_CODE (0b11111)
 
-// RTTY Experiment based on code from the DSP Tutorial at http://dp.nonoo.hu/projects/ham-dsp-tutorial/18-rtty-decoder-using-iir-filters/
-// Used with permission from Norbert Varga, HA2NON under GPLv3 license
+// RTTY 实验代码基于 DSP 教程：http://dp.nonoo.hu/projects/ham-dsp-tutorial/18-rtty-decoder-using-iir-filters/
+// 经 Norbert Varga（HA2NON）许可使用，遵循 GPLv3 许可证
 
 /*
- * Experimental Code
+ * 实验代码
  */
 #ifdef USE_RTTY_PROCESSOR
 
@@ -212,7 +212,7 @@ typedef struct
 {
 	float32_t gain;
 	float32_t coeffs[4];
-	uint16_t freq; // center freq
+	uint16_t freq; // 中心频率
 } rtty_bpf_config_t;
 
 typedef struct
@@ -235,9 +235,10 @@ typedef struct
 
 
 
+/** @brief 应用带通滤波器。 @param sampleIn 输入样本。 @param coeffs 滤波器系数。 @param data 滤波器状态。 @return 滤波后的样本。 */
 static float32_t RttyDecoder_bandPassFreq(float32_t sampleIn, const rtty_bpf_config_t* coeffs, rtty_bpf_data_t* data) {
 	data->xv[0] = data->xv[1]; data->xv[1] = data->xv[2]; data->xv[2] = data->xv[3]; data->xv[3] = data->xv[4];
-	data->xv[4] = sampleIn / coeffs->gain; // gain at centre
+	data->xv[4] = sampleIn / coeffs->gain; // 中心频率处的增益
 	data->yv[0] = data->yv[1]; data->yv[1] = data->yv[2]; data->yv[2] = data->yv[3]; data->yv[3] = data->yv[4];
 	data->yv[4] = (data->xv[0] + data->xv[4]) - 2 * data->xv[2]
 															 + (coeffs->coeffs[0] * data->yv[0]) + (coeffs->coeffs[1] * data->yv[1])
@@ -245,9 +246,10 @@ static float32_t RttyDecoder_bandPassFreq(float32_t sampleIn, const rtty_bpf_con
 	return data->yv[4];
 }
 
+/** @brief 应用低通滤波器。 @param sampleIn 输入样本。 @param coeffs 滤波器系数。 @param data 滤波器状态。 @return 滤波后的样本。 */
 static float32_t RttyDecoder_lowPass(float32_t sampleIn, const rtty_lpf_config_t* coeffs, rtty_lpf_data_t* data) {
 	data->xv[0] = data->xv[1]; data->xv[1] = data->xv[2];
-	data->xv[2] = sampleIn / coeffs->gain; // gain at DC
+	data->xv[2] = sampleIn / coeffs->gain; // 直流处的增益
 	data->yv[0] = data->yv[1]; data->yv[1] = data->yv[2];
 	data->yv[2] = (data->xv[0] + data->xv[2]) + 2 * data->xv[1]
 															 + (coeffs->coeffs[0] * data->yv[0]) + (coeffs->coeffs[1] * data->yv[1]);
@@ -298,10 +300,10 @@ rtty_decoder_data_t rttyDecoderData;
 
 
 
-#if 0 // 48Khz filters, not needed
-// this is for 48ksps sample rate
-// for filter designing, see http://www-users.cs.york.ac.uk/~fisher/mkfilter/
-// order 2 Butterworth, freqs: 865-965 Hz
+#if 0 // 48 kHz 滤波器，不需要
+// 这是 48 ksps 采样率配置
+// 滤波器设计参考：http://www-users.cs.york.ac.uk/~fisher/mkfilter/
+// 二阶巴特沃斯滤波器，频率：865–965 Hz
 rtty_bpf_config_t rtty_bp_48khz_915 =
 {
 		.gain = 2.356080041e+04,  // gain at centre
@@ -309,7 +311,7 @@ rtty_bpf_config_t rtty_bp_48khz_915 =
 		.freq = 915
 };
 
-// order 2 Butterworth, freqs: 1035-1135 Hz
+// 二阶巴特沃斯滤波器，频率：1035–1135 Hz
 rtty_bpf_config_t rtty_bp_48khz_1085 =
 {
 		.gain = 2.356080365e+04,
@@ -318,16 +320,16 @@ rtty_bpf_config_t rtty_bp_48khz_1085 =
 };
 #endif
 
-// order 2 Butterworth, freq: 50 Hz
+// 二阶巴特沃斯滤波器，频率：50 Hz
 rtty_lpf_config_t rtty_lp_48khz_50 =
 {
 		.gain = 9.381008646e+04,
 		.coeffs = {-0.9907866988, 1.9907440595 }
 };
 
-// this is for 12ksps sample rate
-// for filter designing, see http://www-users.cs.york.ac.uk/~fisher/mkfilter/
-// order 2 Butterworth, freqs: 865-965 Hz, centre: 915 Hz
+// 这是 12 ksps 采样率配置
+// 滤波器设计参考：http://www-users.cs.york.ac.uk/~fisher/mkfilter/
+// 二阶巴特沃斯滤波器，频率：865–965 Hz，中心频率：915 Hz
 static rtty_bpf_config_t rtty_bp_12khz_915 =
 {
 		.gain = 1.513364755e+03,
@@ -335,22 +337,22 @@ static rtty_bpf_config_t rtty_bp_12khz_915 =
 		.freq = 915
 };
 
-// order 2 Butterworth, freqs: 1315-1415 Hz, centre 1365Hz
+// 二阶巴特沃斯滤波器，频率：1315–1415 Hz，中心频率：1365 Hz
 static rtty_bpf_config_t rtty_bp_12khz_1365 =
 {
 		.gain = 1.513365019e+03,
 		.coeffs = { -0.9286270861, 2.8583904591, -4.1263569881, 2.9662407442 },
 		.freq = 1365
 };
-// order 2 Butterworth, freqs: 1035-1135 Hz, centre: 1085Hz
+// 二阶巴特沃斯滤波器，频率：1035–1135 Hz，中心频率：1085 Hz
 static rtty_bpf_config_t rtty_bp_12khz_1085 =
 {
 		.gain = 1.513364927e+03,
 		.coeffs = { -0.9286270861, 3.1900687350, -4.6666321298, 3.3104336142 },
 		.freq = 1085
 };
-// order 2 Butterworth, freqs: 1065-1165 Hz, centre: 1115Hz
-// for 200Hz shift
+// 二阶巴特沃斯滤波器，频率：1065–1165 Hz，中心频率：1115 Hz
+// 适用于 200 Hz 频移
 static rtty_bpf_config_t rtty_bp_12khz_1115 =
 {
 		.gain = 1.513364944e+03,
@@ -358,9 +360,9 @@ static rtty_bpf_config_t rtty_bp_12khz_1115 =
 		.freq = 1115
 };
 
-// for 85Hz shift --> 915 + 85Hz = space = 1000Hz
-// 3dB bandwidth 50Hz
-// order 2 Butterworth, freqs: 975-1025 Hz, centre: 1000Hz
+// 适用于 85 Hz 频移 --> 915 + 85 Hz = 空格 = 1000 Hz
+// 3 dB 带宽 50 Hz
+// 二阶巴特沃斯滤波器，频率：975–1025 Hz，中心频率：1000 Hz
 static rtty_bpf_config_t rtty_bp_12khz_1000 =
 {
 		.gain = 5.944465260e+03,
@@ -368,9 +370,9 @@ static rtty_bpf_config_t rtty_bp_12khz_1000 =
 		.freq = 1000
 };
 
-// for 425Hz shift --> 915 + 425Hz = space = 1340Hz
-// 3dB bandwidth 100Hz
-// order 2 Butterworth, freqs: 1290 - 1390 Hz, centre: 1340Hz
+// 适用于 425 Hz 频移 --> 915 + 425 Hz = 空格 = 1340 Hz
+// 3 dB 带宽 100 Hz
+// 二阶巴特沃斯滤波器，频率：1290–1390 Hz，中心频率：1340 Hz
 static rtty_bpf_config_t rtty_bp_12khz_1340 =
 {
 		.gain = 1.513365018e+03,
@@ -378,9 +380,9 @@ static rtty_bpf_config_t rtty_bp_12khz_1340 =
 		.freq = 1340
 };
 
-// for 850Hz shift --> 915 + 850Hz = space = 1765Hz
-// 3dB bandwidth 100Hz
-// order 2 Butterworth, freqs: 1715 - 1815 Hz, centre: 1765Hz
+// 适用于 850 Hz 频移 --> 915 + 850 Hz = 空格 = 1765 Hz
+// 3 dB 带宽 100 Hz
+// 二阶巴特沃斯滤波器，频率：1715–1815 Hz，中心频率：1765 Hz
 static rtty_bpf_config_t rtty_bp_12khz_1765 =
 {
 		.gain = 1.513365057e+03,
@@ -398,10 +400,11 @@ static rtty_lpf_config_t rtty_lp_12khz_50 =
 static rtty_mode_config_t  rtty_mode_current_config;
 
 
+/** @brief 初始化 RTTY 调制解调器。 @param output_sample_rate 输出采样率。 */
 void Rtty_Modem_Init(uint32_t output_sample_rate)
 {
 
-	// TODO: pass config as parameter and make it changeable via menu
+	// TODO：将配置作为参数传入，并允许通过菜单修改
 	rtty_mode_current_config.samplerate = 12000;
 	rtty_mode_current_config.shift = rtty_shifts[rtty_ctrl_config.shift_idx].value;
 	rtty_mode_current_config.speed = rtty_speeds[rtty_ctrl_config.speed_idx].value;
@@ -409,15 +412,15 @@ void Rtty_Modem_Init(uint32_t output_sample_rate)
 
 	rttyDecoderData.config_p = &rtty_mode_current_config;
 
-	// common config to all supported modes
+	// 所有支持模式的通用配置
 	rttyDecoderData.oneBitSampleCount = (uint16_t)roundf(rttyDecoderData.config_p->samplerate/rttyDecoderData.config_p->speed);
 	rttyDecoderData.charSetMode = RTTY_MODE_LETTERS;
 	rttyDecoderData.state = RTTY_RUN_STATE_WAIT_START;
 
-	rttyDecoderData.bpfMarkConfig = &rtty_bp_12khz_915; // this is mark, or '1'
+	rttyDecoderData.bpfMarkConfig = &rtty_bp_12khz_915; // 这是 mark（“1”）
 	rttyDecoderData.lpfConfig = &rtty_lp_12khz_50;
 
-	// now we handled the specifics
+	// 现在处理具体配置
 	switch (rttyDecoderData.config_p->shift)
 	{
 	case 85:
@@ -430,25 +433,26 @@ void Rtty_Modem_Init(uint32_t output_sample_rate)
 		rttyDecoderData.bpfSpaceConfig = &rtty_bp_12khz_1340;
 		break;
 	case 450:
-		rttyDecoderData.bpfSpaceConfig = &rtty_bp_12khz_1365; // this is space or '0'
+		rttyDecoderData.bpfSpaceConfig = &rtty_bp_12khz_1365; // 这是 space（“0”）
 		break;
 	case 850:
-		rttyDecoderData.bpfSpaceConfig = &rtty_bp_12khz_1765; // this is space or '0'
+		rttyDecoderData.bpfSpaceConfig = &rtty_bp_12khz_1765; // 这是 space（“0”）
 		break;
 	case 170:
 	default:
-		// all unsupported shifts are mapped to 170
-		rttyDecoderData.bpfSpaceConfig = &rtty_bp_12khz_1085; // this is space or '0'
+		// 所有不支持的频移均映射到 170
+		rttyDecoderData.bpfSpaceConfig = &rtty_bp_12khz_1085; // 这是 space（“0”）
 	}
 
-	// configure DDS for transmission
+	// 配置用于发送的 DDS
 	softdds_setFreqDDS(&rttyDecoderData.tx_dds[0], rttyDecoderData.bpfSpaceConfig->freq, output_sample_rate, 0);
 	softdds_setFreqDDS(&rttyDecoderData.tx_dds[1], rttyDecoderData.bpfMarkConfig->freq, output_sample_rate, 0);
 
 }
 
+/** @brief 计算加权平均值。 @param average 当前平均值。 @param input 新输入值。 @param weight 权重。 @return 更新后的平均值。 */
 float32_t decayavg(float32_t average, float32_t input, int weight)
-{ // adapted from https://github.com/ukhas/dl-fldigi/blob/master/src/include/misc.h
+{ // 改编自 https://github.com/ukhas/dl-fldigi/blob/master/src/include/misc.h
 	float32_t retval;
 	if (weight <= 1)
 	{
@@ -462,7 +466,8 @@ float32_t decayavg(float32_t average, float32_t input, int weight)
 }
 
 
-// this function returns the bit value of the current sample
+// 此函数返回当前采样的比特值
+/** @brief 返回当前采样的比特值。 @param sample 当前采样值。 @return 解调得到的比特值。 */
 static int RttyDecoder_demodulator(float32_t sample)
 {
 
@@ -470,14 +475,14 @@ static int RttyDecoder_demodulator(float32_t sample)
 	float32_t mark_mag = RttyDecoder_bandPassFreq(sample, rttyDecoderData.bpfMarkConfig, &rttyDecoderData.bpfMarkData);
 
 	float32_t v1 = 0.0;
-	// calculating the RMS of the two lines (squaring them)
+	// 计算两条线路的 RMS（对其平方）
 	space_mag *= space_mag;
 	mark_mag *= mark_mag;
 
     if(rtty_ctrl_config.atc_disable == false)
-	{   // RTTY decoding with ATC = automatic threshold correction
-		// FIXME: space & mark seem to be swapped in the following code
-		// dirty fix
+	{   // 使用 ATC（自动阈值校正）进行 RTTY 解码
+		// FIXME：下面的代码似乎交换了 space 和 mark
+		// 临时修正
 		float32_t helper = space_mag;
 		space_mag = mark_mag;
 		mark_mag = helper;
@@ -485,27 +490,27 @@ static int RttyDecoder_demodulator(float32_t sample)
 		static float32_t space_env = 0.0;
 		static float32_t mark_noise = 0.0;
 		static float32_t space_noise = 0.0;
-		// experiment to implement an ATC (Automatic threshold correction), DD4WH, 2017_08_24
-		// everything taken from FlDigi, licensed by GNU GPLv2 or later
+		// 尝试实现 ATC（自动阈值校正），DD4WH，2017_08_24
+		// 内容取自 FlDigi，遵循 GNU GPLv2 或更高版本
 		// https://github.com/ukhas/dl-fldigi/blob/master/src/cw_rtty/rtty.cxx
-		// calculate envelope of the mark and space signals
-		// uses fast attack and slow decay
+		// 计算 mark 和 space 信号的包络
+		// 快速上升、缓慢衰减
 		mark_env = decayavg (mark_env, mark_mag,
 				(mark_mag > mark_env) ? rttyDecoderData.oneBitSampleCount / 4 : rttyDecoderData.oneBitSampleCount * 16);
 		space_env = decayavg (space_env, space_mag,
 				(space_mag > space_env) ? rttyDecoderData.oneBitSampleCount / 4 : rttyDecoderData.oneBitSampleCount * 16);
-		// calculate the noise on the mark and space signals
+		// 计算 mark 和 space 信号中的噪声
 		mark_noise = decayavg (mark_noise, mark_mag,
 				(mark_mag < mark_noise) ? rttyDecoderData.oneBitSampleCount / 4 : rttyDecoderData.oneBitSampleCount * 48);
 		space_noise = decayavg (space_noise, space_mag,
 				(space_mag < space_noise) ? rttyDecoderData.oneBitSampleCount / 4 : rttyDecoderData.oneBitSampleCount * 48);
-		// the noise floor is the lower signal of space and mark noise
+		// 噪声底为 space 与 mark 噪声中较低者
 		float32_t noise_floor = (space_noise < mark_noise) ? space_noise : mark_noise;
 
-		// Linear ATC, section 3 of www.w7ay.net/site/Technical/ATC
+		// 线性 ATC，见 www.w7ay.net/site/Technical/ATC 第 3 节
 		//		v1 = space_mag - mark_mag - 0.5 * (space_env - mark_env);
 
-		// Compensating for the noise floor by using clipping
+		// 通过限幅补偿噪声底
 		float32_t mclipped = 0.0, sclipped = 0.0;
 		mclipped = mark_mag > mark_env ? mark_env : mark_mag;
 		sclipped = space_mag > space_env ? space_env : space_mag;
@@ -518,8 +523,8 @@ static int RttyDecoder_demodulator(float32_t sample)
 			sclipped = noise_floor;
 		}
 
-		// we could add options for mark-only or space-only decoding
-		// however, the current implementation with ATC already works quite well with mark-only/space-only
+		// 可以增加仅解码 mark 或仅解码 space 的选项
+		// 但当前带 ATC 的实现对两种情况都已运行良好
 		/*					switch (progdefaults.rtty_cwi) {
 						case 1 : // mark only decode
 							space_env = sclipped = noise_floor;
@@ -530,7 +535,7 @@ static int RttyDecoder_demodulator(float32_t sample)
 		}
 		 */
 
-		// Optimal ATC (Section 6 of of www.w7ay.net/site/Technical/ATC)
+		// 最优 ATC（见 www.w7ay.net/site/Technical/ATC 第 6 节）
 		v1  = (mclipped - noise_floor) * (mark_env - noise_floor) -
 				(sclipped - noise_floor) * (space_env - noise_floor) -
 				0.25 *  ((mark_env - noise_floor) * (mark_env - noise_floor) -
@@ -540,21 +545,22 @@ static int RttyDecoder_demodulator(float32_t sample)
 
 	}
 	else
-	{   // RTTY without ATC, which works very well too!
-		// inverting line 1
+	{   // 不使用 ATC 的 RTTY，效果同样很好
+		// 反转线路 1
 		mark_mag *= -1;
 
-		// summing the two lines
+		// 将两条线路相加
 		v1 = mark_mag + space_mag;
 
-		// lowpass filtering the summed line
+		// 对相加后的线路进行低通滤波
 		v1 = RttyDecoder_lowPass(v1, rttyDecoderData.lpfConfig, &rttyDecoderData.lpfData);
 	}
 
 	return (v1 > 0)?0:1;
 }
 
-// this function returns true once at the half of a bit with the bit's value
+// 此函数在比特中点返回该比特值
+/** @brief 在比特中点返回比特值。 @param sample 当前采样值。 @param val_p 输出比特值指针。 @return 是否到达采样中点。 */
 static bool RttyDecoder_getBitDPLL(float32_t sample, bool* val_p) {
 	static bool phaseChanged = false;
 	bool retval = false;
@@ -590,7 +596,8 @@ static bool RttyDecoder_getBitDPLL(float32_t sample, bool* val_p) {
 	return retval;
 }
 
-// this function returns only true when the start bit is successfully received
+// 此函数仅在成功接收到起始位时返回真
+/** @brief 仅在成功接收到起始位时返回真。 @param sample 当前采样值。 @return 是否成功检测到起始位。 */
 static bool RttyDecoder_waitForStartBit(float32_t sample) {
 	bool retval = false;
 	int bitResult;
@@ -601,7 +608,7 @@ static bool RttyDecoder_waitForStartBit(float32_t sample) {
 	switch (wait_for_start_state)
 	{
 	case 0:
-		// waiting for a falling edge
+		// 等待下降沿
 		if (bitResult != 0)
 		{
 			wait_for_start_state++;
@@ -631,12 +638,13 @@ static bool RttyDecoder_waitForStartBit(float32_t sample) {
 }
 
 
+/** @brief 处理一个 RTTY 解调采样。 @param sample 当前采样值。 */
 void Rtty_Demodulator_ProcessSample(float32_t sample)
 {
 
 	switch(rttyDecoderData.state)
 	{
-	case RTTY_RUN_STATE_WAIT_START: // not synchronized, need to wait for start bit
+	case RTTY_RUN_STATE_WAIT_START: // 未同步，需要等待起始位
 		if (RttyDecoder_waitForStartBit(sample))
 		{
 			rttyDecoderData.state = RTTY_RUN_STATE_BIT;
@@ -645,7 +653,7 @@ void Rtty_Demodulator_ProcessSample(float32_t sample)
 		}
 		break;
 	case RTTY_RUN_STATE_BIT:
-		// reading 7 more bits
+		// 读取另外 7 个位
 		if (rttyDecoderData.byteResultp < 8)
 		{
 			bool bitResult = false;
@@ -653,20 +661,19 @@ void Rtty_Demodulator_ProcessSample(float32_t sample)
 			{
 				switch (rttyDecoderData.byteResultp)
 				{
-				case 6: // stop bit 1
+				case 6: // 停止位 1
 
-				case 7: // stop bit 2
+				case 7: // 停止位 2
 				if (bitResult == false)
 				{
-					// not in sync
+					// 未同步
 					rttyDecoderData.state = RTTY_RUN_STATE_WAIT_START;
 				}
 				if (rttyDecoderData.config_p->stopbits != RTTY_STOP_2 && rttyDecoderData.byteResultp == 6)
 				{
-					// we pretend to be at the 7th bit after receiving the first stop bit if we have less than 2 stop bits
-					// this omits check for 1.5 bit condition but we should be more or less safe here, may cause
-					// a little more unaligned receive but without that shortcut we simply cannot receive these configurations
-					// so it is worth it
+					// 接收第一个停止位后，如果停止位少于 2 位，则假定已到达第 7 位
+					// 这省略了 1.5 位条件的检查，但在此处基本安全；可能导致接收略微失步
+					// 不使用该捷径就无法接收这些配置，因此这样做值得
 					rttyDecoderData.byteResultp = 7;
 				}
 
@@ -715,8 +722,8 @@ typedef enum
 	MSK_IDLE = 0,
 	MSK_WAIT_FOR_NEG,
 	MSK_WAIT_FOR_PLUS,
-	MSK_WAIT_FOR_PLUSGRAD, // wait for the values growing towards max
-	MSK_WAIT_FOR_MAX, // wait for the value after max, needs to be done one the growing part of the curve
+	MSK_WAIT_FOR_PLUSGRAD, // 等待数值向最大值增长
+	MSK_WAIT_FOR_MAX, // 等待最大值之后的数值，必须在曲线增长阶段完成
 } msk_state_t;
 
 typedef struct
@@ -745,11 +752,12 @@ rtty_tx_encoder_state_t  rtty_tx =
 #define RTTY_CODE_MODE_LETTER (RTTY_CODE_MODE_MASK)
 #define RTTY_CODE_MODE_SYMBOL (0)
 
+/** @brief 将 Baudot 位添加到发送字符缓冲。 @param bits Baudot 编码位。 */
 static void Rtty_BaudotAdd(uint8_t bits)
 {
 	uint8_t bitCount = rttyDecoderData.config_p->stopbits == RTTY_STOP_1?7:8;
 
-	bits <<= 1; // add stop bit
+	bits <<= 1; // 添加停止位
 
 	if (bitCount == 7)
 	{
@@ -757,17 +765,18 @@ static void Rtty_BaudotAdd(uint8_t bits)
 	}
 	else
 	{
-		// for 1.5 and 2 we use 2 bits for now
+		// 目前对 1.5 和 2 位停止位都使用 2 个位
 		bits |= 0b11000000;
 	}
 
 	rtty_tx.char_bits |= bits << rtty_tx.char_bit_idx;
-	// we add more bits towards the MSB if we already have bits
+	// 如果已有位，则向最高有效位方向添加更多位
 
 	rtty_tx.char_bit_idx += bitCount;
-	// now remember how many bits we added
+	// 现在记录添加的位数
 }
 
+/** @brief 将 Baudot 编码转换为发送位序列。 @param baudot_info 带模式信息的 Baudot 编码。 */
 void Rtty_Modulator_Code2Bits(uint8_t baudot_info)
 {
 	rtty_tx.char_bits = 0;
@@ -792,7 +801,8 @@ void Rtty_Modulator_Code2Bits(uint8_t baudot_info)
 	Rtty_BaudotAdd(baudot_info & ~RTTY_CODE_MODE_MASK);
 }
 
-// MUST BE CALLED BEFORE WE START RTTY TX, i.e. in RX Mode !!!
+// 必须在开始 RTTY TX 前调用，即处于 RX 模式时调用
+/** @brief 启动 RTTY 发送。 @note 必须在 RTTY TX 开始前调用，即处于 RX 模式时调用。 */
 void Rtty_Modulator_StartTX()
 {
 	rtty_tx.last_bit = 1;
@@ -803,6 +813,7 @@ void Rtty_Modulator_StartTX()
 
 const char rtty_test_string[] = " --- UHSDR FIRMWARE RTTY TX TEST DE DB4PLE --- ";
 
+/** @brief 生成一个 RTTY 调制采样。 @return 生成的有符号采样值。 */
 int16_t Rtty_Modulator_GenSample()
 {
 	if (rtty_tx.char_bit_samples == 0)
@@ -812,7 +823,7 @@ int16_t Rtty_Modulator_GenSample()
 		rtty_tx.char_bits >>= 1;
 		if (rtty_tx.char_bit_idx == 0)
 		{
-			// load the character and add the stop bits;
+			// 加载字符并添加停止位
 			bool bitsFilled = false;
 
 			while ( bitsFilled == false
@@ -821,8 +832,7 @@ int16_t Rtty_Modulator_GenSample()
 
 			    uint8_t current_ascii;
 
-			    // as the character might have been removed from the buffer,
-			    // we do a final check when removing the character
+			    // 字符可能已从缓冲区移除；移除字符时进行最终检查
 			    if (DigiModes_TxBufferRemove( &current_ascii, RTTY ))
 			    {
 			        if (current_ascii == 0x04 ) //EOT
@@ -833,7 +843,7 @@ int16_t Rtty_Modulator_GenSample()
 			        {
 			            uint8_t current_baudot = Ascii2Baudot[current_ascii & 0x7f];
 			            if (current_baudot > 0)
-			            { // we have valid baudot code
+		            { // 有效的 Baudot 编码
 			                Rtty_Modulator_Code2Bits(current_baudot);
 			                bitsFilled = true;
 			            }
@@ -843,7 +853,7 @@ int16_t Rtty_Modulator_GenSample()
 
 			if (bitsFilled == false)
 			{
-				// IDLE
+				// 空闲
 				Rtty_Modulator_Code2Bits(RTTY_LETTER_CODE | RTTY_CODE_MODE_LETTER);
 				// we ensure that we will switch back to letter mode by making the switch symbol a letter
 #if 0

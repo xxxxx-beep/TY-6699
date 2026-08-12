@@ -1,4 +1,7 @@
 #define BPFB_N 101
+/**
+ * @brief 101 阶交替带通滤波器系数。
+ */
 
 float bpfb[]={
   0.003795,

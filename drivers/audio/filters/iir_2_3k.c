@@ -1,36 +1,36 @@
 /*  -*-  mode: c; tab-width: 4; indent-tabs-mode: t; c-basic-offset: 4; coding: utf-8  -*-  */
 /************************************************************************************
 **                                                                                 **
-**                               mcHF QRP Transceiver                              **
+**                               mcHF QRP 收发信机                                 **
 **                             K Atanassov - M0NKA 2014                            **
 **                                                                                 **
 **---------------------------------------------------------------------------------**
 **                                                                                 **
-**  File name:                                                                     **
-**  Description:                                                                   **
-**  Last Modified:                                                                 **
-**  Licence:		GNU GPLv3                                                      **
+**  文件名:                                                                         **
+**  描述:                                                                          **
+**  最后修改:                                                                       **
+**  许可证:		GNU GPLv3                                                      **
 ************************************************************************************/
 
 #include "filters.h"
 //
-// Filter designed 20141202 by C. Turner, KA7OEI using MatLAB fdatools
+// 滤波器由 C. Turner, KA7OEI 于 20141202 使用 MatLAB fdatools 设计
 //
-// NOTE:
-//	- IIR structure is Lattice Autoregressive Moving-Average (ARMA)
-//	- ARM FIR/IIR algorithms require time reverse-order coefficients!!!
+// 注意：
+//	- IIR 结构为格型自回归滑动平均 (ARMA)
+//	- ARM FIR/IIR 算法要求系数按时间逆序排列！！！
 //
-// 12KSPS sample rate (e.g. 4x decimation)
+// 12KSPS 采样率（例如 4 倍抽取）
 //
-//	Example of the nominal 1412 Hz center-frequency Filter:
+//	标称 1412 Hz 中心频率滤波器示例：
 //
-//	10th order Elliptic bandpass filter,
+//	10 阶椭圆带通滤波器，
 //
-//	Fpass:  320, 2480 Hz
-//	-6dB points:  299, 2602 Hz
-//	-20dB points:  264,2834
-//	-40dB points:  218,3193
-//	-60dB points:  194, 3424
+//	通带：320, 2480 Hz
+//	-6dB 点：299, 2602 Hz
+//	-20dB 点：264, 2834
+//	-40dB 点：218, 3193
+//	-60dB 点：194, 3424
 //
 #define IIR_2k3_numStages 10
 //
@@ -67,8 +67,7 @@ const arm_iir_lattice_instance_f32 IIR_2k3_1k412 =
     }
 };
 //
-// 1275Hz Center Frequency (-150 Hz)
-//
+// 1275Hz 中心频率 (-150 Hz)
 const arm_iir_lattice_instance_f32 IIR_2k3_1k275 =
 {
     .numStages = IIR_2k3_numStages,
@@ -102,8 +101,7 @@ const arm_iir_lattice_instance_f32 IIR_2k3_1k275 =
     }
 };
 //
-// 1562Hz Center Frequency (+150 Hz)
-//
+// 1562Hz 中心频率 (+150 Hz)
 const arm_iir_lattice_instance_f32 IIR_2k3_1k562 =
 {
     .numStages = IIR_2k3_numStages,
@@ -137,8 +135,7 @@ const arm_iir_lattice_instance_f32 IIR_2k3_1k562 =
     }
 };
 //
-// 1712Hz Center Frequency (+300 Hz)
-//
+// 1712Hz 中心频率 (+300 Hz)
 const arm_iir_lattice_instance_f32 IIR_2k3_1k712 =
 {
     .numStages = IIR_2k3_numStages,
@@ -174,7 +171,7 @@ const arm_iir_lattice_instance_f32 IIR_2k3_1k712 =
 
 
 //
-// low pass version
+// 低通版本
 // DD4WH 2016-02-03
 //
 const arm_iir_lattice_instance_f32 IIR_2k3_LPF =

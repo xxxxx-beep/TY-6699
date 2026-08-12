@@ -32,16 +32,15 @@ typedef enum
 // --------------------------------------------------
 
 /**
- * @brief setups up the codec according to tx/rx mode and selected sources
- * @param txrx_mode the mode for which it should be configured
- *
+ * @brief 根据收发模式和选定音源设置编解码器
+ * @param txrx_mode 要配置的收发模式
  */
 void     Codec_SwitchTxRxMode(uint8_t txrx_mode);
 void     Codec_MCUInterfaceInit(uint32_t AudioFreq);
 void 	 Codec_VolumeLineOut(uint8_t txrx_mode);
 void     Codec_VolumeSpkr(uint8_t vol);
 void 	 Codec_LineInGainAdj(uint8_t gain);
-void     Codec_IQInGainAdj(uint8_t gain);
+void 	 Codec_IQInGainAdj(uint8_t gain);
 void 	 Codec_MuteDAC(bool state);
 
 uint32_t Codec_Reset(uint32_t AudioFreq);

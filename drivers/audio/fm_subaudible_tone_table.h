@@ -1,15 +1,15 @@
 /*  -*-  mode: c; tab-width: 4; indent-tabs-mode: t; c-basic-offset: 4; coding: utf-8  -*-  */
 /************************************************************************************
 **                                                                                 **
-**                               mcHF QRP Transceiver                              **
+**                               mcHF QRP 收发信机                              **
 **                             K Atanassov - M0NKA 2014                            **
 **                                                                                 **
 **---------------------------------------------------------------------------------**
 **                                                                                 **
-**  File name:                                                                     **
-**  Description:                                                                   **
-**  Last Modified:	Created October 2015, KA7OEI                               **
-**  Licence:	GNU GPLv3                                                      	   **
+**  文件名:                                                                     **
+**  描述:                                                                   **
+**  最后修改:	创建于 2015 年 10 月，KA7OEI                               **
+**  许可证:	GNU GPLv3                                                      	   **
 ************************************************************************************/
 
 #ifndef __SUBAUDIBLE_TONE_TABLE

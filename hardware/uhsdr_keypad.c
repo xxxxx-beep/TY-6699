@@ -2,11 +2,11 @@
 /************************************************************************************
  **                                                                                 **
  **                                        UHSDR                                    **
- **               a powerful firmware for STM32 based SDR transceivers              **
+ **                    适用于基于 STM32 的 SDR 收发器的强大固件                     **
  **                                                                                 **
  **---------------------------------------------------------------------------------**
  **                                                                                 **
- **  Licence:       GNU GPLv3                                                       **
+ **  许可证:        GNU GPLv3                                                       **
  ************************************************************************************/
 #include <assert.h>
 
@@ -14,8 +14,8 @@
 #include "uhsdr_keypad.h"
 #include "gpio.h"
 
-// Key map structure
-// represents a physical key which can be pressed (via GPIO)
+// 按键映射结构
+// 表示一个可通过 GPIO 按下的物理按键
 typedef struct
 {
     GPIO_TypeDef*   keyPort;
@@ -25,7 +25,7 @@ typedef struct
 
 } Keypad_KeyPhys_t;
 
-// represents a logical button
+// 表示一个逻辑按钮
 typedef struct
 {
     uint16_t        button_id;
@@ -44,9 +44,9 @@ const Keypad_KeyPhys_t* bm_set_rtc;
 #endif
 
 // -------------------------------------------------------
-// Constant declaration of the buttons map across ports
-// - update if moving buttons around !!!
-// the order in this array is not relevant for functional aspects
+// 跨端口按钮映射的常量声明
+// - 移动按钮位置时请更新!!!
+// 此数组中的顺序与功能方面无关
 const Keypad_KeyPhys_t bm_set_normal_arr[] =
 {
         {BUTTON_M2_PIO,     BUTTON_M2,      BUTTON_M2_PRESSED,      "S3"},
@@ -75,7 +75,7 @@ const Keypad_KeyPhys_t bm_set_normal_arr[] =
         {BUTTON_S18_PIO,    BUTTON_S18,     BUTTON_L1_PRESSED,      "S18"},
         {BUTTON_S19_PIO,    BUTTON_S19,     BUTTON_F6_PRESSED,      "S19"},
 #endif
-        // this must be the last entry
+        // 这必须是最后一个条目
         {NULL,              0,              0,                      NULL}
 };
 
@@ -84,7 +84,7 @@ const Keypad_KeyPhys_t* bm_set_normal = &bm_set_normal_arr[0];
 #ifdef UI_BRD_MCHF
 const Keypad_KeyPhys_t bm_set_rtc_arr[] =
 {
-        // alternative mapping for RTC Modification
+        // RTC 改装的替代映射
         {BUTTON_M2_PIO,         BUTTON_M2,      BUTTON_M2_PRESSED,      "S3"},
         {BUTTON_G3_PIO,         BUTTON_G3,      BUTTON_G3_PRESSED,      "S2"},
         {BUTTON_G2_PIO,         BUTTON_G2,      BUTTON_G2_PRESSED,      "S1"},
@@ -104,16 +104,16 @@ const Keypad_KeyPhys_t bm_set_rtc_arr[] =
         {BUTTON_PWR_PIO,        BUTTON_PWR,     BUTTON_PWR_PRESSED,     "S17"},
         {TP_IRQ_PIO,            TP_IRQ,         TOUCHSCREEN_ACTIVE,     "TPIRQ"},
 
-        // this must be the last entry
+        // 这必须是最后一个条目
         {NULL,                  0,              0,                      NULL},
 };
 
 const Keypad_KeyPhys_t* bm_set_rtc = &bm_set_rtc_arr[0];
 #endif
 
-// all supported logical buttons
-// the order in this list must be identical to the order
-// in the enum
+// 所有支持的逻辑按钮
+// 此列表中的顺序必须与枚举中的
+// 顺序一致
 const UhsdrButtonLogical_t buttons[BUTTON_NUM] =
 {
         {BUTTON_M2_PRESSED,     "M2"},     // 0 / S3
@@ -132,8 +132,8 @@ const UhsdrButtonLogical_t buttons[BUTTON_NUM] =
         {BUTTON_BNDP_PRESSED,   "Band+"},   // 13 / S14
         {BUTTON_F5_PRESSED,     "F5"},     // 14 / S15
         {BUTTON_G1_PRESSED,     "G1"},     // 15 / S16
-        {BUTTON_PWR_PRESSED,    "Power"},       // 16 / S17 Power Button
-        {TOUCHSCREEN_ACTIVE,    "Touch"},                 // 17 TP "Button"
+        {BUTTON_PWR_PRESSED,    "Power"},       // 16 / S17 电源按钮
+        {TOUCHSCREEN_ACTIVE,    "Touch"},                 // 17 TP "按钮"
 #ifdef UI_BRD_OVI40
         {BUTTON_E1_PRESSED,     "E1" },
         {BUTTON_E2_PRESSED,     "E2" },
@@ -144,51 +144,79 @@ const UhsdrButtonLogical_t buttons[BUTTON_NUM] =
 #endif
 };
 
-// the initial button map is the default one
+// 初始按键映射是默认映射
 UhsdrHwKey_t hwKeys = { .map = &bm_set_normal_arr[0], .num = 0 };
 
-// FIXME? Do we change state of these in IRQ? Maybe more save mark them as volatile?
-uint32_t buttonStates; // logical buttons
-uint32_t keyStates; // hw scan keys
+// FIXME? 我们会在中断中改变这些的状态吗?也许标记为 volatile 更安全?
+uint32_t buttonStates; // 逻辑按钮
+uint32_t keyStates; // 硬件扫描按键
 
 #ifdef UI_BRD_MCHF
-// this function invoked only on the UI_MCHF_BRD with RTC as they have different buttons layout
+/**
+ * @brief 切换到 RTC 版 MCHF 的按键布局,此函数仅在带 RTC 的 UI_MCHF_BRD 上调用,因为按键布局不同
+ */
 void Keypad_SetLayoutRTC_MCHF()
 {
     hwKeys.map = &bm_set_rtc[0];
 }
 #endif
 
+/**
+ * @brief 判断指定逻辑按钮是否被按下
+ * @param button_num 逻辑按钮编号
+ * @return 被按下返回 true,否则返回 false
+ */
 bool Keypad_IsButtonPressed(uint32_t button_num)
 {
     return ((1 << button_num) & buttonStates) != 0;
 }
 
+/**
+ * @brief 判断是否有任何逻辑按钮被按下
+ * @return 有按钮被按下返回 true,否则返回 false
+ */
 bool Keypad_IsAnyButtonPressed()
 {
     return buttonStates != 0;
 }
 
+/**
+ * @brief 判断指定硬件按键是否被按下
+ * @param key_num 硬件按键编号
+ * @return 被按下返回 true,否则返回 false
+ */
 bool Keypad_IsKeyPressed(uint32_t key_num)
 {
     return ((1 << key_num) & keyStates) != 0;
 }
 
+/**
+ * @brief 判断是否有任何硬件按键被按下
+ * @return 有按键被按下返回 true,否则返回 false
+ */
 bool Keypad_IsAnyKeyPressed()
 {
     return keyStates != 0;
 }
+/**
+ * @brief 获取硬件按键状态位图
+ * @return 硬件按键状态位图
+ */
 uint32_t Keypad_KeyStates()
 {
     return keyStates;
 }
+/**
+ * @brief 获取逻辑按钮状态位图
+ * @return 逻辑按钮状态位图
+ */
 uint32_t Keypad_ButtonStates()
 {
     return buttonStates;
 }
 
-/*
- * @brief keypad hardware initialization based on the given keyMap
+/**
+ * @brief 基于给定按键映射初始化按键硬件
  *
  */
 void Keypad_KeypadInit()
@@ -196,12 +224,12 @@ void Keypad_KeypadInit()
     UhsdrHwKey_t* keyMap = &hwKeys;
     GPIO_InitTypeDef GPIO_InitStructure;
 
-    // Common init
+    // 公共初始化
     GPIO_InitStructure.Mode = GPIO_MODE_INPUT;
     GPIO_InitStructure.Speed = GPIO_SPEED_FREQ_LOW;
     GPIO_InitStructure.Pull = GPIO_PULLUP;
 
-    // Init all hw gpio from public struct declaration
+    // 根据公共结构体声明初始化所有硬件 GPIO
     for(keyMap->num = 0; keyMap->map[keyMap->num].keyPort != NULL; keyMap->num++)
     {
         GPIO_InitStructure.Pin = keyMap->map[keyMap->num].keyPin;
@@ -209,17 +237,17 @@ void Keypad_KeypadInit()
     }
 }
 
-/*
- *  @brief Keypad direct HW access reading returning if a key is pressed (or not)
+/**
+ * @brief 按键硬件直接访问读取,返回按键是否被按下
  */
 static bool Keypad_GetKeyGPIOState(const Keypad_KeyPhys_t* key)
 {
     return HAL_GPIO_ReadPin(key->keyPort, key->keyPin) == 0;
 }
 
-/*
- * We scan all known physical buttons and map them to the logical button states
- * has to be called before processing key presses.
+/**
+ * @brief 扫描所有已知的物理按钮并将其映射到逻辑按钮状态,
+ * 必须在处理按键按下之前调用。
  */
 void Keypad_Scan()
 {
@@ -227,7 +255,7 @@ void Keypad_Scan()
     {
         if (Keypad_GetKeyGPIOState(&hwKeys.map[key_num]))
         {
-            // in normal mode - return key value
+            // 正常模式下 - 返回按键值
             SET_BIT( buttonStates, ( 1 << hwKeys.map[key_num].button_id ));
             SET_BIT( keyStates, ( 1 << key_num ));
         }
@@ -239,6 +267,11 @@ void Keypad_Scan()
     }
 }
 
+/**
+ * @brief 获取指定逻辑按钮的标签名称
+ * @param id_button 逻辑按钮编号
+ * @return 按钮标签字符串
+ */
 const char* Keypad_GetLabelOfButton( uint32_t id_button )
 {
     assert( id_button < sizeof( buttons ) / sizeof( UhsdrButtonLogical_t ));

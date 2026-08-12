@@ -1,35 +1,35 @@
 /*  -*-  mode: c; tab-width: 4; indent-tabs-mode: t; c-basic-offset: 4; coding: utf-8  -*-  */
 /************************************************************************************
  **                                                                                 **
- **                               mcHF QRP Transceiver                              **
+ **                               mcHF QRP 收发信机                              **
  **                             K Atanassov - M0NKA 2014                            **
  **                                                                                 **
  **---------------------------------------------------------------------------------**
  **                                                                                 **
- **  File name:                                                                     **
- **  Description:                                                                   **
- **  Last Modified:                                                                 **
- **  Licence:		GNU GPLv3                                                      **
+ **  文件名:                                                                       **
+ **  描述:                                                                         **
+ **  最后修改:                                                                     **
+ **  许可证:             GNU GPLv3                                                  **
  ************************************************************************************/
 
 #include "filters.h"
 #include "iq_tx_filter.h"
 
-// at the moment, we only use iq_tx_wide, so I comment out the narrow filter
+// 目前我们只使用 iq_tx_wide，因此我将窄带滤波器注释掉
 // DD4WH 2018_02_24
 
 #if 0
 /*
- * Hilbert 0/90 Degree, "Phase-added" bandpass filter
- * Kaiser Window FIR Filter, Beta = 3.25, Raised Cosine = 9.30
+ * 希尔伯特 0/90 度"相位叠加"型带通滤波器
+ * 凯泽窗 FIR 滤波器，Beta = 3.25，升余弦 = 9.30
  * Fc = 1.68 kHz
  * BW = 2.40 kHz
- * 89 Taps
+ * 89 抽头
  * -1dB @ 809, 2570 Hz
  * -3dB @ 562, 2790 Hz
  * -6dB @ 363, 3000 Hz
  *
- * 20140926 by KA7OEI using Iowa Hills Hilbert Filter Designer
+ * 20140926 由 KA7OEI 使用 Iowa Hills 希尔伯特滤波器设计器设计
  */
 const IQ_FilterDescriptor iq_tx_narrow =
 {
@@ -223,12 +223,12 @@ const IQ_FilterDescriptor iq_tx_narrow =
 
 
 /*
- * Hilbert +/-45 Degree, "Phase-added" bandpass filter
- * Kaiser Window FIR Filter, Beta = 3.25, Raised Cosine = .880
+ * 希尔伯特 +/-45 度"相位叠加"型带通滤波器
+ * 凯泽窗 FIR 滤波器，Beta = 3.25，升余弦 = .880
  * Fc = 1.68 kHz
  * BW = 2.40 kHz
- * 89 Taps
- * using Iowa Hills Hilbert Filter Designer
+ * 89 抽头
+ * 使用 Iowa Hills 希尔伯特滤波器设计器
  */
 /*
 const IQ_FilterDescriptor iq_tx_narrow =
@@ -425,11 +425,11 @@ const IQ_FilterDescriptor iq_tx_narrow =
 
 
 #if 0
-// trial with +/-45 degrees!!!
-// phase added, 48000 sampling frequency
+// 使用 +/-45 度试验!!!
+// 相位叠加，48000 采样频率
 // Fc=1.50kHz, BW=2.70kHz
-// Kaiser, Beta = 3.650, Raised Cosine 0.910
-// Iowa Hills Hilbert Filter Designer Version 3.0
+// 凯泽窗，Beta = 3.650，升余弦 0.910
+// Iowa Hills 希尔伯特滤波器设计器 3.0 版
 // DD4WH, 2016_07_24
 
 const IQ_FilterDescriptor iq_tx_wide =
@@ -735,11 +735,11 @@ const IQ_FilterDescriptor iq_tx_wide =
         }
 };
 #else
-    // trial with 0 degrees and 201 taps
-    // phase added, 48000 sampling frequency
+    // 使用 0 度及 201 抽头试验
+    // 相位叠加，48000 采样频率
     // Fc=1.54kHz, BW=2.76kHz
-    // Kaiser, Beta = 5.050, Raised Cosine 0.910
-    // Iowa Hills Hilbert Filter Designer Version 3.0
+    // 凯泽窗，Beta = 5.050，升余弦 0.910
+    // Iowa Hills 希尔伯特滤波器设计器 3.0 版
     // DD4WH, 2016_07_28
     const IQ_FilterDescriptor iq_tx_wide =
     {
@@ -1158,11 +1158,11 @@ const IQ_FilterDescriptor iq_tx_wide =
 
 
     /*
-// trial with 0 degrees!!!
-// phase added, 48000 sampling frequency
+// 使用 0 度试验!!!
+// 相位叠加，48000 采样频率
 // Fc=1.50kHz, BW=2.70kHz
-// Kaiser, Beta = 3.650, Raised Cosine 0.910
-// Iowa Hills Hilbert Filter Designer Version 3.0
+// 凯泽窗，Beta = 3.650，升余弦 0.910
+// Iowa Hills 希尔伯特滤波器设计器 3.0 版
 // DD4WH, 2016_07_24
 //const float i_tx_coeffs[I_NUM_TAPS] =
 		const float i_tx_wide_coeffs[I_NUM_TAPS] =
@@ -1261,11 +1261,11 @@ const IQ_FilterDescriptor iq_tx_wide =
 
     /*
 //
-// 0 degrees
-// phase added, 48000 sampling frequency
+// 0 度
+// 相位叠加，48000 采样频率
 // Fc=1.50kHz, BW=2.70kHz
-// Kaiser, Beta = 3.650, Raised Cosine 0.910
-// Iowa Hills Hilbert Filter Designer Version 3.0
+// 凯泽窗，Beta = 3.650，升余弦 0.910
+// Iowa Hills 希尔伯特滤波器设计器 3.0 版
 // DD4WH, 2016_07_23
 
 const float i_tx_wide_coeffs[I_NUM_TAPS] =
@@ -1363,17 +1363,17 @@ const float i_tx_wide_coeffs[I_NUM_TAPS] =
      */
 
     /*
-     * Hilbert 0 Degree, "Phase-added" bandpass filter
-     * Kaiser Window FIR Filter, Beta = 4.50, Raised Cosine = 0.90
+     * 希尔伯特 0 度"相位叠加"型带通滤波器
+     * 凯泽窗 FIR 滤波器，Beta = 4.50，升余弦 = 0.90
      * Fc = 1.34 kHz
      * BW = 2.59 kHz
-     * 89 Taps
+     * 89 抽头
      * -1dB @ 586, 2262 Hz
      * -3dB @ 375, 2590 Hz
      * -6dB @ 281, 2801 Hz
      * -20dB >3350 Hz
      *
-     * 20141203 by KA7OEI using Iowa Hills Hilbert Filter Designer
+     * 20141203 由 KA7OEI 使用 Iowa Hills 希尔伯特滤波器设计器设计
      */
     /*
 const float i_tx_coeffs[I_NUM_TAPS] =
@@ -1472,11 +1472,11 @@ const float i_tx_coeffs[I_NUM_TAPS] =
 
 
     /*
-// -90 degrees - just for comparison!
-// phase added, 48000 sampling frequency
+// -90 度 - 仅供比较！
+// 相位叠加，48000 采样频率
 // Fc=1.50kHz, BW=2.70kHz
-// Kaiser, Beta = 3.650, Raised Cosine 0.910
-// Iowa Hills Hilbert Filter Designer Version 3.0
+// 凯泽窗，Beta = 3.650，升余弦 0.910
+// Iowa Hills 希尔伯特滤波器设计器 3.0 版
 // DD4WH, 2016_07_24
 //const float q_tx_coeffs[HILBERT_NUM_TAPS] =
         const float q_tx_wide_coeffs[HILBERT_NUM_TAPS] =
@@ -1578,11 +1578,11 @@ const float i_tx_coeffs[I_NUM_TAPS] =
 
     /*
 //
-// -90 degrees
-// phase added, 48000 sampling frequency
+// -90 度
+// 相位叠加，48000 采样频率
 // Fc=1.50kHz, BW=2.70kHz
-// Kaiser, Beta = 3.650, Raised Cosine 0.910
-// Iowa Hills Hilbert Filter Designer Version 3.0
+// 凯泽窗，Beta = 3.650，升余弦 0.910
+// Iowa Hills 希尔伯特滤波器设计器 3.0 版
 // DD4WH, 2016_07_23
 const float q_tx_wide_coeffs[HILBERT_NUM_TAPS] =
 {
@@ -1681,19 +1681,19 @@ const float q_tx_wide_coeffs[HILBERT_NUM_TAPS] =
 
     // ******************************************************
     /*
-     * Hilbert 90 Degree, "Phase-added" bandpass filter
-     * Kaiser Window FIR Filter, Beta = 4.50, Raised Cosine = 0.90
+     * 希尔伯特 90 度"相位叠加"型带通滤波器
+     * 凯泽窗 FIR 滤波器，Beta = 4.50，升余弦 = 0.90
      * Fc = 1.34 kHz
      * BW = 2.59 kHz
-     * 89 Taps
+     * 89 抽头
      * -1dB @ 586, 2262 Hz
      * -3dB @ 375, 2590 Hz
      * -6dB @ 281, 2801 Hz
      * -20dB >3350 Hz
      *
-     * 20141203 by KA7OEI using Iowa Hills Hilbert Filter Designer
+     * 20141203 由 KA7OEI 使用 Iowa Hills 希尔伯特滤波器设计器设计
      */
-    // 90.00 degrees
+    // 90.00 度
     //
     /*
 const float q_tx_coeffs[HILBERT_NUM_TAPS] =

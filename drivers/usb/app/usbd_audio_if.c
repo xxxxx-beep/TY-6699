@@ -1,47 +1,38 @@
 /**
  ******************************************************************************
  * @file           : usbd_audio_if.c
- * @brief          : Generic media access Layer.
+ * @brief          : 通用媒体访问层。
  ******************************************************************************
  *
- * Copyright (c) 2017 STMicroelectronics International N.V.
- * All rights reserved.
+ * 版权所有 (c) 2017 STMicroelectronics International N.V.
+ * 保留所有权利。
  *
- * Redistribution and use in source and binary forms, with or without
- * modification, are permitted, provided that the following conditions are met:
+ * 在满足以下条件的前提下，允许以源代码和二进制形式再分发和使用（无论是否修改）：
  *
- * 1. Redistribution of source code must retain the above copyright notice,
- *    this list of conditions and the following disclaimer.
- * 2. Redistributions in binary form must reproduce the above copyright notice,
- *    this list of conditions and the following disclaimer in the documentation
- *    and/or other materials provided with the distribution.
- * 3. Neither the name of STMicroelectronics nor the names of other
- *    contributors to this software may be used to endorse or promote products
- *    derived from this software without specific written permission.
- * 4. This software, including modifications and/or derivative works of this
- *    software, must execute solely and exclusively on microcontroller or
- *    microprocessor devices manufactured by or for STMicroelectronics.
- * 5. Redistribution and use of this software other than as permitted under
- *    this license is void and will automatically terminate your rights under
- *    this license.
+ * 1. 源代码的再分发必须保留上述版权声明、
+ *    本条件列表及以下免责声明。
+ * 2. 二进制形式的再分发必须在随分发提供的文档
+ *    和/或其他材料中复制上述版权声明、
+ *    本条件列表及以下免责声明。
+ * 3. 未经书面特别许可，不得使用 STMicroelectronics 的名称或本软件其他
+ *    贡献者的名称来认可或推广由本软件衍生的产品。
+ * 4. 本软件（包括其修改和/或衍生作品）必须且仅能在由 STMicroelectronics
+ *    制造或为其制造的微控制器或微处理器设备上运行。
+ * 5. 超出本许可证允许范围的任何再分发和使用均属无效，
+ *    并将自动终止您在本许可证下的权利。
  *
- * THIS SOFTWARE IS PROVIDED BY STMICROELECTRONICS AND CONTRIBUTORS "AS IS"
- * AND ANY EXPRESS, IMPLIED OR STATUTORY WARRANTIES, INCLUDING, BUT NOT
- * LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
- * PARTICULAR PURPOSE AND NON-INFRINGEMENT OF THIRD PARTY INTELLECTUAL PROPERTY
- * RIGHTS ARE DISCLAIMED TO THE FULLEST EXTENT PERMITTED BY LAW. IN NO EVENT
- * SHALL STMICROELECTRONICS OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT,
- * INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
- * LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA,
- * OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF
- * LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING
- * NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE,
- * EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
- *
+ * 本软件由 STMICROELECTRONICS 及贡献者按"原样"提供，
+ * 在法律允许的最大范围内，明示或暗示或法定的任何担保
+ * （包括但不限于对适销性、特定用途适用性及不侵犯第三方知识产权的
+ * 暗示担保）均被否认。在任何情况下，STMICROELECTRONICS 或贡献者
+ * 均不对任何直接、间接、附带、特殊、惩戒性或后果性损害承担责任
+ * （包括但不限于替代商品或服务的采购；使用、数据或利润的损失；
+ * 或业务中断），无论责任理论为何（合同、严格责任或侵权，
+ * 包括过失或其他情形），即使已被告知存在此类损害的可能性。
  ******************************************************************************
  */
 
-/* Includes ------------------------------------------------------------------*/
+/* 头文件 ------------------------------------------------------------------*/
 #include "usbd_audio_if.h"
 /* USER CODE BEGIN INCLUDE */
 #include "uhsdr_board.h"
@@ -53,7 +44,7 @@
  */
 
 /** @defgroup USBD_AUDIO 
- * @brief usbd core module
+ * @brief USB 设备核心模块
  * @{
  */
 
@@ -110,17 +101,60 @@ extern USBD_HandleTypeDef hUsbDeviceFS;
 /** @defgroup USBD_AUDIO_Private_FunctionPrototypes
  * @{
  */
+/**
+ * @brief  在 USB FS IP 上初始化音频媒体底层。
+ * @param  AudioFreq 播放音频流所用的音频采样率
+ * @param  Volume    初始音量等级（从 0（静音）到 100（最大））
+ * @param  options   保留供将来使用
+ * @return 操作结果：所有操作正常时为 USBD_OK，否则为 USBD_FAIL
+ */
 static int8_t  AUDIO_Init_FS         (uint32_t  AudioFreq, uint32_t Volume, uint32_t options);
+/**
+ * @brief  反初始化音频媒体底层。
+ * @param  options 保留供将来使用
+ * @return 操作结果：所有操作正常时为 USBD_OK，否则为 USBD_FAIL
+ */
 static int8_t  AUDIO_DeInit_FS       (uint32_t options);
+/**
+ * @brief  处理音频命令。
+ * @param  pbuf 指向待发送数据缓冲区的指针
+ * @param  size 要发送的数据量（字节）
+ * @param  cmd  命令操作码
+ * @return 操作结果：所有操作正常时为 USBD_OK，否则为 USBD_FAIL
+ */
 static int8_t  AUDIO_AudioCmd_FS     (uint8_t* pbuf, uint32_t size, uint8_t cmd);
+/**
+ * @brief  控制音频音量。
+ * @param  vol 音量等级（0..100）
+ * @return 操作结果：所有操作正常时为 USBD_OK，否则为 USBD_FAIL
+ */
 static int8_t  AUDIO_VolumeCtl_FS    (uint8_t vol);
+/**
+ * @brief  控制音频静音。
+ * @param  cmd 命令操作码
+ * @return 操作结果：所有操作正常时为 USBD_OK，否则为 USBD_FAIL
+ */
 static int8_t  AUDIO_MuteCtl_FS      (uint8_t cmd);
+/**
+ * @brief  处理音频周期性传输完成事件。
+ * @param  cmd 命令操作码
+ * @return 操作结果：所有操作正常时为 USBD_OK，否则为 USBD_FAIL
+ */
 static int8_t  AUDIO_PeriodicTC_FS   (uint8_t cmd);
+/**
+ * @brief  获取音频状态。
+ * @return 操作结果：所有操作正常时为 USBD_OK，否则为 USBD_FAIL
+ */
 static int8_t  AUDIO_GetState_FS     (void);
+/**
+ * @brief  控制音频输入（接收路径）音量。
+ * @param  vol 音量等级
+ * @return 操作结果：所有操作正常时为 USBD_OK，否则为 USBD_FAIL
+ */
 static int8_t  AUDIO_InVolumeCtl_FS  (uint8_t vol);
 
 
-/* Audio Machine States */
+/* 音频状态机状态 */
 typedef enum
 {
     AUDIO_STATE_INACTIVE =           0x00,
@@ -158,12 +192,16 @@ USB_AUDIO_State_t usb_dig_audio_state = USB_DIG_AUDIO_OUT_INIT;
 #define USB_AUDIO_OUT_PKT_SIZE   (AUDIO_OUT_PACKET/2)
 #define USB_AUDIO_OUT_BUF_SIZE (USB_AUDIO_OUT_NUM_BUF * USB_AUDIO_OUT_PKT_SIZE)
 
-static volatile int16_t out_buffer[USB_AUDIO_OUT_BUF_SIZE]; //buffer for filtered PCM data from Recv.
+static volatile int16_t out_buffer[USB_AUDIO_OUT_BUF_SIZE]; // Buffer for filtered PCM data received from the input
 static volatile uint16_t out_buffer_tail;
 static volatile uint16_t out_buffer_head;
 static volatile uint16_t out_buffer_overflow;
 static volatile uint16_t out_buffer_underflow;
 
+/**
+ * @brief  向音频输出环形缓冲区写入一个采样。
+ * @param  sample 要写入的音频采样值
+ */
 static void audio_out_put_buffer(int16_t sample)
 {
 
@@ -176,18 +214,27 @@ static void audio_out_put_buffer(int16_t sample)
     }
     else
     {
-        // ok. We loose data now, should never ever happen, but so what
-        // will cause minor distortion if only a few bytes.
+        // Data is dropped here; this should not normally happen, but
+        //        losing a few samples would cause only minor distortion.
         out_buffer_overflow++;
     }
 }
 
+/**
+ * @brief  计算音频输出环形缓冲区中当前已存储的数据量。
+ * @return 缓冲区中已存储的采样数量
+ */
 uint16_t audio_out_buffer_fill()
 {
     uint16_t temp_head = out_buffer_head;
     return ((((temp_head < out_buffer_tail)?USB_AUDIO_OUT_BUF_SIZE:0) + temp_head) - out_buffer_tail);
 }
 
+/**
+ * @brief  获取下一个可用数据包的起始地址。
+ * @param  len 需要的采样数量
+ * @return 数据足够时返回指向数据的指针，否则返回 NULL
+ */
 volatile int16_t* audio_out_buffer_next_pkt(uint32_t len)
 {
     if (audio_out_buffer_fill() >= len)
@@ -200,17 +247,26 @@ volatile int16_t* audio_out_buffer_next_pkt(uint32_t len)
         return NULL;
     }
 }
+/**
+ * @brief  释放已读取数据包占用的缓冲区空间。
+ * @param  ptr 指向已读取数据包的指针
+ * @param  len 要释放的采样数量
+ */
 static void audio_out_buffer_pop_pkt(volatile int16_t* ptr, uint32_t len)
 {
     if (ptr)
     {
-        // there was data and pkt has been used
-        // free  the space
+        // Data is present and this packet has been consumed;
+        //        release the corresponding buffer space.
         out_buffer_tail = (out_buffer_tail+len)%USB_AUDIO_OUT_BUF_SIZE;
     }
 }
 
-/* len is length in  stereo  samples */
+/**
+ * @brief  将 USB 接收的音频数据填充到发送缓冲区。
+ * @param  buffer 指向待填充音频采样缓冲区的指针
+ * @param  len    要填充的立体声采样数量
+ */
 void UsbdAudio_FillTxBuffer(AudioSample_t *buffer, uint32_t len)
 {
     volatile int16_t *pkt = audio_out_buffer_next_pkt(2*len);
@@ -220,10 +276,10 @@ void UsbdAudio_FillTxBuffer(AudioSample_t *buffer, uint32_t len)
     {
         for (uint32_t idx = len; idx; idx--)
         {
-            // the purpose is to place the USB input exactly as the I2S does
-            // which is weird if on F4 and 32 Bit transfers are done. (mixed endian)
-            // for all other systems we scale 16bit USB audio to 32bit
-            // on 16 bit audio nothing at  all happens here.
+            // Arrange USB input samples precisely for the I2S representation;
+            //        this is unusual on F4 during 32-bit transfers (mixed byte order).
+            // On other systems, expand 16-bit USB audio to 32 bits.
+            // For 16-bit audio, no conversion is required here.
             buffer->l = I2S_Int16_2_AudioSample(*pkt++);
             buffer->r = I2S_Int16_2_AudioSample(*pkt++);
             buffer++;
@@ -241,7 +297,7 @@ void UsbdAudio_FillTxBuffer(AudioSample_t *buffer, uint32_t len)
         {
             fill_buffer = 0;
         }
-        // Deliver silence if not enough data is stored in buffer
+        // Output silence when the buffer does not contain enough data.
         for (uint32_t idx = len; idx; idx--)
         {
             buffer->l = 0;
@@ -269,14 +325,14 @@ USBD_AUDIO_ItfTypeDef USBD_AUDIO_fops_FS =
         AUDIO_InVolumeCtl_FS,
 };
 
-/* Private functions ---------------------------------------------------------*/
+/* 私有函数 ---------------------------------------------------------*/
 /**
  * @brief  AUDIO_Init_FS
- *         Initializes the AUDIO media low layer over USB FS IP
- * @param  AudioFreq: Audio frequency used to play the audio stream.
- * @param  Volume: Initial volume level (from 0 (Mute) to 100 (Max))
- * @param  options: Reserved for future use
- * @retval Result of the operation: USBD_OK if all operations are OK else USBD_FAIL
+ *         在 USB FS IP 上初始化音频媒体底层
+ * @param  AudioFreq 播放音频流所用的音频采样率
+ * @param  Volume    初始音量等级（从 0（静音）到 100（最大））
+ * @param  options   保留供将来使用
+ * @retval 操作结果：所有操作正常时为 USBD_OK，否则为 USBD_FAIL
  */
 static int8_t AUDIO_Init_FS(uint32_t  AudioFreq, uint32_t Volume, uint32_t options)
 { 
@@ -288,9 +344,9 @@ static int8_t AUDIO_Init_FS(uint32_t  AudioFreq, uint32_t Volume, uint32_t optio
 
 /**
  * @brief  AUDIO_DeInit_FS
- *         DeInitializes the AUDIO media low layer
- * @param  options: Reserved for future use
- * @retval Result of the operation: USBD_OK if all operations are OK else USBD_FAIL
+ *         反初始化音频媒体底层
+ * @param  options 保留供将来使用
+ * @retval 操作结果：所有操作正常时为 USBD_OK，否则为 USBD_FAIL
  */
 static int8_t AUDIO_DeInit_FS(uint32_t options)
 {
@@ -302,11 +358,11 @@ static int8_t AUDIO_DeInit_FS(uint32_t options)
 
 /**
  * @brief  AUDIO_AudioCmd_FS
- *         Handles AUDIO command.
- * @param  pbuf: Pointer to buffer of data to be sent
- * @param  size: Number of data to be sent (in bytes)
- * @param  cmd: Command opcode
- * @retval Result of the operation: USBD_OK if all operations are OK else USBD_FAIL
+ *         处理音频命令。
+ * @param  pbuf 指向待发送数据缓冲区的指针
+ * @param  size 要发送的数据量（字节）
+ * @param  cmd  命令操作码
+ * @retval 操作结果：所有操作正常时为 USBD_OK，否则为 USBD_FAIL
  */
 
 static uint16_t fill;
@@ -314,7 +370,7 @@ static uint16_t fill;
 static int8_t AUDIO_AudioCmd_FS (uint8_t* pbuf, uint32_t size, uint8_t cmd)
 {
     /* USER CODE BEGIN 2 */
-    /* Check the current state */
+    /* 检查当前状态 */
     if ((AudioState == AUDIO_STATE_INACTIVE) || (AudioState == AUDIO_STATE_ERROR))
     {
         AudioState = AUDIO_STATE_ERROR;
@@ -323,10 +379,10 @@ static int8_t AUDIO_AudioCmd_FS (uint8_t* pbuf, uint32_t size, uint8_t cmd)
 
     switch (cmd)
     {
-    /* Process the PLAY command ----------------------------*/
+    /* 处理播放 (PLAY) 命令 ----------------------------*/
     case AUDIO_CMD_START:
     case AUDIO_CMD_PLAY:
-        /* If current state is Active or Stopped */
+        /* 若当前状态为 Active 或 Stopped */
         if ((AudioState == AUDIO_STATE_ACTIVE) || \
                 (AudioState == AUDIO_STATE_STOPPED) || \
                 (AudioState == AUDIO_STATE_PAUSED) || \
@@ -342,7 +398,7 @@ static int8_t AUDIO_AudioCmd_FS (uint8_t* pbuf, uint32_t size, uint8_t cmd)
                 static bool too_high = false;
 
                 fill =  audio_out_buffer_fill();
-                // USB_AUDIO_OUT_NUM_BUF * USB_AUDIO_OUT_PKT_SIZE
+                // USB_AUDIO_OUT_NUM_BUF * USB_AUDIO_OUT_PKT_SIZE（缓冲区总容量）
                 bool is_low_space = fill > (3*(USB_AUDIO_OUT_NUM_BUF/4) * USB_AUDIO_OUT_PKT_SIZE);
                 bool is_high_space = fill < (USB_AUDIO_OUT_NUM_BUF/4 * USB_AUDIO_OUT_PKT_SIZE);
                 bool is_high_ok = fill > (3*(USB_AUDIO_OUT_NUM_BUF/4) * USB_AUDIO_OUT_PKT_SIZE);
@@ -376,17 +432,17 @@ static int8_t AUDIO_AudioCmd_FS (uint8_t* pbuf, uint32_t size, uint8_t cmd)
             AudioState = AUDIO_STATE_PLAYING;
             return USBD_OK;
         }
-        else /* Not allowed command */
+        else /* 不允许的命令 */
         {
             return USBD_FAIL;
         }
         break;
 
-    /* Process the STOP command ----------------------------*/
+    /* 处理停止 (STOP) 命令 ----------------------------*/
     case AUDIO_CMD_STOP:
         if (AudioState != AUDIO_STATE_PLAYING)
         {
-            /* Unsupported command */
+            /* 不支持的命令 */
             return USBD_FAIL;
         }
         else
@@ -395,11 +451,11 @@ static int8_t AUDIO_AudioCmd_FS (uint8_t* pbuf, uint32_t size, uint8_t cmd)
             return USBD_OK;
         }
 
-    /* Process the PAUSE command ---------------------------*/
+    /* 处理暂停 (PAUSE) 命令 ---------------------------*/
     case AUDIO_CMD_PAUSE:
         if (AudioState != AUDIO_STATE_PLAYING)
         {
-            /* Unsupported command */
+            /* 不支持的命令 */
             return USBD_FAIL;
         }
         else
@@ -408,7 +464,7 @@ static int8_t AUDIO_AudioCmd_FS (uint8_t* pbuf, uint32_t size, uint8_t cmd)
             return USBD_OK;
         }
 
-    /* Unsupported command ---------------------------------*/
+    /* 不支持的命令 ---------------------------------*/
     default:
         return USBD_FAIL;
     }
@@ -419,9 +475,9 @@ static int8_t AUDIO_AudioCmd_FS (uint8_t* pbuf, uint32_t size, uint8_t cmd)
 
 /**
  * @brief  AUDIO_VolumeCtl_FS
- *         Controls AUDIO Volume.
- * @param  vol: volume level (0..100)
- * @retval Result of the operation: USBD_OK if all operations are OK else USBD_FAIL
+ *         控制音频音量。
+ * @param  vol 音量等级（0..100）
+ * @retval 操作结果：所有操作正常时为 USBD_OK，否则为 USBD_FAIL
  */
 static int8_t AUDIO_VolumeCtl_FS (uint8_t vol)
 {
@@ -434,9 +490,9 @@ static int8_t AUDIO_VolumeCtl_FS (uint8_t vol)
 
 /**
  * @brief  AUDIO_MuteCtl_FS
- *         Controls AUDIO Mute.
- * @param  cmd: command opcode
- * @retval Result of the operation: USBD_OK if all operations are OK else USBD_FAIL
+ *         控制音频静音。
+ * @param  cmd 命令操作码
+ * @retval 操作结果：所有操作正常时为 USBD_OK，否则为 USBD_FAIL
  */
 static int8_t AUDIO_MuteCtl_FS (uint8_t cmd)
 {
@@ -446,9 +502,10 @@ static int8_t AUDIO_MuteCtl_FS (uint8_t cmd)
 }
 
 /**
- * @brief  AUDIO_PeriodicT_FS
- * @param  cmd: Command opcode
- * @retval Result of the operation: USBD_OK if all operations are OK else USBD_FAIL
+ * @brief  AUDIO_PeriodicTC_FS
+ *         处理音频周期性传输完成事件。
+ * @param  cmd 命令操作码
+ * @retval 操作结果：所有操作正常时为 USBD_OK，否则为 USBD_FAIL
  */
 static int8_t AUDIO_PeriodicTC_FS (uint8_t cmd)
 {
@@ -459,9 +516,9 @@ static int8_t AUDIO_PeriodicTC_FS (uint8_t cmd)
 
 /**
  * @brief  AUDIO_GetState_FS
- *         Gets AUDIO State.
- * @param  None
- * @retval Result of the operation: USBD_OK if all operations are OK else USBD_FAIL
+ *         获取音频状态。
+ * @param  无
+ * @retval 操作结果：所有操作正常时为 USBD_OK，否则为 USBD_FAIL
  */
 static int8_t AUDIO_GetState_FS (void)
 {
@@ -472,9 +529,9 @@ static int8_t AUDIO_GetState_FS (void)
 
 #if 0
 /**
- * @brief  Manages the DMA full Transfer complete event.
- * @param  None
- * @retval None
+ * @brief  处理 DMA 全传输完成事件。
+ * @param  无
+ * @retval 无
  */
 void TransferComplete_CallBack_FS(void)
 {
@@ -484,9 +541,9 @@ void TransferComplete_CallBack_FS(void)
 }
 
 /**
- * @brief  Manages the DMA Half Transfer complete event.
- * @param  None
- * @retval None
+ * @brief  处理 DMA 半传输完成事件。
+ * @param  无
+ * @retval 无
  */
 void HalfTransfer_CallBack_FS(void)
 { 
@@ -507,10 +564,15 @@ void HalfTransfer_CallBack_FS(void)
  */
 #endif
 
-/************************ (C) COPYRIGHT STMicroelectronics *****END OF FILE****/
+/************************ 意法半导体 (C) 版权所有 *****文件结束****/
+/**
+ * @brief  控制音频输入（接收路径）音量。
+ * @param  vol 音量等级
+ * @return 操作结果：所有操作正常时为 USBD_OK，否则为 USBD_FAIL
+ */
 static int8_t  AUDIO_InVolumeCtl_FS    (uint8_t vol)
 {
-    /* Call low layer volume setting function */
+    /* 调用底层音量设置函数 */
     ts.rx_gain[RX_AUDIO_DIG].value = vol;
     return USBD_OK;
 }

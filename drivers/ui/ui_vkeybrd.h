@@ -2,12 +2,12 @@
 /************************************************************************************
  **                                                                                **
  **                                        UHSDR                                   **
- **               a powerful firmware for STM32 based SDR transceivers             **
+ **               适用于基于 STM32 的 SDR 收发机的强大固件             **
  **                                                                                **
  **--------------------------------------------------------------------------------**
  **                                                                                **
  **  File name:		ui_vkeybrd.h                                                   **
- **  Description:   Virtual keyboard definitions header file                       **
+ **  描述：          虚拟键盘定义头文件                       **
  **  Licence:		GNU GPLv3                                                      **
  **  Author: 		Slawomir Balon/SP9BSL                                          **
  ************************************************************************************/
@@ -23,34 +23,34 @@ typedef void (*VKeyRedrawFunc)(void);
 typedef struct
 {
 	char KeyText[16];
-	uint8_t SizeX;	//multiply of normal key size, 0=normal size defined by VKeypad's KeyWidth
-	uint8_t SizeY;	//multiply of normal key size, 0=normal size defined by VKeypad's KeyHeight
-	VKeyStateFunc KeyWarning;	//if function is present, this key will be marked with warning if result of function is 1
-	uint16_t TextColor;	//Color Of Key Text when key is not pressed
-	uint16_t PressedTextColor;	//Color Of Key Text when key is pressed
-	TouchFunc ShortFnc;		//called function for short press
-	uint32_t ShortPar;		//short press function calling parameter
-	TouchFunc LongFnc;		//called function for short press
-	uint32_t LongPar;		//long press function calling parameter
-	uint8_t KeyFont;		//font number
+	uint8_t SizeX;	//普通按键尺寸的倍数，0=使用 VKeypad 定义的正常尺寸
+	uint8_t SizeY;	//普通按键尺寸的倍数，0=使用 VKeypad 定义的正常尺寸
+	VKeyStateFunc KeyWarning;	//如果存在此函数，且函数结果为 1，则在此按键上标记警告
+	uint16_t TextColor;	//按键未按下时的按键文字颜色
+	uint16_t PressedTextColor;	//按键按下时的按键文字颜色
+	TouchFunc ShortFnc;		//短按时调用的函数
+	uint32_t ShortPar;		//短按函数调用参数
+	TouchFunc LongFnc;		//短按时调用的函数
+	uint32_t LongPar;		//长按函数调用参数
+	uint8_t KeyFont;		//字体编号
 } VKey;
 
 
 typedef struct
 {
-	uint8_t NumberOfKeys;	//Number of keys in keyborad (see UiVk_MaxKeyCount and increase if more wanted)
-	uint8_t Rows;			//Numer of rows
-	uint8_t Columns;		//Numer of columns
-	uint16_t KeyWidth;		//Width of single key
-	uint16_t KeyHeight;		//Height of single key
-	uint8_t KeySpacing;		//gap between keys
-	uint8_t Backgr_Wnlarge;	//background of keyboard width enlarge
-	uint8_t Backgr_Hnlarge;	//background of keyboard width enlarge
-	const VKey* Keys;		//pointer to keyboard data
-	uint8_t VKeyGroupMode;	//type of key press: see Vkey_Group_
-	VKeyStateFunc VKeyStateCallBack;	//pointer to callback function which controls the displayed state of the button
-	uint16_t YtopMargin;	//size of additional top margin between top edge and first key
-	VKeyRedrawFunc RedrawFunct;	//pointer to callback function for redraw
+	uint8_t NumberOfKeys;	//键盘中的按键数量（参见 UiVk_MaxKeyCount，如需更多按键请增大该值）
+	uint8_t Rows;			//行数
+	uint8_t Columns;		//列数
+	uint16_t KeyWidth;		//单个按键的宽度
+	uint16_t KeyHeight;		//单个按键的高度
+	uint8_t KeySpacing;		//按键之间的间隙
+	uint8_t Backgr_Wnlarge;	//键盘背景宽度增量
+	uint8_t Backgr_Hnlarge;	//键盘背景宽度增量
+	const VKey* Keys;		//指向键盘数据的指针
+	uint8_t VKeyGroupMode;	//按键类型：参见 Vkey_Group_
+	VKeyStateFunc VKeyStateCallBack;	//控制按键显示状态的回调函数指针
+	uint16_t YtopMargin;	//顶部附加边距，即上边缘与第一个按键之间的距离
+	VKeyRedrawFunc RedrawFunct;	//重绘回调函数指针
 } VKeypad;
 
 #define UiVk_MaxKeyCount 24

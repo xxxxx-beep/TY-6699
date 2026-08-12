@@ -12,7 +12,7 @@
 **  Licence:		GNU GPLv3                                                      **
 ************************************************************************************/
 
-/* Define to prevent recursive inclusion -------------------------------------*/
+/* 防止递归包含 ------------------------------------------------------------- */
 #ifndef __AUDIO_DRIVER_H
 #define __AUDIO_DRIVER_H
 
@@ -58,7 +58,7 @@ typedef struct {
 #endif
 
 // -----------------------------
-// FFT buffer, this is double the size of the length of the FFT used for spectrum display and waterfall spectrum
+// FFT 缓冲区大小是频谱显示和瀑布图所用 FFT 长度的两倍
 #ifdef USE_FFT_1024
 	#define FFT_IQ_BUFF_LEN		1024
 #else
@@ -66,19 +66,19 @@ typedef struct {
 #endif
 #define SPEC_BUFF_LEN (FFT_IQ_BUFF_LEN/2)
 
-// twice the number of samples in the each iq block buffer
-// (which is half of the total dma buffer, since in each interrupt we get half of the total dma buffer)
+// 每个 I/Q 块缓冲区中的采样数是总 DMA 缓冲区的一半（每次中断取得总 DMA 缓冲区的一半）
+// 因此这里使用两倍的采样数
 #define	IQ_BUFSZ 	(2*IQ_BLOCK_SIZE)
 #define AUDIO_BUFSZ    (2*AUDIO_BLOCK_SIZE)
 
-// Audio filter
+// 音频滤波器
 #define FIR_RXAUDIO_BLOCK_SIZE		IQ_BLOCK_SIZE
-#define FIR_RXAUDIO_NUM_TAPS		16 // maximum number of taps in the decimation and interpolation FIR filters
+#define FIR_RXAUDIO_NUM_TAPS		16 // 抽取和插值 FIR 滤波器的最大抽头数
 #define IIR_RXAUDIO_BLOCK_SIZE		IQ_BLOCK_SIZE
-#define IIR_RXAUDIO_NUM_STAGES_MAX	12 // we use a maximum stage number of 10 at the moment, so this is 12 just to be safe
+#define IIR_RXAUDIO_NUM_STAGES_MAX	12 // 当前最多使用 10 个级，因此预留 12 个以确保安全
 //
-#define CODEC_DEFAULT_GAIN		0x1F	// Gain of line input to start with
-#define	ADC_CLIP_WARN_THRESHOLD	4096	// This is at least 12dB below the clipping threshold of the A/D converter itself
+#define CODEC_DEFAULT_GAIN		0x1F	// 线路输入的初始增益
+#define	ADC_CLIP_WARN_THRESHOLD	4096	// 至少比 A/D 转换器自身的削波阈值低 12 dB
 //
 //
 //
@@ -97,25 +97,25 @@ typedef struct {
 typedef struct
 {
 
-    // for SAM demodulation
-    // DX adjustments: zeta = 0.15, omegaN = 100.0
-    // very stable, but does not lock very fast
-    // standard settings: zeta = 1.0, omegaN = 250.0
-    // maybe user can choose between slow (DX), medium, fast SAM PLL
+// 用于 SAM 解调
+// DX 调整：zeta = 0.15，omegaN = 100.0
+// 非常稳定，但锁定速度较慢
+    // 标准设置：zeta = 1.0，omegaN = 250.0
+    // 用户或许可以在慢速（DX）、中速和快速 SAM PLL 之间选择
     // zeta / omegaN
-    // DX = 0.2, 70
-    // medium 0.6, 200
-    // fast 1.2, 500
+    // DX = 0.2，70
+    // 中速 0.6，200
+    // 快速 1.2，500
 
 
-      //pll
+      // 锁相环
     float32_t               omega_min; // (2.0 * 3.141592653589793f * pll_fmin * DF / IQ_SAMPLE_RATE_F);
     float32_t               omega_max; //(2.0 * 3.141592653589793f * pll_fmax * DF / IQ_SAMPLE_RATE_F);
     float32_t               g1; //(1.0 - exp(-2.0 * omegaN * zeta * DF / IQ_SAMPLE_RATE_F));
     float32_t               g2; //(- g1 + 2.0 * (1 - exp(- omegaN * zeta * DF / IQ_SAMPLE_RATE_F)
         //  * cosf(omegaN * DF / IQ_SAMPLE_RATE_F * sqrtf(1.0 - zeta * zeta))));
 
-      //fade leveler
+      // 衰减均衡器
     float32_t               mtauR; //(exp(- DF / (IQ_SAMPLE_RATE_F * tauR))); //0.99948;
     float32_t               onem_mtauR;
     float32_t               mtauI; //(exp(- DF / (IQ_SAMPLE_RATE_F * tauI))); //0.99999255955;
@@ -146,9 +146,9 @@ typedef struct
 
 typedef struct
 {
-    // Stereo buffers
+    // 立体声缓冲区
     iq_buffer_t     iq_buf;
-    float32_t       agc_valbuf[IQ_BLOCK_SIZE];   // holder for "running" AGC value
+    float32_t       agc_valbuf[IQ_BLOCK_SIZE];   // 保存“运行中的”AGC 值
 
     audio_block_t   a_buffer[2];
 
@@ -159,17 +159,17 @@ typedef struct
 
 typedef struct
 {
-    float       sql_avg;         // averaged squelch level (for FM)
-    bool        squelched;       // TRUE if FM receiver audio is to be squelched
+    float       sql_avg;         // 平均静噪电平（FM）
+    bool        squelched;       // 若为 TRUE，则抑制 FM 接收音频
 
-    float       subaudible_tone_gen_freq;    // frequency, in Hz, of currently-selected subaudible tone for generation
+    float       subaudible_tone_gen_freq;    // 当前选择的亚音生成频率，单位 Hz
     soft_dds_t  subaudible_tone_dds;
 
     soft_dds_t  tone_burst_dds;
-    bool        tone_burst_active;       // this is TRUE if the tone burst is actively being generated
+    bool        tone_burst_active;       // 若为 TRUE，则正在生成音频突发
     //
-    float       subaudible_tone_det_freq;    // frequency, in Hz, of currently-selected subaudible tone for detection
-    bool        subaudible_tone_detected;    // TRUE if subaudible tone has been detected
+    float       subaudible_tone_det_freq;    // 当前选择的亚音检测频率，单位 Hz
+    bool        subaudible_tone_detected;    // 若为 TRUE，则已检测到亚音
 
     Goertzel goertzel[3];
     #define FM_HIGH 0
@@ -192,93 +192,93 @@ typedef enum
 
 typedef struct
 {
-#define DSP_NR_ENABLE           0x01    // DSP NR mode is on (| 1)
-#define DSP_NR_POSTAGC_ENABLE   0x02    // DSP NR is to occur post AGC (| 2)
-#define DSP_NOTCH_ENABLE        0x04    // DSP Notch mode is on (| 4)
-#define DSP_NB_ENABLE           0x08    // DSP is to be displayed on screen instead of NB (| 8)
-#define DSP_MNOTCH_ENABLE       0x10    // Manual Notch enabled
-#define DSP_MPEAK_ENABLE        0x20    // Manual Peak enabled
+#define DSP_NR_ENABLE           0x01    // DSP 降噪模式已开启（| 1）
+#define DSP_NR_POSTAGC_ENABLE   0x02    // DSP 降噪在 AGC 之后执行（| 2）
+#define DSP_NOTCH_ENABLE        0x04    // DSP 陷波模式已开启（| 4）
+#define DSP_NB_ENABLE           0x08    // 屏幕显示 DSP，而不是噪声抑制器（| 8）
+#define DSP_MNOTCH_ENABLE       0x10    // 手动陷波已启用
+#define DSP_MPEAK_ENABLE        0x20    // 手动峰值已启用
 
-    uint8_t active;                 // Used to hold various aspects of DSP mode selection
-    uint8_t mode;                   // holds the mode chosen in the DSP
-    uint16_t mode_mask;             // holds the DSP mode mask (to be chosen by virtual dsp keyboard)
-    uint8_t active_toggle;          // holder used on the press-hold of button G2 to "remember" the previous setting
-    uint8_t nr_strength;            // "Strength" of DSP Noise reduction - to be converted to "Mu" factor
+    uint8_t active;                 // 保存 DSP 模式选择的各个状态
+    uint8_t mode;                   // 保存 DSP 中选定的模式
+    uint16_t mode_mask;             // 保存 DSP 模式掩码（由虚拟 DSP 键盘选择）
+    uint8_t active_toggle;          // 按住 G2 按钮时用于记住先前设置
+    uint8_t nr_strength;            // DSP 降噪“强度”，将转换为 Mu 因子
 #if defined (USE_LMS_AUTONOTCH)
     uint8_t notch_numtaps;
     uint8_t notch_mu;
-    // mu adjust of notch DSP LMS
-    uint8_t notch_delaybuf_len;     // size of DSP notch delay buffer
+    // DSP LMS 陷波的 mu 调节
+    uint8_t notch_delaybuf_len;     // DSP 陷波延迟缓冲区大小
 #endif
-    uint8_t inhibit;                // if != 0, DSP (NR, Notch) functions are inhibited.  Used during power-up and switching
+    uint8_t inhibit;                // 若不为 0，则禁止 DSP（降噪、陷波）功能；用于上电和切换期间
     uint8_t nb_setting;
-    ulong   notch_frequency;        // frequency of the manual notch filter
-    ulong   peak_frequency;         // frequency of the manual peak filter
+    ulong   notch_frequency;        // 手动陷波滤波器的频率
+    ulong   peak_frequency;         // 手动峰值滤波器的频率
 
-    int     bass_gain;              // gain of the low shelf EQ filter
-    int     treble_gain;            // gain of the high shelf EQ filter
-    int     tx_bass_gain;           // gain of the TX low shelf EQ filter
-    int     tx_treble_gain;         // gain of the TX high shelf EQ filter
+    int     bass_gain;              // 低架式均衡器滤波器增益
+    int     treble_gain;            // 高架式均衡器滤波器增益
+    int     tx_bass_gain;           // 发射低架式均衡器滤波器增益
+    int     tx_treble_gain;         // 发射高架式均衡器滤波器增益
 
 } dsp_params_t;
 
-// Audio driver publics
+// 音频驱动公共状态
 typedef struct AudioDriverState
 {
     //
-    // Lock audio filter flag
+    // 锁定音频滤波器标志
     //
-    volatile bool					af_disabled;			// if TRUE, audio filtering is disabled (used during filter bandwidth changing, etc.)
-    volatile bool					tx_filter_adjusting;	// used to disable TX I/Q filter during phase adjustment
+    volatile bool					af_disabled;			// 若为 TRUE，则禁用音频滤波（用于改变滤波器带宽等）
+    volatile bool					tx_filter_adjusting;	// 用于在相位调整期间禁用发射 I/Q 滤波器
 
-    float					codec_gain_calc;    // spectrum gain value
+    float					codec_gain_calc;    // 频谱增益值
 
-    bool					adc_clip;           // used to display warning in s meter
-    bool					adc_half_clip;      // used to control input gain and spectrum gain
-    bool					adc_quarter_clip;   // used to control input gain and spectrum gain
-    float					peak_audio;			// used for audio metering to detect the peak audio level
+    bool					adc_clip;           // 用于在 S 表上显示警告
+    bool					adc_half_clip;      // 用于控制输入增益和频谱增益
+    bool					adc_quarter_clip;   // 用于控制输入增益和频谱增益
+    float					peak_audio;			// 用于音频计量以检测峰值音频电平
 
-    float					alc_val;			// "live" transmitter ALC value
-    float					alc_decay;			// decay rate (speed) of ALC
+    float					alc_val;			// 发射机“实时”ALC 值
+    float					alc_decay;			// ALC 衰减速率（速度）
 
-    uchar					decimation_rate;		// current decimation/interpolation rate
-    uint32_t                decimated_freq;        // resulting decimated sample frequency (used in iq and audio processing)
+    uchar					decimation_rate;		// 当前抽取/插值率
+    uint32_t                decimated_freq;        // 结果抽取采样频率（用于 IQ 和音频处理）
 
-    fm_conf_t               fm_conf;       // configuration parameters for the fm demodulator
+    fm_conf_t               fm_conf;       // FM 解调器的配置参数
 
-    soft_dds_t              beep;				// this is the actively-used DDS tone word for the radio's beep generator
-    float					beep_loudness_factor;	// this is used to set the beep loudness
+    soft_dds_t              beep;				// 当前使用的无线电蜂鸣发生器 DDS 音调字
+    float					beep_loudness_factor;	// 用于设置蜂鸣响度
 
     /* SAM */
-    // sam related output variables
+    // SAM 相关输出变量
     int                     carrier_freq_offset;
 
-    // sam related configuration parameters, stored in config memory
+    // SAM 相关配置参数，存储在配置内存中
     int                     pll_fmax_int;
     int                     zeta_int; // zeta * 100
     int                     omegaN_int;
-    uint8_t                 fade_leveler; // boolean
-    // sam related operation parameters, not stored in config memory
-    sam_sideband_t          sam_sideband; // 0 = both, 1 = LSB, 2 = USB
+    uint8_t                 fade_leveler; // 布尔值
+    // SAM 相关运行参数，不存储在配置内存中
+    sam_sideband_t          sam_sideband; // 0 = 双边，1 = LSB，2 = USB
 
-    /* IQ Balance */
+    /* IQ 平衡 */
     float32_t               iq_phase_balance_rx;
     float32_t               iq_phase_balance_tx[IQ_TRANS_NUM];
 
-    ulong snap_carrier_freq; // used for passing the estimated carrier freq in SNAP mode to the print routine in UI_Driver
-    bool CW_signal; // if CW decoder is enabled and carrier snap is wanted, this indicates whenever a pulse is received
-    // only in that case, the carrier frequency is estimated and the display refreshed
+    ulong snap_carrier_freq; // 用于在 SNAP 模式下将估计的载波频率传递给 UI_Driver 的打印例程
+    bool CW_signal; // 若启用 CW 解码器并需要载波捕获，则表示何时收到脉冲
+    // 仅在这种情况下估计载波频率并刷新显示
 } AudioDriverState;
 
 void AudioManagement_CalcIQPhaseAdjust(uint32_t freq);
 
-// S meter public
+// S 表公共接口
 typedef struct SMeter
 {
-    // configurable ALPHA = 1 - e^(-T/Tau)
-    // we use alpha config value scaling of 100, i.e. 100 => alpha = 1.00
-    // this construct permits us to use a single configuration store for both
-    // it looks rather complex but this is necessary to ensure type safety checks are working
+    // 可配置的 ALPHA = 1 - e^(-T/Tau)
+    // alpha 配置值按 100 缩放，即 100 => alpha = 1.00
+    // 此结构允许两者共用单一配置存储
+    // 看起来较复杂，但这是确保类型安全检查正常工作的必要条件
     union {
         uint16_t alphaCombined;
         struct
@@ -288,28 +288,27 @@ typedef struct SMeter
         } alphaSplit;
     } config;
 
-// first/upper 8 bits is AttackAlpha
-// second/lower 8 bits is DecayAlpha
+// 高/低 8 位分别为 AttackAlpha 和 DecayAlpha
 #define SMETER_ALPHA_ATTACK_DEFAULT 50
 #define SMETER_ALPHA_DECAY_DEFAULT   5
-#define SMETER_ALPHA_MIN             1 // used for both alphas
-#define SMETER_ALPHA_MAX           100 // used for both alphas
+#define SMETER_ALPHA_MIN             1 // 用于两个 alpha
+#define SMETER_ALPHA_MAX           100 // 用于两个 alpha
 
-    // averaged values, used for display
+    // 用于显示的平均值
     float32_t dbm;
     float32_t dbmhz;
 
-    // current measurements, used for averaging
+    // 用于平均的当前测量值
     float32_t dbm_cur;
     float32_t dbmhz_cur;
 
-    // internal variables for dbm low pass calculation
+    // dbm 低通计算的内部变量
     float32_t AttackAvedbm;
     float32_t DecayAvedbm;
     float32_t AttackAvedbmhz;
     float32_t DecayAvedbmhz;
 
-    uint32_t s_count; // number of S steps, used for display and CAT level
+    uint32_t s_count; // S 步数，用于显示和 CAT 电平
 } SMeter;
 
 
@@ -324,48 +323,47 @@ typedef struct SMeter
 
 #define MIN_PEAK_NOTCH_FREQ 200
 //
-// AGC Time constants
-// C. Turner, KA7OEI
+// AGC 时间常数
+// C. Turner，KA7OEI
 //
-#define	AGC_KNEE	1000//4000	// ADC "knee" threshold for AGC action
+#define	AGC_KNEE	1000//4000	// ADC“拐点”阈值，用于触发 AGC 动作
 //
 #define	AGC_KNEE_REF		1000
 #define	AGC_VAL_MAX_REF		131072//4096
 #define	POST_AGC_GAIN_SCALING_REF	1.333
 
-#define	AGC_ATTACK		0.033	// Attack time multiplier for AGC
+#define	AGC_ATTACK		0.033	// AGC 攻击时间乘数
 //
-#define AGC_FAST_DECAY	0.0002	// Decay rate multiplier for "Fast" AGC
-#define AGC_MED_DECAY	0.00006	// Decay rate multiplier for "Medium" AGC
-#define AGC_SLOW_DECAY	0.00001 // Decay rate for multiplier  "Slow" AGC
+#define AGC_FAST_DECAY	0.0002	//“快速”AGC 的衰减速率乘数
+#define AGC_MED_DECAY	0.00006	//“中速”AGC 的衰减速率乘数
+#define AGC_SLOW_DECAY	0.00001 //“慢速”AGC 的衰减速率乘数
 //
-#define	AGC_ATTACK_FM	0.0033	// Attack time for FM (S-meter reading only)
-#define	AGC_DECAY_FM	0.0333	// Decay time for FM (S-meter reading only)
+#define	AGC_ATTACK_FM	0.0033	// FM 攻击时间（仅用于 S 表读数）
+#define	AGC_DECAY_FM	0.0333	// FM 衰减时间（仅用于 S 表读数）
 //
 
-#define	AGC_VAL_MIN		0.02	// Minimum AGC gain multiplier (e.g. gain reduction of 34dB)
-//#define AGC_VAL_MAX		4096//1024	// Maximum AGC gain multiplier (e.g. gain multiplication of 60dB)
+#define	AGC_VAL_MIN		0.02	// AGC 最小增益乘数（例如降低 34 dB 增益）
+//#define AGC_VAL_MAX		4096//1024	// AGC 最大增益乘数（例如增加 60 dB 增益）
 
-#define	AGC_PREFILTER_MAXGAIN	5 	// Scaling factor for RF gain adjustment (e.g. factor by which RFG will be multiplied to yield actual RFG multiplier
-#define AGC_PREFILTER_MINGAIN	0.5	// Minimum "RFG" gain multiplier (e.g. gain reduction of 6 dB)
+#define	AGC_PREFILTER_MAXGAIN	5 	// RF 增益调节缩放因子
+#define AGC_PREFILTER_MINGAIN	0.5	// 最小“RFG”增益乘数（例如降低 6 dB 增益）
 //
-#define AGC_PREFILTER_HISIG_THRESHOLD	0.1	// Threshold at which adjustment of RFGAIN (pre-filter) gain adjustment will occur
-#define AGC_PREFILTER_LOWSIG_THRESHOLD	1.0	// Threshold at which adjustment of RFGAIN (pre-filter) gain adjustment will occur
-#define AGC_PREFILTER_ATTACK_RATE		0.0002	// Attack rate for RFG reduction
-#define AGC_PREFILTER_DECAY_RATE		0.000002	// Decay rate for RFG gain recovery
+#define AGC_PREFILTER_HISIG_THRESHOLD	0.1	// 触发 RFGAIN（预滤波器）增益调节的阈值
+#define AGC_PREFILTER_LOWSIG_THRESHOLD	1.0	// 触发 RFGAIN（预滤波器）增益调节的阈值
+#define AGC_PREFILTER_ATTACK_RATE		0.0002	// RFG 降低的攻击速率
+#define AGC_PREFILTER_DECAY_RATE		0.000002	// RFG 增益恢复的衰减速率
 //
-#define AGC_PREFILTER_MAX_SIGNAL	1		// maximum level of pre-filtered signal
+#define AGC_PREFILTER_MAX_SIGNAL	1		// 预滤波信号的最大电平
 //
-#define POST_AGC_GAIN_SCALING	1.333//0.333	// Used to rescale the post-filter audio level to a value suitable for the codec.  This sets the line level output
-// to approx. 1000mV peak-peak.
+#define POST_AGC_GAIN_SCALING	1.333//0.333	// 将滤波后音频电平重新缩放到适合编解码器的值，设定线路输出电平
+// 约为 1000 mV 峰峰值。
 //
-#define	POST_AGC_GAIN_SCALING_DECIMATE_4	3.46	// Used to scale audio from the decimation/interpolation-by-4 process (based square root of decimation factor)
+#define	POST_AGC_GAIN_SCALING_DECIMATE_4	3.46	// 将四倍抽取/插值处理的音频缩放（基于抽取因子的平方根）
 //
-#define	POST_AGC_GAIN_SCALING_DECIMATE_2	(POST_AGC_GAIN_SCALING_DECIMATE_4 * 0.6)	// Scales audio from decimation/interpolation-by-2 process
+#define	POST_AGC_GAIN_SCALING_DECIMATE_2	(POST_AGC_GAIN_SCALING_DECIMATE_4 * 0.6)	// 缩放二倍抽取/插值处理的音频
 //
-#define	AM_SCALING		1.0		// was 2.0 // Amount of gain multiplication to apply to audio and AGC to make recovery equal to that of SSB
-#define	AM_AUDIO_SCALING	1.4	// was 1.4 // Additional correction factor applied to audio demodulation to make amplitude equal to that of SSB demodulation
-//
+#define	AM_SCALING		1.0		// 原为 2.0 // 应用于音频和 AGC 的增益乘数，使恢复效果等同于 SSB
+#define	AM_AUDIO_SCALING	1.4	// 原为 1.4 // 应用于音频解调的附加校正因子，使振幅等同于 SSB 解调
 //#define	AGC_GAIN_CAL	155000.0//22440		// multiplier value (linear, not DB) to calibrate the S-Meter reading to the AGC value
 //
 #define	AUTO_RFG_DECREASE_LOCKOUT	1
@@ -383,103 +381,103 @@ typedef struct SMeter
 //#define	AGC_CUSTOM_DEFAULT	12		// Default custom AGC setting (approx. equal to "medium")
 //#define AGC_CUSTOM_FAST_WARNING	2	// Value at or below which setting the custom AGC is likely to degrade audio
 //
-#define	MAX_RF_GAIN_MAX		30		// Maximum setting for "Max RF gain"
+//
+#define	MAX_RF_GAIN_MAX		30		//“最大 RF 增益”的最大设置值
 #define	MAX_RF_GAIN_DEFAULT	10
 
-// Noise blanker constants
+// 噪声抑制器常量
 #define	MAX_NB_SETTING		15
-#define	NB_WARNING1_SETTING	7		// setting at or above which NB warning1 (yellow) is given
-#define	NB_WARNING2_SETTING	12		// setting at or above which NB warning2 (orange) is given
-#define	NB_WARNING3_SETTING	15		// setting at or above which NB warning3 (red) is given
+#define	NB_WARNING1_SETTING	7		// 大于等于此设置值时显示噪声抑制器警告 1（黄色）
+#define	NB_WARNING2_SETTING	12		// 大于等于此设置值时显示噪声抑制器警告 2（橙色）
+#define	NB_WARNING3_SETTING	15		// 大于等于此设置值时显示噪声抑制器警告 3（红色）
 
-// Values used for "custom" AGC settings
-#define	LINE_OUT_SCALING_FACTOR	10 // multiplication of audio for fixed LINE out level (nominally 1vpp)
+//“自定义”AGC 设置使用的值
+#define	LINE_OUT_SCALING_FACTOR	10 // 固定线路输出电平的音频乘数（标称 1 Vpp）
 //
-#define	LINE_IN_GAIN_RESCALE	20		// multiplier for line input gain
-#define	MIC_GAIN_RESCALE	2	// divisor for microphone gain setting
+#define	LINE_IN_GAIN_RESCALE	20		// 线路输入增益乘数
+#define	MIC_GAIN_RESCALE	2	// 麦克风增益设置除数
 
 
-// ALC (Auto Level Control) for transmitter, constants
-#define	ALC_VAL_MAX			1		// Maximum ALC Value is 1 (e.g. it can NEVER amplify)
-#define	ALC_VAL_MIN			0.001	// Minimum ALC Value - it can provide up to 60dB of attenuation
-#define	ALC_ATTACK			0.1//0.033	// Attack time for the ALC's gain control
-#define	ALC_KNEE			30000	// The audio value threshold for the ALC operation
+// 发射机 ALC（自动电平控制）常量
+#define	ALC_VAL_MAX			1		// ALC 最大值为 1（例如绝不会放大）
+#define	ALC_VAL_MIN			0.001	// ALC 最小值，可提供最高 60 dB 衰减
+#define	ALC_ATTACK			0.1//0.033	// ALC 增益控制的攻击时间
+#define	ALC_KNEE			30000	// ALC 运行的音频值阈值
 
-// Decay (release time) for ALC/Audio compressor
-#define	ALC_DECAY_MAX		20		// Maximum (slowest) setting for ALC decay
-#define	ALC_DECAY_DEFAULT	10		// Default custom ALC setting (approx. equal to AGC "medium")
+// ALC/音频压缩器的衰减（释放）时间
+#define	ALC_DECAY_MAX		20		// ALC 衰减的最大（最慢）设置
+#define	ALC_DECAY_DEFAULT	10		// 自定义 ALC 默认设置（约等于 AGC“中速”）
 
-// Audio post-filter (pre-alc) gain adjust.  This effectively sets the min/max compression level.
+// 音频后滤波器（ALC 前）增益调节，实际设定最小/最大压缩电平。
 #define	ALC_POSTFILT_GAIN_MIN	1
 #define	ALC_POSTFILT_GAIN_MAX	25
 #define	ALC_POSTFILT_GAIN_DEFAULT	1
 //
-#define	SSB_ALC_GAIN_CORRECTION	1.00			// This scales the output of the ALC for 100% modulation for SSB transmission
+#define	SSB_ALC_GAIN_CORRECTION	1.00			// 缩放 ALC 输出，使 SSB 发射达到 100% 调制
 //
-#define	SSB_GAIN_COMP		1.133				// This compensates for slight differences in gain processing in the SSB algorithm (empirically derived)
+#define	SSB_GAIN_COMP		1.133				// 补偿 SSB 算法增益处理的细微差异（经验所得）
 //
-#define	AM_GAIN_COMP		1.133				// This compensates for slight differences in gain processing in the AM algorithm (empirically derived)
+#define	AM_GAIN_COMP		1.133				// 补偿 AM 算法增益处理的细微差异（经验所得）
 //
 #define FREEDV_GAIN_COMP   (20*SSB_GAIN_COMP)
-
-// The following are calibration constants for AM (transmitter) modulation, carefully adjusted for proper D/A scaling to set
-// maximum possible 95-100% AM modulation depth.
+// 以下为 AM（发射机）调制的校准常量，已仔细调整 D/A 缩放，以设置
+// 可能达到的最大 95–100% AM 调制深度。
 //
-#define	AM_ALC_GAIN_CORRECTION	0.23			// This scales the output of the ALC for 100% modulation with respect to the carrier level
-#define	AM_CARRIER_LEVEL		5100			// This sets the AM carrier level in DAC units, scaled for proper ALC operation and 100% modulation
+#define	AM_ALC_GAIN_CORRECTION	0.23			// 缩放 ALC 输出，使相对于载波电平达到 100% 调制
+#define	AM_CARRIER_LEVEL		5100			// 以 DAC 单位设置 AM 载波电平，并按 ALC 和 100% 调制正确缩放
 //
-// DO NOT change the above unless you know *EXACTLY* what you are doing!  If you screw with these numbers, you WILL wreck the
-// AM modulation!!!  (No, I'm not kidding!)
+// 除非确切知道自己在做什么，否则不要更改以上内容！若修改这些数值，必将破坏
+// AM 调制！（不是开玩笑！）
 
-// FM TX/RX
+// FM 发射/接收
 #define NUM_SUBAUDIBLE_TONES 56
 #define FM_SUBAUDIBLE_TONE_OFF  0
 
-// FM TX
+// FM 发射
 
 #define FM_TONE_BURST_MAX   2
 extern uint32_t fm_tone_burst_freq[FM_TONE_BURST_MAX+1];
 
 #define FM_TONE_BURST_OFF   0
 
-#define FM_TONE_BURST_DURATION  100         // duration, in 100ths of a second, of the tone burst
+#define FM_TONE_BURST_DURATION  100         // 音频突发持续时间，单位为百分之一秒
 
-// FM RX
-#define FM_SQUELCH_MAX      20              // maximum setting for FM squelch
-#define FM_SQUELCH_DEFAULT  12              // default setting for FM squelch
-#define FM_SUBAUDIBLE_GOERTZEL_WINDOW   400             // this sets the overall number of samples involved in the Goertzel decode windows (this value * "size/2")
+// FM 接收
+#define FM_SQUELCH_MAX      20              // FM 静噪最大设置值
+#define FM_SQUELCH_DEFAULT  12              // FM 静噪默认设置值
+#define FM_SUBAUDIBLE_GOERTZEL_WINDOW   400             // 设置 Goertzel 解码窗口涉及的总采样数（该值乘以“size/2”）
 
 
-#define	MIN_BEEP_FREQUENCY	200			// minimum beep frequency in Hz
-#define	MAX_BEEP_FREQUENCY	3000		// maximum beep frequency in Hz
-#define	DEFAULT_BEEP_FREQUENCY	1000	// default beep frequency in Hz
+#define	MIN_BEEP_FREQUENCY	200			// 蜂鸣频率最小值，单位 Hz
+#define	MAX_BEEP_FREQUENCY	3000		// 蜂鸣频率最大值，单位 Hz
+#define	DEFAULT_BEEP_FREQUENCY	1000	// 蜂鸣频率默认值
 
-#define	BEEP_DURATION		2			// duration of beep in 100ths of a second
+#define	BEEP_DURATION		2			// 蜂鸣持续时间，单位为百分之一秒
 
-#define MAX_BEEP_LOUDNESS		21		// maximum setting for beep loudness
-#define DEFAULT_BEEP_LOUDNESS	10		// default loudness for the keyboard beep
+#define MAX_BEEP_LOUDNESS		21		// 蜂鸣响度最大设置值
+#define DEFAULT_BEEP_LOUDNESS	10		// 键盘蜂鸣默认响度
 
-// Factors used in audio compressor adjustment limits
+// 音频压缩器调节限制所用的因子
 //
-#define	TX_AUDIO_COMPRESSION_MIN		-1	// -1 = OFF
-#define TX_AUDIO_COMPRESSION_MAX        13  // 0 = least compression, 12 = most, 13 = EEPROM values ("CUS" = CUSTOM) - custom selected by user
+#define	TX_AUDIO_COMPRESSION_MIN		-1	// -1 = 关闭
+#define TX_AUDIO_COMPRESSION_MAX        13  // 0 = 最低压缩，12 = 最高压缩，13 = EEPROM 值（“CUS”= 自定义），由用户选择
 #define	TX_AUDIO_COMPRESSION_SV			13
 #define	TX_AUDIO_COMPRESSION_DEFAULT	2
 //
 //
-#define RX_DECIMATION_RATE_8KHZ			6		// Decimation/Interpolation rate in receive function for 8 kHz sample rate
-#define	RX_DECIMATION_RATE_12KHZ		4		// Decimation/Interpolation rate in receive function for 12 kHz sample rate
-#define	RX_DECIMATION_RATE_24KHZ		2		// Decimation/Interpolation rate in receive function for 24 kHz sample rate
-#define RX_DECIMATION_RATE_48KHZ		1		// Deimcation/Interpolation rate in receive function for 48 kHz sample rate (e.g. no decimation!)
+#define RX_DECIMATION_RATE_8KHZ			6		// 接收函数在 8 kHz 采样率下的抽取/插值率
+#define	RX_DECIMATION_RATE_12KHZ		4		// 接收函数在 12 kHz 采样率下的抽取/插值率
+#define	RX_DECIMATION_RATE_24KHZ		2		// 接收函数在 24 kHz 采样率下的抽取/插值率
+#define RX_DECIMATION_RATE_48KHZ		1		// 接收函数在 48 kHz 采样率下的抽取/插值率（例如不抽取）
 
 #define DSP_NR_STRENGTH_MIN		1
-#define	DSP_NR_STRENGTH_MAX		200	// Maximum menu setting for DSP "Strength"
+#define	DSP_NR_STRENGTH_MAX		200	// DSP“强度”的最大菜单设置值
 #define DSP_NR_STRENGTH_STEP	5
-#define	DSP_NR_STRENGTH_DEFAULT	160	// Default setting
+#define	DSP_NR_STRENGTH_DEFAULT	160	// 默认设置值
 
 #ifdef USE_LMS_AUTONOTCH
 //
-// Automatic Notch Filter
+// 自动陷波滤波器
 //
 #define	LMS_NOTCH_DELAYBUF_SIZE_MAX	512
 //
@@ -487,12 +485,12 @@ extern uint32_t fm_tone_burst_freq[FM_TONE_BURST_MAX+1];
 #define	DSP_NOTCH_NUMTAPS_MIN		64
 #define	DSP_NOTCH_NUMTAPS_DEFAULT	64//96
 //
-#define	DSP_NOTCH_BUFLEN_MIN		128//64//48		// minimum length of decorrelation buffer for the notch filter FIR
-#define	DSP_NOTCH_BUFLEN_MAX		128//192	// maximum decorrelation buffer length for the notch filter FIR
-#define	DSP_NOTCH_DELAYBUF_DEFAULT	128//104	// default decorrelation buffer length for the notch filter FIR
+#define	DSP_NOTCH_BUFLEN_MIN		128//64//48		// 陷波 FIR 滤波器去相关缓冲区的最小长度
+#define	DSP_NOTCH_BUFLEN_MAX		128//192	// 陷波 FIR 滤波器去相关缓冲区的最大长度
+#define	DSP_NOTCH_DELAYBUF_DEFAULT	128//104	// 陷波 FIR 滤波器去相关缓冲区的默认长度
 //
-#define	DSP_NOTCH_MU_MAX			40//40		// maximum "strength" (convergence) setting for the notch
-#define	DSP_NOTCH_MU_DEFAULT		10//25		// default convergence setting for the notch
+#define	DSP_NOTCH_MU_MAX			40//40		// 陷波强度（收敛）最大设置值
+#define	DSP_NOTCH_MU_DEFAULT		10//25		// 陷波默认收敛设置值
 #endif
 
 typedef enum
@@ -503,7 +501,7 @@ typedef enum
     DSP_SWITCH_NR_AND_NOTCH,
     DSP_SWITCH_NOTCH_MANUAL,
     DSP_SWITCH_PEAK_FILTER,
-    DSP_SWITCH_MAX,				// bass & treble not used here
+    DSP_SWITCH_MAX,				// 此处不使用低音和高音
     DSP_SWITCH_BASS          =   98,
     DSP_SWITCH_TREBLE        =   99,
 } dsp_mode_t;
@@ -513,20 +511,18 @@ typedef enum
 #define DSP_SWITCH_MODEMASK_ENABLE_DSPOFF           (1<<DSP_SWITCH_OFF)
 
 //
-#define	AUDIO_DELAY_BUFSIZE		(IQ_BUFSZ)*5	// Size of AGC delaying audio buffer - Must be a multiple of IQ_BUFSZ.
-// This is divided by the decimation rate so that the time delay is constant.
-
-
-#define	FREQ_IQ_CONV_MODE_OFF		0	// No frequency conversion
-#define FREQ_IQ_CONV_P6KHZ		1	// LO is 6KHz above receive frequency in RX mode
-#define	FREQ_IQ_CONV_M6KHZ		2	// LO is 6KHz below receive frequency in RX mode
-#define FREQ_IQ_CONV_P12KHZ		3	// LO is 12KHz above receive frequency in RX mode
-#define	FREQ_IQ_CONV_M12KHZ		4	// LO is 12KHz below receive frequency in RX mode
+#define	AUDIO_DELAY_BUFSIZE		(IQ_BUFSZ)*5	// AGC 音频延迟缓冲区大小，必须是 IQ_BUFSZ 的倍数。
+// 该值除以抽取率，以保持时间延迟恒定。
+#define	FREQ_IQ_CONV_MODE_OFF		0	// 无频率转换
+#define FREQ_IQ_CONV_P6KHZ		1	// RX 模式下 LO 高于接收频率 6 kHz
+#define FREQ_IQ_CONV_M6KHZ		2	// RX 模式下 LO 低于接收频率 6 kHz
+#define FREQ_IQ_CONV_P12KHZ		3	// RX 模式下 LO 高于接收频率 12 kHz
+#define FREQ_IQ_CONV_M12KHZ		4	// RX 模式下 LO 低于接收频率 12 kHz
 //
 #define	FREQ_IQ_CONV_MODE_DEFAULT	FREQ_IQ_CONV_M12KHZ		//FREQ_IQ_CONV_MODE_OFF
 #define	FREQ_IQ_CONV_MODE_MAX		4
 
-// Public Audio
+// 音频公共接口
 extern AudioDriverState	ads;
 extern SMeter       sm;
 
@@ -546,10 +542,10 @@ extern SnapCarrier sc;
 #define LEAKYLMSDLINE_SIZE 256 //512 // was 256 //2048   // dline_size
 // 1024 funktioniert nicht
 typedef struct
-{// Automatic noise reduction
-	// Variable-leak LMS algorithm
-	// taken from (c) Warren Pratts wdsp library 2016
-	// GPLv3 licensed
+{// 自动降噪
+	// 可变泄漏 LMS 算法
+	// 取自 Warren Pratts 的 wdsp 库（2016）
+	// GPLv3 许可
 //	#define DLINE_SIZE 256 //512 //2048  // dline_size
 	int16_t n_taps; // =     64; //64;                       // taps
 	int16_t delay; // =    16; //16;                       // delay
@@ -579,18 +575,19 @@ typedef struct
 extern lLMS leakyLMS;
 #endif
 
-// TODO: Discuss to drop 16 bit I2S support. Would simplify the incoming/outgoing data handling. We could
-// align all scalings accordingly and would not have most of the ugly stuff below
-// FIXME: This is ugly: The STM32F4 returns 32bit reads from 16 bit peripherals such as the SPI/I2S
-// with the two half words in "mixed endian" instead of the wanted "little endian". This is documented in
-// the data sheet, so the only thing we can do is to swap the halfwords. This is in fact a single ror16 operation
-// if the compiler is smart enough to detect what we want.
+// TODO：讨论是否放弃 16 位 I2S 支持。这将简化输入/输出数据处理。我们可以
+// 按此相应地统一所有缩放，并且不必保留下面大部分难看的处理。
+// FIXME：这很难看：STM32F4 从 SPI/I2S 等 16 位外设读取的是 32 位数据，
+// 两个半字采用“混合端序”，而不是所需的“小端序”。数据手册对此有说明，
+// 因此我们唯一能做的是交换半字。实际上这是一个 ror16 操作，
+// 前提是编译器足够智能，能识别我们的意图。
 
 
-// these constants are used to adjust the 32 bit integer samples to represent the same levels as if we sample 16 bit integers,
-// effectively "shifting" them down or up.
-// FIXME: switch to 16 bit extended mode for 16 bit samples  will eliminate the need for this at the expense of
-// using the same DMA memory (two times the memory true 16 bit values take, in our case this is 2*(2*(IQ_BLOCK_SIZE*2samples*2bytes) = 512 bytes)
+// 以下常量用于调整 32 位整数采样，使其表示与 16 位整数采样相同的电平，
+// 实质上是将其向下或向上“移位”。
+// FIXME：切换到 16 位采样的 16 位扩展模式将消除这一需求，但代价是
+// 使用相同的 DMA 内存（实际 16 位值所需内存的两倍；本例为 2*(2*(IQ_BLOCK_SIZE*2samples*2bytes) = 512 字节）
+// 仅当 I2S 与 STM32F4 之间使用 32 位值时才需要交换它们
 #ifdef USE_32_IQ_BITS
     #define IQ_BIT_SHIFT 16
     #define IQ_BIT_SCALE_DOWN (0.0000152587890625)
@@ -642,7 +639,7 @@ extern lLMS leakyLMS;
 #endif
 
 
-// Exports
+// 导出接口
 void AudioDriver_Init(void);
 void AudioDriver_SetProcessingChain(uint8_t dmod_mode, bool reset_dsp_nr);
 int32_t AudioDriver_GetTranslateFreq(void);

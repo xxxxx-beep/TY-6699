@@ -14,38 +14,38 @@
 
 #include "filters.h"
 //
-// Filter designed 20140927 by C. Turner, KA7OEI using MatLAB fdatools
+// 滤波器由 C. Turner（KA7OEI）于 2014-09-27 使用 MATLAB fdatools 设计
 //
-// This filter has relaxed band-stop properties and is designed for SSB audio TX filtering.
+// 该滤波器阻带特性较宽松，专为 SSB 音频发射滤波而设计。
 //
-// NOTE:
-//	- IIR structure is Lattice Autoregressive Moving-Average (ARMA)
-//	- ARM FIR/IIR algorithms require time reverse-order coefficients!!!
+// 注意：
+//	- IIR 结构为格型自回归滑动平均（ARMA）
+//	- ARM FIR/IIR 算法要求系数按时间逆序排列！！！
 //
-//	10th order Elliptic bandpass filter
-//	Fstop:  200, 3250 Hz
-//	Fpass:  300, 2700 Hz
+//	10 阶椭圆带通滤波器
+//	阻带边缘：200、3250 Hz
+//	通带边缘：300、2700 Hz
 //
-//  Amplitude responses - referenced to attenuation at 1.5 kHz:
-//	-6dB points:  257, 2830 Hz
-//	-10dB points:  254, 2885 Hz
-//	-20dB points:  246, 2988 Hz
-//	-30dB points:  <225, >3060 Hz
+// 幅频响应——以 1.5 kHz 处的衰减为参考：
+//	-6 dB 点：257、2830 Hz
+//	-10 dB 点：254、2885 Hz
+//	-20 dB 点：246、2988 Hz
+//	-30 dB 点：<225、>3060 Hz
 //
-//  Low-end pre-emphasis added to offset effects of Hilbert transformer:
-//	>=8.0dB:   @ 280 Hz
-//	>=7.0dB:  <298 Hz
-//	>=6.0dB:  <355 Hz
-//	>=5.0dB:  <421 Hz
-//  >=4.0dB:  <521 Hz
-//	>=3.0dB:  <670 Hz
-//  >=2.0dB:  <870 Hz
-//	>=1.0dB:  <1130 Hz
-//	>=0.5dB:  <1340 Hz
+// 为抵消希尔伯特变换器的影响，加入低频预加重：
+//	>=8.0 dB：@ 280 Hz
+//	>=7.0 dB：<298 Hz
+//	>=6.0 dB：<355 Hz
+//	>=5.0 dB：<421 Hz
+//  >=4.0 dB：<521 Hz
+//	>=3.0 dB：<670 Hz
+//  >=2.0 dB：<870 Hz
+//	>=1.0 dB：<1130 Hz
+//	>=0.5 dB：<1340 Hz
 //
-// The above counteracts the rolloff to produce an overall flat response to approx. 1dB between 275 Hz and 2500 Hz.
+// 上述预加重抵消了滚降，使 275 Hz 至 2500 Hz 范围内的总体响应保持平坦，误差约为 1 dB。
 //
-// Pole/Zero Info:
+// 极点/零点信息：
 //	1: P0.98293, 0.36082; Z1, 0.40965
 //	2: P0.99849, 0.;035664; Z1, 0.030945
 //	3: P0.91702, 0.30422;  Z1, 0.53916
@@ -90,9 +90,9 @@ const arm_iir_lattice_instance_f32 IIR_TX_2k7 =
 };
 
 
-// IIR filter
-// lattice ARMA coefficients designed with MATLAb fdatools
-// bandpass 50 - 2750Hz
+// IIR 滤波器
+// 使用 MATLAB fdatools 设计的格型 ARMA 系数
+// 50–2750 Hz 带通
 #define IIR_TX_WIDE_BASS_numStages 10
 const arm_iir_lattice_instance_f32 IIR_TX_WIDE_BASS =
 {
@@ -131,7 +131,7 @@ const arm_iir_lattice_instance_f32 IIR_TX_WIDE_BASS =
 };
 
 //
-// 150 - 2850Hz bandpass
+// 150–2850 Hz 带通
 //
 #define IIR_TX_WIDE_TREBLE_numStages 10
 const arm_iir_lattice_instance_f32 IIR_TX_WIDE_TREBLE =
@@ -172,7 +172,7 @@ const arm_iir_lattice_instance_f32 IIR_TX_WIDE_TREBLE =
 };
 
 //
-// 250 - 2950Hz bandpass
+// 250–2950 Hz 带通
 //
 #define IIR_TX_SOPRANO_numStages 10
 const arm_iir_lattice_instance_f32 IIR_TX_SOPRANO =

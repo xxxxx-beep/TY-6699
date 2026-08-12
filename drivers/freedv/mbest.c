@@ -1,11 +1,10 @@
 /*---------------------------------------------------------------------------*\
 
-  FILE........: mbest.c
-  AUTHOR......: David Rowe
-  DATE CREATED: Jan 2017
+  文件........: mbest.c
+  作者........: David Rowe
+  创建日期....: 2017年1月
 
-  Multistage vector quantiser search algorithm that keeps multiple
-  candidates from each stage.
+  多级矢量量化器搜索算法，在每一级中保留多个候选结果。
 
 \*---------------------------------------------------------------------------*/
 
@@ -35,6 +34,11 @@
 
 #include "mbest.h"
 
+/**
+ * @brief 创建一个MBEST（多最佳候选）列表结构
+ * @param entries 列表中条目的数量
+ * @return 指向已分配的MBEST结构的指针
+ */
 struct MBEST *mbest_create(int entries) {
     int           i,j;
     struct MBEST *mbest;
@@ -56,6 +60,10 @@ struct MBEST *mbest_create(int entries) {
     return mbest;
 }
 
+/**
+ * @brief 销毁MBEST结构并释放其内存
+ * @param mbest 指向要销毁的MBEST结构的指针
+ */
 
 void mbest_destroy(struct MBEST *mbest) {
     assert(mbest != NULL);
@@ -68,12 +76,17 @@ void mbest_destroy(struct MBEST *mbest) {
 
   mbest_insert
 
-  Insert the results of a vector to codebook entry comparison. The
-  list is ordered in order of error, so those entries with the
-  smallest error will be first on the list.
+  将矢量与码本条目比较的结果插入列表。列表按误差大小排序，
+  因此误差最小的条目将位于列表的最前面。
 
 \*---------------------------------------------------------------------------*/
 
+/**
+ * @brief 将一个候选结果插入到MBEST列表中（按误差排序）
+ * @param mbest 指向MBEST结构的指针
+ * @param index 各级索引数组
+ * @param error 该候选结果的误差值
+ */
 void mbest_insert(struct MBEST *mbest, int index[], float error) {
     int                i, j, found;
     struct MBEST_LIST *list    = mbest->list;
@@ -93,6 +106,11 @@ void mbest_insert(struct MBEST *mbest, int index[], float error) {
 
 
 #ifdef MBEST_PRINT_OUT
+/**
+ * @brief 打印MBEST列表的内容（用于调试）
+ * @param title 打印输出的标题字符串
+ * @param mbest 指向MBEST结构的指针
+ */
 static void mbest_print(char title[], struct MBEST *mbest) {
     int i,j;
 
@@ -110,19 +128,28 @@ static void mbest_print(char title[], struct MBEST *mbest) {
 
   mbest_search
 
-  Searches vec[] to a codebbook of vectors, and maintains a list of the mbest
-  closest matches.
+  在矢量码本中搜索vec[]，并维护一个包含mbest个最接近匹配项的列表。
 
 \*---------------------------------------------------------------------------*/
 
+/**
+ * @brief 在VQ码本中搜索目标矢量的最近匹配
+ * @param cb 要搜索的VQ码本
+ * @param vec 目标矢量
+ * @param w 加权矢量
+ * @param k 矢量的维度
+ * @param m 码本中的条目数量
+ * @param mbest 最接近匹配项的列表
+ * @param index 引导到当前搜索位置的各级索引
+ */
 void mbest_search(
-		  const float  *cb,     /* VQ codebook to search         */
-		  float         vec[],  /* target vector                 */
-		  float         w[],    /* weighting vector              */
-		  int           k,      /* dimension of vector           */
-		  int           m,      /* number on entries in codebook */
-		  struct MBEST *mbest,  /* list of closest matches       */
-		  int           index[] /* indexes that lead us here     */
+		  const float  *cb,     /* 要搜索的VQ码本         */
+		  float         vec[],  /* 目标矢量                 */
+		  float         w[],    /* 加权矢量                 */
+		  int           k,      /* 矢量的维度               */
+		  int           m,      /* 码本中的条目数量         */
+		  struct MBEST *mbest,  /* 最接近匹配项的列表       */
+		  int           index[] /* 引导到此处的各级索引     */
 )
 {
    float   e;
@@ -145,11 +172,22 @@ void mbest_search(
 
   mbest_search450
 
-  Searches vec[] to a codebbook of vectors, and maintains a list of the mbest
-  closest matches. Only searches the first NewAmp2_K Vectors
+  在矢量码本中搜索vec[]，并维护一个包含mbest个最接近匹配项的列表。
+  仅搜索前NewAmp2_K个矢量。
 
   \*---------------------------------------------------------------------------*/
 
+/**
+ * @brief 在VQ码本中搜索目标矢量（仅搜索前shorterK维）
+ * @param cb 要搜索的VQ码本
+ * @param vec 目标矢量
+ * @param w 加权矢量
+ * @param k 矢量的维度
+ * @param shorterK 实际参与搜索的维度数（前shorterK维）
+ * @param m 码本中的条目数量
+ * @param mbest 最接近匹配项的列表
+ * @param index 引导到当前搜索位置的各级索引
+ */
 void mbest_search450(const float  *cb, float vec[], float w[], int k,int shorterK, int m, struct MBEST *mbest, int index[])
 
 {
@@ -160,7 +198,7 @@ void mbest_search450(const float  *cb, float vec[], float w[], int k,int shorter
     for(j=0; j<m; j++) {
 	e = 0.0;
 	for(i=0; i<k; i++) {
-            //Only search first NEWAMP2_K Vectors
+            //仅搜索前NEWAMP2_K个矢量
             if(i<shorterK){
                 diff = cb[j*k+i]-vec[i];
                 e += diff*w[i] * diff*w[i];

@@ -1,35 +1,35 @@
 /*  -*-  mode: c; tab-width: 4; indent-tabs-mode: t; c-basic-offset: 4; coding: utf-8  -*-  */
 /************************************************************************************
 **                                                                                 **
-**                               mcHF QRP Transceiver                              **
+**                               mcHF QRP 收发信机                                 **
 **                             K Atanassov - M0NKA 2014                            **
 **                                                                                 **
 **---------------------------------------------------------------------------------**
 **                                                                                 **
-**  File name:                                                                     **
-**  Description:                                                                   **
-**  Last Modified:                                                                 **
-**  Licence:		GNU GPLv3                                                      **
+**  文件名:                                                                         **
+**  描述:                                                                          **
+**  最后修改:                                                                       **
+**  许可证:		GNU GPLv3                                                      **
 ************************************************************************************/
 
 #include "filters.h"
 //
-// Filter designed 20151022 by C. Turner, KA7OEI using MatLAB fdatools
+// 滤波器由 C. Turner, KA7OEI 于 20151022 使用 MatLAB fdatools 设计
 //
-// This high pass filter is for the FM demodulator to extract high-frequency "triangle noise" energy
-// for the squelch algorithm.
+// 该高通滤波器用于 FM 解调器，提取高频"三角噪声"能量
+// 以供静噪算法使用。
 //
-// NOTE:
-//	- IIR structure is Lattice Autoregressive Moving-Average (ARMA)
-//	- ARM FIR/IIR algorithms require time reverse-order coefficients!!!
+// 注意：
+//	- IIR 结构为格型自回归滑动平均 (ARMA)
+//	- ARM FIR/IIR 算法要求系数按时间逆序排列！！！
 //
-//	6th order Elliptic highpass filter
+//	6 阶椭圆高通滤波器
 //
 //
-//	-6dB point:  14.9 kHz
-//	-20dB point:  14.5 kHz
-//	-40dB point:  13.8 kHz
-//	-60dB point:  13.3 kHz
+//	-6dB 点：14.9 kHz
+//	-20dB 点：14.5 kHz
+//	-40dB 点：13.8 kHz
+//	-60dB 点：13.3 kHz
 //
 /*
 #define IIR_15k_hpf_numStages 6
@@ -58,13 +58,12 @@ const arm_iir_lattice_instance_f32 IIR_15k_hpf = {
 }
 };
 */
-// Sloped version - experimental, not used
-//	-3dB:  20.0 kHz
-//	-6dB:  19.0 kHz
-//	-20dB: 15.6 kHz
-//  -40dB: 13.9 kHz
-//	-58dB: <13.2 kHz
-
+// 倾斜版本 - 实验性，未使用
+//	-3dB：20.0 kHz
+//	-6dB：19.0 kHz
+//	-20dB：15.6 kHz
+//  -40dB：13.9 kHz
+//	-58dB：<13.2 kHz
 #define IIR_15k_hpf_numStages 6
 #define IIR_15k_numStages 6
 const arm_iir_lattice_instance_f32 IIR_15k_hpf =

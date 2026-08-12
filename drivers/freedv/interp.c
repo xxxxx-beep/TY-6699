@@ -4,25 +4,22 @@
   AUTHOR......: David Rowe
   DATE CREATED: 9/10/09
 
-  Interpolation of 20ms frames to 10ms frames.
+  将 20ms 帧内插为 10ms 帧。
 
 \*---------------------------------------------------------------------------*/
 
 /*
   Copyright (C) 2009 David Rowe
 
-  All rights reserved.
+  版权所有。
 
-  This program is free software; you can redistribute it and/or modify
-  it under the terms of the GNU Lesser General Public License version 2.1, as
-  published by the Free Software Foundation.  This program is
-  distributed in the hope that it will be useful, but WITHOUT ANY
-  WARRANTY; without even the implied warranty of MERCHANTABILITY or
-  FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public
-  License for more details.
+  本程序是自由软件；您可以按照自由软件基金会发布的 GNU 宽通用
+  公共许可证 2.1 版的条款重新分发和/或修改它。本程序的分发是希望
+  它能有用，但没有任何担保；甚至没有对适销性或特定用途适用性的
+  默示担保。有关更多详细信息，请参阅 GNU 通用公共许可证。
 
-  You should have received a copy of the GNU Lesser General Public License
-  along with this program; if not, see <http://www.gnu.org/licenses/>.
+  您应该已经随本程序收到了一份 GNU 宽通用公共许可证的副本；
+  如果没有，请参阅 <http://www.gnu.org/licenses/>。
 */
 
 #include <assert.h>
@@ -44,33 +41,37 @@ float sample_log_amp(MODEL *model, float w);
   AUTHOR......: David Rowe
   DATE CREATED: 22/8/10
 
-  Given two frames decribed by model parameters 20ms apart, determines
-  the model parameters of the 10ms frame between them.  Assumes
-  voicing is available for middle (interpolated) frame.  Outputs are
-  amplitudes and Wo for the interpolated frame.
+  给定两个由模型参数描述的、相隔 20ms 的帧，确定它们之间 10ms
+  帧的模型参数。假设中间（被插值的）帧的清浊音已知。输出为
+  被插值帧的幅度和 Wo。
 
-  This version can interpolate the amplitudes between two frames of
-  different Wo and L.
+  该版本可以在两个具有不同 Wo 和 L 的帧之间对幅度进行内插。
 
-  This version works by log linear interpolation, but listening tests
-  showed it creates problems in background noise, e.g. hts2a and mmt1.
-  When this function is used (--dec mode) bg noise appears to be
-  amplitude modulated, and gets louder.  The interp_lsp() function
-  below seems to do a better job.
+  该版本采用对数线性内插，但听音测试表明它会在背景噪声中产生
+  问题，例如 hts2a 和 mmt1。使用该函数时（--dec 模式），背景噪声
+  似乎受到幅度调制，并且变得更响。下面的 interp_lsp() 函数
+  似乎做得更好。
 
 \*---------------------------------------------------------------------------*/
 
+/** @brief 在两个相隔 20ms 的帧之间对 10ms 中间帧的模型参数进行内插
+ *
+ * @param interp 输出：内插得到的模型参数
+ * @param prev 前一帧的模型参数
+ * @param next 后一帧的模型参数
+ * @param Wo_min 最小基频
+ */
 void interpolate(
-  MODEL *interp,    /* interpolated model params                     */
-  MODEL *prev,      /* previous frames model params                  */
-  MODEL *next,      /* next frames model params                      */
+  MODEL *interp,    /* 内插得到的模型参数                          */
+  MODEL *prev,      /* 前一帧的模型参数                              */
+  MODEL *next,      /* 后一帧的模型参数                              */
   float Wo_min 
 )
 {
     int   l;
     float w,log_amp;
 
-    /* Wo depends on voicing of this and adjacent frames */
+    /* Wo 取决于本帧及相邻帧的清浊音 */
 
     if (interp->voiced) {
 	if (prev->voiced && next->voiced)
@@ -85,7 +86,7 @@ void interpolate(
     }
     interp->L = PI/interp->Wo;
 
-    /* Interpolate amplitudes using linear interpolation in log domain */
+    /* 使用对数域中的线性内插对内插幅度 */
 
     for(l=1; l<=interp->L; l++) {
 	w = l*interp->Wo;
@@ -101,12 +102,17 @@ void interpolate(
   AUTHOR......: David Rowe
   DATE CREATED: 22/8/10
 
-  Samples the amplitude envelope at an arbitrary frequency w.  Uses
-  linear interpolation in the log domain to sample between harmonic
-  amplitudes.
+  在任意频率 w 处对幅度包络进行采样。使用对数域中的线性内插
+  在各谐波幅度之间进行采样。
 
 \*---------------------------------------------------------------------------*/
 
+/** @brief 在任意频率处对幅度包络进行采样（对数域线性内插）
+ *
+ * @param model 模型参数
+ * @param w 频率（弧度）
+ * @return 该频率处的对数幅度
+ */
 float sample_log_amp(MODEL *model, float w)
 {
     int   m;
@@ -140,27 +146,39 @@ float sample_log_amp(MODEL *model, float w)
   AUTHOR......: David Rowe
   DATE CREATED: 10 Nov 2010
 
-  Given two frames decribed by model parameters 20ms apart, determines
-  the model parameters of the 10ms frame between them.  Assumes
-  voicing is available for middle (interpolated) frame.  Outputs are
-  amplitudes and Wo for the interpolated frame.
+  给定两个由模型参数描述的、相隔 20ms 的帧，确定它们之间 10ms
+  帧的模型参数。假设中间（被插值的）帧的清浊音已知。输出为
+  被插值帧的幅度和 Wo。
 
-  This version uses interpolation of LSPs, seems to do a better job
-  with bg noise.
+  该版本使用 LSP 内插，在背景噪声方面似乎做得更好。
 
 \*---------------------------------------------------------------------------*/
 
+/** @brief 使用 LSP 内插确定两个相隔 20ms 的帧之间 10ms 中间帧的模型参数
+ *
+ * @param fft_fwd_cfg FFT 前向变换配置
+ * @param interp 输出：内插得到的模型参数
+ * @param prev 前一帧的模型参数
+ * @param next 后一帧的模型参数
+ * @param prev_lsps 前一帧的 LSP
+ * @param prev_e 前一帧的 LPC 能量
+ * @param next_lsps 后一帧的 LSP
+ * @param next_e 后一帧的 LPC 能量
+ * @param ak_interp 输出：本帧内插得到的 LPC 系数
+ * @param lsps_interp 输出：本帧内插得到的 LSP
+ * @param Wo_min 最小基频
+ */
 void interpolate_lsp(
   codec2_fft_cfg  fft_fwd_cfg,
-  MODEL *interp,      /* interpolated model params                     */
-  MODEL *prev,        /* previous frames model params                  */
-  MODEL *next,        /* next frames model params                      */
-  float *prev_lsps,   /* previous frames LSPs                          */
-  float  prev_e,      /* previous frames LPC energy                    */
-  float *next_lsps,   /* next frames LSPs                              */
-  float  next_e,      /* next frames LPC energy                        */
-  float *ak_interp,   /* interpolated aks for this frame               */
-  float *lsps_interp, /* interpolated lsps for this frame              */
+  MODEL *interp,      /* 内插得到的模型参数                          */
+  MODEL *prev,        /* 前一帧的模型参数                              */
+  MODEL *next,        /* 后一帧的模型参数                              */
+  float *prev_lsps,   /* 前一帧的 LSP                                  */
+  float  prev_e,      /* 前一帧的 LPC 能量                             */
+  float *next_lsps,   /* 后一帧的 LSP                                  */
+  float  next_e,      /* 后一帧的 LPC 能量                             */
+  float *ak_interp,   /* 本帧内插得到的 ak                             */
+  float *lsps_interp, /* 本帧内插得到的 lsps                           */
   float  Wo_min
 )
 {
@@ -168,13 +186,13 @@ void interpolate_lsp(
     float e;
     float snr;
 
-    /* trap corner case where V est is probably wrong */
+    /* 捕捉清音估计可能出错的特殊情况 */
 
     if (interp->voiced && !prev->voiced && !next->voiced) {
 	interp->voiced = 0;
     }
 
-    /* Wo depends on voicing of this and adjacent frames */
+    /* Wo 取决于本帧及相邻帧的清浊音 */
 
     if (interp->voiced) {
 	if (prev->voiced && next->voiced)
@@ -193,18 +211,18 @@ void interpolate_lsp(
     //	   prev->voiced, next->voiced, prev->Wo, next->Wo);
     //printf("  interp: Wo: %1.5f  L: %d\n", interp->Wo, interp->L);
 
-    /* interpolate LSPs */
+    /* 内插 LSP */
 
     for(i=0; i<LPC_ORD; i++) {
 	lsps_interp[i] = (prev_lsps[i] + next_lsps[i])/2.0;
     }
 
-    /* Interpolate LPC energy in log domain */
+    /* 在对数域中内插 LPC 能量 */
 
     e = powf(10.0, (log10f(prev_e) + log10f(next_e))/2.0);
     //printf("  interp: e: %f\n", e);
 
-    /* convert back to amplitudes */
+    /* 转换回幅度 */
 
     lsp_to_lpc(lsps_interp, ak_interp, LPC_ORD);
     aks_to_M2(fft_fwd_cfg, ak_interp, LPC_ORD, interp, e, &snr, 0, 0, 1, 1, LPCPF_BETA, LPCPF_GAMMA);
@@ -218,16 +236,22 @@ void interpolate_lsp(
   AUTHOR......: David Rowe
   DATE CREATED: 22 May 2012
 
-  Interpolates centre 10ms sample of Wo and L samples given two
-  samples 20ms apart. Assumes voicing is available for centre
-  (interpolated) frame.
+  给定两个相隔 20ms 的采样，对 Wo 和 L 采样的中间 10ms 采样进行
+  内插。假设中心（被插值的）帧的清浊音已知。
 
 \*---------------------------------------------------------------------------*/
 
+/** @brief 对 Wo 和 L 的中间 10ms 采样进行内插
+ *
+ * @param interp 输出：内插得到的模型参数
+ * @param prev 前一帧的模型参数
+ * @param next 后一帧的模型参数
+ * @param Wo_min 最小基频
+ */
 void interp_Wo(
-  MODEL *interp,    /* interpolated model params                     */
-  MODEL *prev,      /* previous frames model params                  */
-  MODEL *next,      /* next frames model params                      */
+  MODEL *interp,    /* 内插得到的模型参数                          */
+  MODEL *prev,      /* 前一帧的模型参数                              */
+  MODEL *next,      /* 后一帧的模型参数                              */
   float  Wo_min
 	       )
 {
@@ -240,25 +264,33 @@ void interp_Wo(
   AUTHOR......: David Rowe
   DATE CREATED: 22 May 2012
 
-  Weighted interpolation of two Wo samples.
+  对两个 Wo 采样进行加权内插。
 
 \*---------------------------------------------------------------------------*/
 
+/** @brief 对两个 Wo 采样进行加权内插
+ *
+ * @param interp 输出：内插得到的模型参数
+ * @param prev 前一帧的模型参数
+ * @param next 后一帧的模型参数
+ * @param weight 加权系数（0 到 1）
+ * @param Wo_min 最小基频
+ */
 void interp_Wo2(
-  MODEL *interp,    /* interpolated model params                     */
-  MODEL *prev,      /* previous frames model params                  */
-  MODEL *next,      /* next frames model params                      */
+  MODEL *interp,    /* 内插得到的模型参数                          */
+  MODEL *prev,      /* 前一帧的模型参数                              */
+  MODEL *next,      /* 后一帧的模型参数                              */
   float  weight,
   float  Wo_min
 )
 {
-    /* trap corner case where voicing est is probably wrong */
+    /* 捕捉清浊音估计可能出错的特殊情况 */
 
     if (interp->voiced && !prev->voiced && !next->voiced) {
 	interp->voiced = 0;
     }
 
-    /* Wo depends on voicing of this and adjacent frames */
+    /* Wo 取决于本帧及相邻帧的清浊音 */
 
     if (interp->voiced) {
 	if (prev->voiced && next->voiced)
@@ -281,15 +313,20 @@ void interp_Wo2(
   AUTHOR......: David Rowe
   DATE CREATED: 22 May 2012
 
-  Interpolates centre 10ms sample of energy given two samples 20ms
-  apart.
+  给定两个相隔 20ms 的采样，对能量的中间 10ms 采样进行内插。
 
 \*---------------------------------------------------------------------------*/
 
+/** @brief 对能量的中间 10ms 采样进行内插
+ *
+ * @param prev_e 前一帧的能量
+ * @param next_e 后一帧的能量
+ * @return 内插得到的能量
+ */
 float interp_energy(float prev_e, float next_e)
 {
     //return powf(10.0, (log10f(prev_e) + log10f(next_e))/2.0);
-    return sqrtf(prev_e * next_e); //looks better is math. identical and faster math
+    return sqrtf(prev_e * next_e); //数学上等价且更快的写法
 }
 
 
@@ -299,11 +336,17 @@ float interp_energy(float prev_e, float next_e)
   AUTHOR......: David Rowe
   DATE CREATED: 22 May 2012
 
-  Interpolates centre 10ms sample of energy given two samples 20ms
-  apart.
+  给定两个相隔 20ms 的采样，对能量的中间 10ms 采样进行内插。
 
 \*---------------------------------------------------------------------------*/
 
+/** @brief 对能量进行加权内插
+ *
+ * @param prev_e 前一帧的能量
+ * @param next_e 后一帧的能量
+ * @param weight 加权系数（0 到 1）
+ * @return 内插得到的能量
+ */
 float interp_energy2(float prev_e, float next_e, float weight)
 {
     return POW10F((1.0 - weight)*log10f(prev_e) + weight*log10f(next_e));
@@ -317,10 +360,18 @@ float interp_energy2(float prev_e, float next_e, float weight)
   AUTHOR......: David Rowe
   DATE CREATED: 22 May 2012
 
-  Weighted interpolation of LSPs.
+  对 LSP 进行加权内插。
 
 \*---------------------------------------------------------------------------*/
 
+/** @brief 对 LSP 进行加权内插
+ *
+ * @param interp 输出：内插得到的 LSP
+ * @param prev 前一帧的 LSP
+ * @param next 后一帧的 LSP
+ * @param weight 加权系数（0 到 1）
+ * @param order LSP 阶数
+ */
 void interpolate_lsp_ver2(float interp[], float prev[],  float next[], float weight, int order)
 {
     int i;

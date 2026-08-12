@@ -1,35 +1,31 @@
 //==========================================================================
 // Name:            varicode_table.h
-// Purpose:         Varicode look up table
+// Purpose:         变长码（Varicode）查找表
 // Created:         Nov 24, 2012
 // Authors:         Clint Turner, KA7OEI,  Peter Martinez, G3PLX
 //
 // License:
 //
-//  This program is free software; you can redistribute it and/or modify
-//  it under the terms of the GNU General Public License version 2.1,
-//  as published by the Free Software Foundation.  This program is
-//  distributed in the hope that it will be useful, but WITHOUT ANY
-//  WARRANTY; without even the implied warranty of MERCHANTABILITY or
-//  FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public
-//  License for more details.
+//  本程序是自由软件；您可以按照自由软件基金会发布的 GNU 通用
+//  公共许可证 2.1 版的条款重新分发和/或修改它。本程序的分发是希望
+//  它能有用，但没有任何担保；甚至没有对适销性或特定用途适用性的
+//  默示担保。有关更多详细信息，请参阅 GNU 通用公共许可证。
 //
-//  You should have received a copy of the GNU General Public License
-//  along with this program; if not, see <http://www.gnu.org/licenses/>.
+//  您应该已经随本程序收到了一份 GNU 通用公共许可证的副本；
+//  如果没有，请参阅 <http://www.gnu.org/licenses/>。
 //
 //==========================================================================
 
-/* The following table defines the PKS31 varicode.  There are 128 entries,
-corresponding to ASCII characters 0-127 with two bytes for each entry.  The bits
-for the varicode are to be shifted out MSB-first for both bytes, with the first byte
-in the table being the first one to be sent.
+/* 下表定义了 PSK31 变长码（Varicode）。共有 128 个条目，
+对应 ASCII 字符 0-127，每个条目占两个字节。变长码的比特
+在两个字节中均按最高有效位（MSB）优先的顺序移出，表中
+第一个字节为最先发送的字节。
 
-More than one zero in sequence signifies the end of the character (i.e.
-two zeroes are the intercharacter sequence, so at least two zeroes should always be
-sent before the next character is sent.
+连续出现多个零表示字符结束（即两个零为字符间分隔序列，
+因此在发送下一个字符之前至少应发送两个零）。
 
-This file is constructed with information from the article "PSK31 Fundamentals"
-by Peter Martinez, G3PLX by Clint Turner, KA7OEI
+本文件根据 Peter Martinez, G3PLX 的文章"PSK31 Fundamentals"
+中的信息由 Clint Turner, KA7OEI 构建。
 */
 unsigned char const varicode_table1[256] =	{
     0b10101010,
@@ -223,7 +219,7 @@ unsigned char const varicode_table1[256] =	{
     0b10101111,
     0b11000000, // 94 ^
     0b10110110,
-    0b10000000, // 95 _ (underline)
+    0b10000000, // 95 _（下划线）
     0b10110111,
     0b11000000, // 96 `
     0b10110000,
@@ -287,16 +283,16 @@ unsigned char const varicode_table1[256] =	{
     0b10110101,
     0b11000000, // 126 ~
     0b11101101,
-    0b01000000, // 127 (del)
+    0b01000000, // 127（删除字符）
 };
 
-// This code was used on FDMDV version 1, and is more compact that Code 1, but only covers a subset
-// of the ASCII cahacter set
+// 此编码曾用于 FDMDV 第 1 版，比编码 1 更紧凑，但仅覆盖
+// ASCII 字符集的一个子集
 
 char const varicode_table2[] = {
 
     ' ' ,0b11000000,
-    13  ,0b01000000, // CR, end of message
+    13  ,0b01000000, // CR，消息结束
     '=' ,0b10000000,
     '1' ,0b11110000,
     '2' ,0b01110000,

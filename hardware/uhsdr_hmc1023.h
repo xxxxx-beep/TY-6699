@@ -2,11 +2,11 @@
 /************************************************************************************
  **                                                                                 **
  **                                        UHSDR                                    **
- **               a powerful firmware for STM32 based SDR transceivers              **
+ **                    适用于基于 STM32 的 SDR 收发器的强大固件                     **
  **                                                                                 **
  **---------------------------------------------------------------------------------**
  **                                                                                 **
- **  Licence:       GNU GPLv3                                                      **
+ **  许可证:        GNU GPLv3                                                       **
  ************************************************************************************/
 #ifndef __UHSDR_HMC1023_H
 #define __UHSDR_HMC1023_H
@@ -23,7 +23,7 @@ typedef struct
     uint32_t reg2;
     uint32_t reg3;
 
-    // we use these to track the configration settings
+    // 我们使用这些变量来跟踪配置设置
     uint8_t coarse;
     uint8_t fine;
     uint8_t opamp;

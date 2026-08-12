@@ -17,6 +17,7 @@
 #include <src/uhsdr_version.h>
 #include "uhsdr_board.h"
 #include "ui_menu.h"
+#include "uhsdr_types.h"
 #include "ui_menu_internal.h"
 #include "ui_configuration.h"
 #include "config_storage.h"
@@ -566,7 +567,7 @@ const char* UiMenu_GetSystemInfo(uint32_t* m_clr_ptr, int info_item)
             snprintf(out,32,"%d",(STM32_GetFlashSize()));
             break;
     case INFO_CPU:
-            snprintf(out,32,"%3lx:%04lxh",HAL_GetDEVID(),HAL_GetREVID());
+            snprintf(out,32,"%3lx:%04lxh",(ulong)HAL_GetDEVID(),(ulong)HAL_GetREVID());
             break;
     case INFO_RAM:
             snprintf(out,32,"%d",(ts.ramsize));
@@ -3458,11 +3459,12 @@ void UiMenu_UpdateItem(uint16_t select, MenuProcessingMode_t mode, int pos, int 
         temp_var_u8 = ts.menu_var_changed;
         // this is not save, so no need to mark as dirty,
         // we just remember the state and restore it
-        var_change = UiDriverMenuItemChangeUInt8(var, mode, &ts.tune_tone_mode,
-                                              TUNE_TONE_SINGLE,
-                                              TUNE_TONE_TWO,
-                                              TUNE_TONE_SINGLE,
-                                              1);
+        var_change = UiDriverMenuItemChangeUInt8(var, mode, 
+                                            (uint8_t*)&ts.tune_tone_mode,
+                                            TUNE_TONE_SINGLE,
+                                            TUNE_TONE_TWO,
+                                            TUNE_TONE_SINGLE,
+                                            1);
         switch(ts.tune_tone_mode)
         {
         case TUNE_TONE_SINGLE:

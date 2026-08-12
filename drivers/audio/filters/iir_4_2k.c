@@ -1,30 +1,32 @@
 /*  -*-  mode: c; tab-width: 4; indent-tabs-mode: t; c-basic-offset: 4; coding: utf-8  -*-  */
-/************************************************************************************
-**                                                                                 **
-**                               mcHF QRP Transceiver                              **
-**                             K Atanassov - M0NKA 2014                            **
-**                                                                                 **
-**---------------------------------------------------------------------------------**
-**                                                                                 **
-**  File name:                                                                     **
-**  Description:                                                                   **
-**  Last Modified:                                                                 **
-**  Licence:		GNU GPLv3                                                      **
-************************************************************************************/
+/**
+ ******************************************************************************
+ * @file    iir_4_2k.c
+ * @author  K Atanassov - M0NKA 2014
+ * @brief   mcHF QRP 收发信机音频 IIR 滤波器系数定义
+ * @note    采用 Lattice ARMA（格型自回归滑动平均）结构
+ *          ARM CMSIS-DSP 库要求系数按时间倒序排列
+ * @version GNU GPLv3
+ ******************************************************************************
+ */
 
 #include "filters.h"
 //
-// alternative filter designed with MATLAB fdatools by DD4WH 2016-02-15
-// 12k sampling rate, Lattice ARMA structure
-// 10th order IIR Elliptic lowpass LPF
-// Fpass 4200Hz
-// Astop 60dB
-// coefficients in reverse order than that spit out by MATLAB
+// 备选滤波器，由 DD4WH 于 2016-02-15 使用 MATLAB fdatools 设计
+// 12k 采样率，Lattice ARMA（格型自回归滑动平均）结构
+// 10 阶 IIR 椭圆低通滤波器（LPF）
+// 通带频率：4200 Hz
+// 阻带衰减：60 dB
+// 系数顺序与 MATLAB 输出顺序相反
 //
 //
 
 #define IIR_4k2_numStages 10
 
+
+/**
+ * @brief IIR 椭圆低通滤波器（LPF），通带 4.2 kHz
+ */
 const arm_iir_lattice_instance_f32 IIR_4k2_LPF =
 {
     .numStages = IIR_4k2_numStages,

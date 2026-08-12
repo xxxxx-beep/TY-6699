@@ -4,28 +4,28 @@
   * @author  MCD Application Team/ mcHF Devel
   * @version V2.4.2
   * @date    11-December-2015
-  * @brief   header file for the USBD_COMP.c file.
+ * @brief   USBD_COMP.c 文件的头文件。
   ******************************************************************************
   * @attention
   *
   * <h2><center>&copy; COPYRIGHT 2015 STMicroelectronics</center></h2>
   *
-  * Licensed under MCD-ST Liberty SW License Agreement V2, (the "License");
-  * You may not use this file except in compliance with the License.
-  * You may obtain a copy of the License at:
-  *
-  *        http://www.st.com/software_license_agreement_liberty_v2
-  *
-  * Unless required by applicable law or agreed to in writing, software 
-  * distributed under the License is distributed on an "AS IS" BASIS, 
-  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-  * See the License for the specific language governing permissions and
-  * limitations under the License.
+ * 本软件依据 MCD-ST Liberty 软件许可协议 V2（以下简称"许可"）授权；
+ * 除非遵守许可条款，否则不得使用本文件。
+ * 可在以下地址获取许可副本：
+ *
+ *        http://www.st.com/software_license_agreement_liberty_v2
+ *
+ * 除非适用法律要求或书面同意，本软件按"原样"分发，
+ * 不附带任何明示或暗示的保证或条件，
+ * 包括但不限于适销性、特定用途适用性及不侵权的保证。
+ * 有关许可项下的具体权限与限制，
+ * 请参见许可协议。
   *
   ******************************************************************************
   */
  
-/* Define to prevent recursive inclusion -------------------------------------*/
+/* 定义宏以防止头文件被重复包含 -------------------------------------*/
 #ifndef __USB_COMPOSITE_H
 #define __USB_COMPOSITE_H
 
@@ -33,7 +33,7 @@
  extern "C" {
 #endif
 
-/* Includes ------------------------------------------------------------------*/
+/* 包含头文件 ------------------------------------------------------------------*/
 #include  "usbd_ioreq.h"
 #include "usbd_desc.h"
 
@@ -42,7 +42,7 @@
   */
   
 /** @defgroup USBD_COMP
-  * @brief This file is the Header file for USBD_COMP.c
+ * @brief 本文件是 USBD_COMP.c 的头文件
   * @{
   */ 
 
@@ -130,6 +130,12 @@ extern USBD_ClassTypeDef  USBD_COMP;
 /** @defgroup USB_CORE_Exported_Functions
   * @{
   */ 
+/**
+ * @brief  注册复合设备类的接口回调
+ * @param  pdev: 设备实例句柄
+ * @param  fops: 复合设备接口回调结构体指针
+ * @retval 状态
+ */
 uint8_t  USBD_COMP_RegisterInterface  (USBD_HandleTypeDef   *pdev,
                                         USBD_COMP_ItfTypeDef *fops);
 
@@ -150,4 +156,4 @@ uint8_t  USBD_COMP_RegisterInterface  (USBD_HandleTypeDef   *pdev,
   * @}
   */ 
   
-/************************ (C) COPYRIGHT STMicroelectronics *****END OF FILE****/
+/************************ (C) COPYRIGHT STMicroelectronics *****文件结束****/

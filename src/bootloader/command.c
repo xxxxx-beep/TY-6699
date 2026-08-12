@@ -4,22 +4,20 @@
  * @author  MCD Application Team
  * @version V1.0.0
  * @date    28-October-2011
- * @brief   This file provides all the IAP command functions.
+ * @brief   本文件提供所有 IAP(在应用编程)命令函数。
  ******************************************************************************
  * @attention
  *
- * THE PRESENT FIRMWARE WHICH IS FOR GUIDANCE ONLY AIMS AT PROVIDING CUSTOMERS
- * WITH CODING INFORMATION REGARDING THEIR PRODUCTS IN ORDER FOR THEM TO SAVE
- * TIME. AS A RESULT, STMICROELECTRONICS SHALL NOT BE HELD LIABLE FOR ANY
- * DIRECT, INDIRECT OR CONSEQUENTIAL DAMAGES WITH RESPECT TO ANY CLAIMS ARISING
- * FROM THE CONTENT OF SUCH FIRMWARE AND/OR THE USE MADE BY CUSTOMERS OF THE
- * CODING INFORMATION CONTAINED HEREIN IN CONNECTION WITH THEIR PRODUCTS.
+ * 本固件仅供参考,旨在为客户提供其产品的编码信息,以节省
+ * 客户的时间。因此,对于因此类固件内容所含信息和/或客户将其
+ * 用于其产品而引发的任何索赔,意法半导体不承担任何
+ * 直接、间接或连带损害的责任。
  *
  * <h2><center>&copy; COPYRIGHT 2011 STMicroelectronics</center></h2>
  ******************************************************************************
  */
 
-/* Includes ------------------------------------------------------------------*/
+/* 头文件 ------------------------------------------------------------------*/
 #include "command.h"
 #include "uhsdr_mcu.h"
 #include "fatfs.h"
@@ -27,27 +25,32 @@
 #include "bootloader_main.h"
 #include "ui_lcd_hy28.h"
 
-/* Private typedef -----------------------------------------------------------*/
-/* Private defines -----------------------------------------------------------*/
+/* 私有类型定义 -----------------------------------------------------------*/
+/* 私有宏定义 -----------------------------------------------------------*/
 
 #define BUFFER_SIZE        ((uint16_t)512*64)
 
-// 64k flash are in use for bootloader and config memory
+// 64k Flash 被引导加载程序和配置存储区占用
 
-/* Private macros ------------------------------------------------------------*/
-/* Private variables ---------------------------------------------------------*/
+/* 私有宏 ------------------------------------------------------------*/
+/* 私有变量 ---------------------------------------------------------*/
 static uint8_t RAM_Buf[BUFFER_SIZE] __attribute__ ((aligned (4)));
 
 static FIL file;
 static FIL fileR;
 
-/* Private function prototypes -----------------------------------------------*/
-/* Private functions ---------------------------------------------------------*/
+/* 私有函数原型 -----------------------------------------------*/
+/* 私有函数 ---------------------------------------------------------*/
 
+/**
+ * @brief 延时等待指定毫秒数,若期间电源按键被按下则关机
+ *
+ * @param time 延时时间(毫秒)
+ */
 void Wait(int time)
 {
     HAL_Delay(time);
-    // we show the error message until user presses power...
+    // 我们持续显示错误信息,直到用户按下电源键...
     if(mchfBl_ButtonGetState(BUTTON_POWER) == 0)
     {
         mcHF_PowerOff();
@@ -67,7 +70,12 @@ static const char* error_help[] =
         "Flash write protected",
 };
 
-// USB error handling
+// USB 错误处理
+/**
+ * @brief Flash 操作失败处理程序,在屏幕上显示错误码并用红色 LED 闪烁指示
+ *
+ * @param redCount 错误码,同时决定红色 LED 的闪烁次数
+ */
 void FlashFail_Handler(mchf_bootloader_error_t redCount)
 {
     mchfBl_PinOff(LEDGREEN);
@@ -104,7 +112,12 @@ void FlashFail_Handler(mchf_bootloader_error_t redCount)
 }
 
 
-// USB error handling
+// 启动失败错误处理
+/**
+ * @brief 启动失败处理程序,通过背光闪烁次数指示失败原因
+ *
+ * @param count 背光闪烁次数
+ */
 void BootFail_Handler(uint8_t count)
 {
     mchfBl_PinOff(BACKLIGHT);
@@ -126,7 +139,9 @@ void BootFail_Handler(uint8_t count)
 
 
 /**
- * @brief  Programs the internal Flash memory
+ * @brief 对内部 Flash 存储器编程
+ *
+ * @return 错误码,成功时为 BL_ERR_NONE
  */
 mchf_bootloader_error_t COMMAND_ProgramFlashMemory()
 {
@@ -139,20 +154,20 @@ mchf_bootloader_error_t COMMAND_ProgramFlashMemory()
     {
         UINT BytesRead;
 
-        /* Read maximum 32 Kbyte from the selected file */
+        /* 从所选文件中最多读取 32 Kbyte */
         if(f_read (&fileR, RAM_Buf, BUFFER_SIZE, &BytesRead) != FR_OK)
         {
             retval = BL_ERR_READDISK;
         }
         else
         {
-            /* The read data < "BUFFER_SIZE" Kbyte */
+            /* 读取的数据少于 "BUFFER_SIZE" Kbyte */
             if (BytesRead < BUFFER_SIZE)
             {
                 readflag = FALSE;
             }
 
-            /* Program flash memory */
+            /* 对 Flash 存储器编程 */
             for (   uint32_t programcounter = 0;
                     programcounter < BytesRead;
                     programcounter+=32,LastPGAddress += 32)
@@ -161,7 +176,7 @@ mchf_bootloader_error_t COMMAND_ProgramFlashMemory()
 
                 if (flashIf_Program256Bit(LastPGAddress,    RAM_Address) != HAL_OK)
                 {
-                    /* Flash programming error */
+                    /* Flash 编程错误 */
                     retval = BL_ERR_FLASHPROG;
                 }
             }
@@ -172,7 +187,7 @@ mchf_bootloader_error_t COMMAND_ProgramFlashMemory()
 }
 
 /**
- * @brief read flash and write to image on disk
+ * @brief 读取 Flash 内容并将其写入磁盘上的镜像文件
  */
 void COMMAND_UPLOAD(void)
 {
@@ -182,36 +197,36 @@ void COMMAND_UPLOAD(void)
 
     f_unlink(VERSION);
     f_unlink(AUTHOR);
-    /* green LED on command upload */
+    /* 执行上传命令时点亮绿色 LED */
     mchfBl_PinOn(LEDGREEN);
-    /* Get the read out protection status */
+    /* 获取读出保护状态 */
     FlagStatus readoutstatus = flashIf_ReadOutProtectionStatus();
     if (readoutstatus == 0)
     {
-        /* Remove UPLOAD file if exist on flash disk */
+        /* 如果 Flash 磁盘上已存在上传文件则删除 */
         f_unlink (UPLOAD_FILENAME);
 
-        /* Init written byte counter */
+        /* 初始化已写入字节计数器 */
         uint32_t offset = 0;
         uint8_t* address = (uint8_t*)APPLICATION_ADDRESS;
 
 
-        /* Open binary file to write on it */
+        /* 打开用于写入的二进制文件 */
         res = f_open(&file, UPLOAD_FILENAME, FA_CREATE_ALWAYS | FA_WRITE);
         if (res == FR_OK)
         {
             uint32_t counterread = 0;
-            /* Read flash memory */
+            /* 读取 Flash 存储器 */
             while ((offset != flashIf_userFlashSize() && res == FR_OK))
             {
                 for (counterread = 0; counterread < BUFFER_SIZE && offset != flashIf_userFlashSize(); counterread++,offset++)
                 {
                         RAM_Buf[counterread] = address[offset];
                 }
-                /* Write buffer to file */
+                /* 将缓冲区写入文件 */
                 res = f_write (&file, RAM_Buf, counterread, &bytesWritten);
             }
-            /* Close file and filesystem */
+            /* 关闭文件和文件系统 */
             f_close (&file);
         }
         if (res != FR_OK)
@@ -226,42 +241,42 @@ void COMMAND_UPLOAD(void)
 }
 
 /**
- * @brief  read file and flash it
+ * @brief 读取固件文件并将其烧写到 Flash
  */
 void COMMAND_DOWNLOAD(void)
 {
     mchf_bootloader_error_t retval = BL_ERR_NONE;
 
-    /* Flash unlock */
+    /* 解锁 Flash */
     flashIf_FlashUnlock();
 
-    /* Reading for flash active: Red LED on */
+    /* Flash 读取/烧写中:红色 LED 点亮 */
     mchfBl_PinOn(LEDRED);
 
-    /* Open the binary file to be downloaded */
+    /* 打开待下载的二进制文件 */
     if (f_open(&fileR, DOWNLOAD_FILENAME, FA_READ) == FR_OK)
     {
-        /* Erase FLASH sectors to download image */
+        /* 擦除用于存放下载镜像的 Flash 扇区 */
         if (f_size(&fileR) > flashIf_userFlashSize())
         {
             retval = BL_ERR_FLASHTOOSMALL;
         } else if ( flashIf_EraseSectors(APPLICATION_ADDRESS,f_size(&fileR)) != HAL_OK)
         {
-            /* Flash erase error */
+            /* Flash 擦除错误 */
             retval = BL_ERR_FLASHERASE;
         } else
         {
-            /* Program flash memory */
+            /* 对 Flash 存储器编程 */
             retval = COMMAND_ProgramFlashMemory();
         }
 
-        /* Close file and filesystem */
+        /* 关闭文件和文件系统 */
         f_close (&fileR);
         ///f_mount(0, NULL);
     }
     else
     {
-        /* the binary file is not available */
+        /* 二进制文件不可用 */
         retval = BL_ERR_NOIMAGE;
     }
 
@@ -274,16 +289,18 @@ void COMMAND_DOWNLOAD(void)
 }
 
 /**
- * @brief  reset to restart mchf
+ * @brief 复位重启 mchf
+ *
+ * @param code 写入 SRAM 的启动代码,决定重启后的行为
  */
 void COMMAND_ResetMCU(uint32_t code)
 {
     *(__IO uint32_t*)(SRAM2_BASE) = code;
     __DSB();
 #if defined(STM32F7)
-    // || defined(STM32H7) H7 crashes here if we would call SCB_CleanDCache since we do not enable it in the first place in main.c!
+    // || defined(STM32H7) 如果在这里调用 SCB_CleanDCache,H7 会崩溃,因为我们在 main.c 中一开始就没有启用它!
     SCB_CleanDCache();
 #endif
-    /* Software reset */
+    /* 软件复位 */
     NVIC_SystemReset();
 }

@@ -2,14 +2,14 @@
 /************************************************************************************
  **                                                                                 **
  **                                        UHSDR                                    **
- **               a powerful firmware for STM32 based SDR transceivers              **
+ **              基于 STM32 的 SDR 收发信机的功能强大的固件                         **
  **                                                                                 **
  **---------------------------------------------------------------------------------**
  **                                                                                 **
- **  File name:                                                                     **
- **  Description:                                                                   **
- **  Last Modified:                                                                 **
- **  Licence:		GNU GPLv3                                                      **
+ **  文件名:                                                                        **
+ **  描述:                                                                          **
+ **  最后修改:                                                                      **
+ **  许可:		GNU GPLv3                                                            **
  ************************************************************************************/
 
 #include "uhsdr_boot_hw.h"
@@ -24,10 +24,15 @@ static const uint16_t BUTTON_PIN[BUTTONn] = {BANDM_BUTTON_PIN,POWER_BUTTON_PIN, 
 
 static const uint8_t BUTTON_IRQn[BUTTONn] = {BANDM_BUTTON_EXTI_IRQn,POWER_BUTTON_EXTI_IRQn,BANDP_BUTTON_EXTI_IRQn};
 
+/**
+ * @brief 使能指定 GPIO 端口的时钟
+ *
+ * @param port GPIO 端口的基地址
+ */
 void mchfBl_PortClock(uint32_t port)
 {
 
-    /* Enable the BUTTON Clock */
+    /* 使能按键时钟 */
     switch(port)
     {
     case (uint32_t)GPIOA:
@@ -62,14 +67,19 @@ void mchfBl_PortClock(uint32_t port)
     }
 }
 
+/**
+ * @brief 初始化指定的 LED/输出引脚为推挽输出模式
+ *
+ * @param Led 要初始化的 LED/输出引脚标识
+ */
 void mchfBl_LEDInit(Led_TypeDef Led)
 {
     GPIO_InitTypeDef  GPIO_InitStructure;
 
     mchfBl_PortClock((uint32_t)GPIO_PORT[Led]);
-    /* Enable the GPIO_LED Clock */
+    /* 使能 GPIO_LED 时钟 */
 
-    /* Configure the GPIO_LED pin */
+    /* 配置 GPIO_LED 引脚 */
     GPIO_InitStructure.Pin = GPIO_PIN[Led];
     GPIO_InitStructure.Mode = GPIO_MODE_OUTPUT_PP;
     GPIO_InitStructure.Pull = GPIO_PULLUP;
@@ -78,28 +88,49 @@ void mchfBl_LEDInit(Led_TypeDef Led)
     HAL_GPIO_Init(GPIO_PORT[Led], &GPIO_InitStructure);
 }
 
+/**
+ * @brief 将指定引脚置为高电平
+ *
+ * @param Led 要操作的 LED/输出引脚标识
+ */
 void mchfBl_PinOn(Led_TypeDef Led)
 {
     GPIO_SetBits(GPIO_PORT[Led],GPIO_PIN[Led]);
 }
 
+/**
+ * @brief 将指定引脚置为低电平
+ *
+ * @param Led 要操作的 LED/输出引脚标识
+ */
 void mchfBl_PinOff(Led_TypeDef Led)
 {
     GPIO_ResetBits(GPIO_PORT[Led],GPIO_PIN[Led]);
 }
 
+/**
+ * @brief 翻转指定引脚的输出电平
+ *
+ * @param Led 要操作的 LED/输出引脚标识
+ */
 void mchfBl_PinToggle(Led_TypeDef Led)
 {
     GPIO_PORT[Led]->ODR ^= GPIO_PIN[Led];
 }
 
+/**
+ * @brief 初始化指定按键的 GPIO 引脚
+ *
+ * @param Button 要初始化的按键标识
+ * @param Button_Mode 按键工作模式(GPIO 轮询模式或 EXTI 中断模式)
+ */
 void mchfBl_ButtonInit(Button_TypeDef Button, ButtonMode_TypeDef Button_Mode)
 {
     GPIO_InitTypeDef GPIO_InitStructure;
 
     mchfBl_PortClock((uint32_t)BUTTON_PORT[Button]);
 
-    /* Configure Button pin as input */
+    /* 配置按键引脚为输入 */
     GPIO_InitStructure.Mode = GPIO_MODE_INPUT;
     GPIO_InitStructure.Pull = GPIO_PULLUP;
     GPIO_InitStructure.Pin = BUTTON_PIN[Button];
@@ -107,22 +138,33 @@ void mchfBl_ButtonInit(Button_TypeDef Button, ButtonMode_TypeDef Button_Mode)
 
     if (Button_Mode == BUTTON_MODE_EXTI)
     {
-        /* Configure Button EXTI line */
+        /* 配置按键 EXTI 线 */
         GPIO_InitStructure.Mode = GPIO_MODE_EVT_FALLING;
 
 
-        /* Enable and set Button EXTI Interrupt to the lowest priority */
+        /* 使能按键 EXTI 中断并将其设置为最低优先级 */
         HAL_NVIC_EnableIRQ(BUTTON_IRQn[Button]);
         HAL_NVIC_SetPriority(BUTTON_IRQn[Button],15,0);
     }
     HAL_GPIO_Init(BUTTON_PORT[Button], &GPIO_InitStructure);
 }
 
+/**
+ * @brief 获取指定按键的当前状态
+ *
+ * @param Button 要读取的按键标识
+ * @return 按键电平状态(0 表示按下,1 表示松开)
+ */
 uint32_t mchfBl_ButtonGetState(Button_TypeDef Button)
 {
     return HAL_GPIO_ReadPin(BUTTON_PORT[Button], BUTTON_PIN[Button]);
 }
 
+/**
+ * @brief 关闭整机电源
+ *
+ * 将电源保持引脚切换为输入模式以切断电源自锁,随后进入死循环。
+ */
 void mcHF_PowerOff()
 {
     GPIO_InitTypeDef GPIO_InitStructure;
@@ -135,5 +177,5 @@ void mcHF_PowerOff()
     HAL_GPIO_Init(GPIO_PORT[PWR_HOLD], &GPIO_InitStructure);
 
     while(1) { asm("nop"); }
-    // never reached
+    // 永远不会执行到这里
 }

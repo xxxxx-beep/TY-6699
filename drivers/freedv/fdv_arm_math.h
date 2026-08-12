@@ -4,26 +4,24 @@
   AUTHOR......: David Rowe
   DATE CREATED: Feb 13 2019
 
-  Bundles access to ARM CORTEX M specific functions which are enabled by
-  defining FDV_ARM_MATH
+  集中提供对 ARM CORTEX M 专用数学函数的访问，
+  通过定义 FDV_ARM_MATH 宏启用
 
 \*---------------------------------------------------------------------------*/
 
 /*
-  Copyright (C) 2012 David Rowe
+  版权所有 (C) 2012 David Rowe
 
-  All rights reserved.
+  保留所有权利。
 
-  This program is free software; you can redistribute it and/or modify
-  it under the terms of the GNU Lesser General Public License version 2.1, as
-  published by the Free Software Foundation.  This program is
-  distributed in the hope that it will be useful, but WITHOUT ANY
-  WARRANTY; without even the implied warranty of MERCHANTABILITY or
-  FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public
-  License for more details.
+  本程序是自由软件；您可以按照自由软件基金会发布的
+  GNU 宽通用公共许可证 2.1 版的条款重新分发和/或修改它。
+  分发本程序是希望它有用，但没有任何担保；甚至没有对
+  适销性或特定用途适用性的默示担保。有关更多详细信息，
+  请参阅 GNU 通用公共许可证。
 
-  You should have received a copy of the GNU Lesser General Public License
-  along with this program; if not, see <http://www.gnu.org/licenses/>.
+  您应该已随本程序收到一份 GNU 宽通用公共许可证副本；
+  如果没有，请参阅 <http://www.gnu.org/licenses/>。
 */
 
 #ifndef __FDV_ARM_MATH__

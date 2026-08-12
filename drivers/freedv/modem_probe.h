@@ -1,10 +1,10 @@
 /*---------------------------------------------------------------------------*\
 
-  FILE........: modem_probe.h
-  AUTHOR......: Brady O'Brien
-  DATE CREATED: 9 January 2016
+  文件名称：modem_probe.h
+  作者......: Brady O'Brien
+  创建日期：2016年1月9日
 
-  Library to easily extract debug traces from modems during development
+  用于在开发过程中方便地从调制解调器提取调试轨迹的库
 
 \*---------------------------------------------------------------------------*/
 
@@ -34,65 +34,90 @@
 
 #ifdef MODEMPROBE_ENABLE
 
-/* Internal functions */
+/* 内部函数 */
+
+/** @brief 初始化调制解调器探测库（内部实现）
+ * @param modname 被测调制解调器的名称
+ * @param runname 数据输出文件的名称/路径
+ */
 void modem_probe_init_int(char *modname, char *runname);
+
+/** @brief 关闭调制解调器探测库并清理资源（内部实现）
+ */
 void modem_probe_close_int(void);
 
+/** @brief 保存整数样本到命名轨迹（内部实现）
+ * @param tracename 目标轨迹名称
+ * @param samp 整数样本数组
+ * @param cnt 要保存的样本数量
+ */
 void modem_probe_samp_i_int(char * tracename,int samp[],size_t cnt);
+
+/** @brief 保存浮点样本到命名轨迹（内部实现）
+ * @param tracename 目标轨迹名称
+ * @param samp 浮点样本数组
+ * @param cnt 要保存的样本数量
+ */
 void modem_probe_samp_f_int(char * tracename,float samp[],size_t cnt);
+
+/** @brief 保存复样本到命名轨迹（内部实现）
+ * @param tracename 目标轨迹名称
+ * @param samp 复样本数组
+ * @param cnt 要保存的样本数量
+ */
 void modem_probe_samp_c_int(char * tracename,COMP samp[],size_t cnt);
 
-/* 
- * Init the probe library.
- * char *modname - Name of the modem under test
- * char *runname - Name/path of the file data is dumped to
+
+/** @brief 初始化探测库
+ * @param modname 被测调制解调器的名称
+ * @param runname 数据输出文件的名称/路径
  */
 static inline void modem_probe_init(char *modname,char *runname){
         modem_probe_init_int(modname,runname);
 }
 
-/*
- * Dump traces to a file and clean up
+
+/** @brief 将轨迹数据写入文件并清理资源
  */
 static inline void modem_probe_close(){
         modem_probe_close_int(void);
 }
 
-/*
- * Save some number of int samples to a named trace
- * char *tracename - name of trace being saved to
- * int samp[] - int samples
- * size_t cnt - how many samples to save
+
+/** @brief 保存若干整数样本到命名轨迹
+ * @param tracename 目标轨迹名称
+ * @param samp 整数样本数组
+ * @param cnt 要保存的样本数量
  */
 static inline void modem_probe_samp_i(char *tracename,int samp[],size_t cnt){
         modem_probe_samp_i_int(tracename,samp,cnt);
 }
 
-/*
- * Save some number of float samples to a named trace
- * char *tracename - name of trace being saved to
- * float samp[] - int samples
- * size_t cnt - how many samples to save
+
+/** @brief 保存若干浮点样本到命名轨迹
+ * @param tracename 目标轨迹名称
+ * @param samp 浮点样本数组
+ * @param cnt 要保存的样本数量
  */
 static inline void modem_probe_samp_f(char *tracename,float samp[],size_t cnt){
         modem_probe_samp_f_int(tracename,samp,cnt);
 }       
 
-/*
- * Save some number of complex samples to a named trace
- * char *tracename - name of trace being saved to
- * COMP samp[] - int samples
- * size_t cnt - how many samples to save
+
+/** @brief 保存若干复样本到命名轨迹
+ * @param tracename 目标轨迹名称
+ * @param samp 复样本数组
+ * @param cnt 要保存的样本数量
  */
 static inline void modem_probe_samp_c(char *tracename,COMP samp[],size_t cnt){
         modem_probe_samp_c_int(tracename,samp,cnt);
 }
 
-/*
- * Save some number of complex samples to a named trace
- * char *tracename - name of trace being saved to
- * float complex samp[] - int samples
- * size_t cnt - how many samples to save
+
+/** @brief 保存若干复数浮点样本到命名轨迹
+ * @param tracename 目标轨迹名称
+ * @param samp 复数浮点样本数组
+ * @param cnt 要保存的样本数量
  */
 static inline void modem_probe_samp_cft(char *tracename,complex float samp[],size_t cnt){
         modem_probe_samp_c_int(tracename,(COMP*)samp,cnt);
@@ -100,26 +125,52 @@ static inline void modem_probe_samp_cft(char *tracename,complex float samp[],siz
 
 #else
 
+/** @brief 初始化探测库（禁用模式下为空操作）
+ * @param modname 被测调制解调器的名称（未使用）
+ * @param runname 数据输出文件的名称/路径（未使用）
+ */
 static inline void modem_probe_init(char *modname,char *runname){
         return;
 }
 
+/** @brief 关闭探测库（禁用模式下为空操作）
+ */
 static inline void modem_probe_close(){
         return;
 }
 
+/** @brief 保存整数样本到命名轨迹（禁用模式下为空操作）
+ * @param name 目标轨迹名称（未使用）
+ * @param samp 整数样本数组（未使用）
+ * @param sampcnt 要保存的样本数量（未使用）
+ */
 static inline void modem_probe_samp_i(char *name,int samp[],size_t sampcnt){
         return;
 }
 
+/** @brief 保存浮点样本到命名轨迹（禁用模式下为空操作）
+ * @param name 目标轨迹名称（未使用）
+ * @param samp 浮点样本数组（未使用）
+ * @param cnt 要保存的样本数量（未使用）
+ */
 static inline void modem_probe_samp_f(char *name,float samp[],size_t cnt){
         return;
 }
 
+/** @brief 保存复样本到命名轨迹（禁用模式下为空操作）
+ * @param name 目标轨迹名称（未使用）
+ * @param samp 复样本数组（未使用）
+ * @param cnt 要保存的样本数量（未使用）
+ */
 static inline void modem_probe_samp_c(char *name,COMP samp[],size_t cnt){
         return;
 }
 
+/** @brief 保存复数浮点样本到命名轨迹（禁用模式下为空操作）
+ * @param name 目标轨迹名称（未使用）
+ * @param samp 复数浮点样本数组（未使用）
+ * @param cnt 要保存的样本数量（未使用）
+ */
 static inline void modem_probe_samp_cft(char *name,complex float samp[],size_t cnt){
         return;
 }

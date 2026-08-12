@@ -6,27 +6,24 @@
   DATE CREATED: July 2018
   BASED ON....:	"newamp1" by David Rowe
 
-  Quantisation functions for the sinusoidal coder, using "newamp1"
-  algorithm that resamples variable rate L [Am} to a fixed rate K then
-  VQs.
+  正弦编码器的量化函数，采用 "newamp1" 算法：将可变速率 L 的幅度
+  {Am} 重采样为固定速率 K，然后进行矢量量化（VQ）。
 
 \*---------------------------------------------------------------------------*/
 
 /*
   Copyright David Rowe 2017
 
-  All rights reserved.
+  版权所有。
 
-  This program is free software; you can redistribute it and/or modify
-  it under the terms of the GNU Lesser General Public License version 2.1, as
-  published by the Free Software Foundation.  This program is
-  distributed in the hope that it will be useful, but WITHOUT ANY
-  WARRANTY; without even the implied warranty of MERCHANTABILITY or
-  FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public
-  License for more details.
+  本程序是自由软件；您可以按照自由软件基金会发布的 GNU 宽通用
+  公共许可证 2.1 版的条款重新分发和/或修改它。本程序的分发是
+  希望它有用，但不附带任何担保；甚至不附带适销性或特定用途
+  适用性的默示担保。详情请参阅 GNU 通用公共许可证。
 
-  You should have received a copy of the GNU Lesser General Public License
-  along with this program; if not, see <http://www.gnu.org/licenses/>.
+  您应已随本程序收到一份 GNU 宽通用公共许可证的副本；
+  如果没有，请参见 <http://www.gnu.org/licenses/>。
+
 
 */
 
@@ -43,16 +40,15 @@
 #include "newamp1.h"
 #include "newamp2.h"
 
-/*---------------------------------------------------------------------------*\
-
-  FUNCTION....: n2_mel_sample_freqs_kHz()
-  AUTHOR......: Thomas Kurin and Stefan Erhardt
-  INSTITUTE...:	Institute for Electronics Engineering, University of Erlangen-Nuremberg
-  DATE CREATED: July 2018
-
-  Outputs fixed frequencies for the K-Vectors to be able to work with both 8k and 16k mode.
-
-\*---------------------------------------------------------------------------*/
+/**
+ * @brief 输出固定的速率 K 采样频率点。
+ *
+ * 使用固定的频率点，使同一套代码可同时工作在 8k 和 16k 模式下。
+ *
+ * @param[out] rate_K_sample_freqs_kHz 输出的速率 K 采样频率（kHz）
+ * @param[in]  K                       采样频率点数量
+ * @return void
+ */
 
 void n2_mel_sample_freqs_kHz(float rate_K_sample_freqs_kHz[], int K)
 {
@@ -71,22 +67,25 @@ void n2_mel_sample_freqs_kHz(float rate_K_sample_freqs_kHz[], int K)
 }
 
 
-/*---------------------------------------------------------------------------*\
-
-  FUNCTION....: n2_resample_const_rate_f() still equal to resample_const_rate_f()
-  AUTHOR......: David Rowe
-  DATE CREATED: Jan 2017
-
-  Resample Am from time-varying rate L=floor(pi/Wo) to fixed rate K.
-
-\*---------------------------------------------------------------------------*/
+/**
+ * @brief 将幅度 Am 从时变速率 L=floor(pi/Wo) 重采样为固定速率 K。
+ *
+ * 目前与 resample_const_rate_f() 完全相同。
+ *
+ * @param[in]  c2const                 Codec 2 常量结构
+ * @param[in]  model                   正弦模型参数
+ * @param[out] rate_K_vec              输出的固定速率 K 幅度向量（dB）
+ * @param[in]  rate_K_sample_freqs_kHz 速率 K 采样频率（kHz）
+ * @param[in]  K                       速率 K 向量长度
+ * @return void
+ */
 
 void n2_resample_const_rate_f(C2CONST *c2const, MODEL *model, float rate_K_vec[], float rate_K_sample_freqs_kHz[], int K)
 {
     int m;
     float AmdB[MAX_AMP+1], rate_L_sample_freqs_kHz[MAX_AMP+1], AmdB_peak;
 
-    /* convert rate L=pi/Wo amplitude samples to fixed rate K */
+    /* 将速率 L=pi/Wo 的幅度采样转换为固定速率 K */
 
     AmdB_peak = -100.0;
     for(m=1; m<=model->L; m++) {
@@ -98,7 +97,7 @@ void n2_resample_const_rate_f(C2CONST *c2const, MODEL *model, float rate_K_vec[]
         //printf("m: %d AmdB: %f AmdB_peak: %f  sf: %f\n", m, AmdB[m], AmdB_peak, rate_L_sample_freqs_kHz[m]);
     }
     
-    /* clip between peak and peak -50dB, to reduce dynamic range */
+    /* 在峰值与峰值减 50dB 之间限幅，以降低动态范围 */
 
     for(m=1; m<=model->L; m++) {
         if (AmdB[m] < (AmdB_peak-50.0)) {
@@ -110,16 +109,15 @@ void n2_resample_const_rate_f(C2CONST *c2const, MODEL *model, float rate_K_vec[]
 }
 
 
-/*---------------------------------------------------------------------------*\
-
-  FUNCTION....: n2_rate_K_mbest_encode
-  AUTHOR......: Thomas Kurin and Stefan Erhardt
-  INSTITUTE...:	Institute for Electronics Engineering, University of Erlangen-Nuremberg
-  DATE CREATED: July 2018
-
-  One stage rate K newamp2 VQ quantiser using mbest search.
-
-\*---------------------------------------------------------------------------*/
+/**
+ * @brief 使用 mbest 搜索的单级速率 K newamp2 VQ 量化器。
+ *
+ * @param[out] indexes 输出的码本索引（indexes[1] 沿用 newamp1 的旧约定，与 indexes[0] 相同）
+ * @param[in]  x       待量化向量
+ * @param[out] xq      量化后的向量（本函数未写入）
+ * @param[in]  ndim    向量维数
+ * @return void
+ */
 
 void n2_rate_K_mbest_encode(int *indexes, float *x, float *xq, int ndim)
 {
@@ -129,11 +127,11 @@ void n2_rate_K_mbest_encode(int *indexes, float *x, float *xq, int ndim)
   float w[ndim];
   int   index[1];
 
-  /* codebook is compiled for a fixed K */
+  /* 码本是为固定的 K 编译生成的 */
 
   //assert(ndim == newamp2vq_cb[0].k);
 
-  /* equal weights, could be argued mel freq axis gives freq dep weighting */
+  /* 权重相等；也可以认为 Mel 频率轴本身就提供了随频率变化的加权 */
 
   for(i=0; i<ndim; i++)
       w[i] = 1.0;
@@ -142,7 +140,7 @@ void n2_rate_K_mbest_encode(int *indexes, float *x, float *xq, int ndim)
   
   index[0] = 0;
 
-  /* Stage 1 */
+  /* 第 1 级 */
 
   mbest_search450(codebook1, x, w, ndim,NEWAMP2_K, newamp2vq_cb[0].m, mbest_stage1, index);
   MBEST_PRINT("Stage 1:", mbest_stage1);
@@ -150,23 +148,25 @@ void n2_rate_K_mbest_encode(int *indexes, float *x, float *xq, int ndim)
 
   mbest_destroy(mbest_stage1);
 
-  //indexes[1]: legacy from newamp1
+  //indexes[1]：沿用 newamp1 的旧约定
   indexes[0] = n1; indexes[1] = n1;
 
 }
 
 
-/*---------------------------------------------------------------------------*\
-
-  FUNCTION....: n2_resample_rate_L
-  AUTHOR......: Thomas Kurin and Stefan Erhardt
-  INSTITUTE...:	Institute for Electronics Engineering, University of Erlangen-Nuremberg
-  DATE CREATED: July 2018
-
-  Decoder side conversion of rate K vector back to rate L.
-  Plosives are set to zero for the first 2 of 4 frames.
-
-\*---------------------------------------------------------------------------*/
+/**
+ * @brief 解码侧将速率 K 向量转换回速率 L。
+ *
+ * 检测到爆破音时，4 帧中前 2 帧的幅度被置零。
+ *
+ * @param[in]     c2const                 Codec 2 常量结构
+ * @param[in,out] model                   正弦模型（幅度 Am 被更新）
+ * @param[in]     rate_K_vec              速率 K 幅度向量（dB）
+ * @param[in]     rate_K_sample_freqs_kHz 速率 K 采样频率（kHz）
+ * @param[in]     K                       速率 K 向量长度
+ * @param[in]     plosive_flag            爆破音标志，非零时幅度置为很小的固定值
+ * @return void
+ */
 
 void n2_resample_rate_L(C2CONST *c2const, MODEL *model, float rate_K_vec[], float rate_K_sample_freqs_kHz[], int K,int plosive_flag)
 {
@@ -174,7 +174,7 @@ void n2_resample_rate_L(C2CONST *c2const, MODEL *model, float rate_K_vec[], floa
    float AmdB[MAX_AMP+1], rate_L_sample_freqs_kHz[MAX_AMP+1];
    int m,k;
 
-   /* terminate either end of the rate K vecs with 0dB points */
+   /* 在速率 K 向量的两端各加一个 0dB 的点作为边界 */
 
    rate_K_vec_term[0] = rate_K_vec_term[K+1] = 0.0;
    rate_K_sample_freqs_kHz_term[0] = 0.0;
@@ -202,26 +202,27 @@ void n2_resample_rate_L(C2CONST *c2const, MODEL *model, float rate_K_vec[], floa
    }
 }
 
-/*---------------------------------------------------------------------------*\
-
-  FUNCTION....: n2_post_filter_newamp2
-  AUTHOR......: Thomas Kurin and Stefan Erhardt
-  INSTITUTE...:	Institute for Electronics Engineering, University of Erlangen-Nuremberg
-  DATE CREATED: July 2018
-
-  Postfilter for the pseudo wideband mode. Still has to be adapted!
-
-\*---------------------------------------------------------------------------*/
+/**
+ * @brief 伪宽带模式的后置滤波器。
+ *
+ * 尚需针对宽带进一步调整！
+ *
+ * @param[in,out] vec             去均值后的速率 K 向量（就地滤波）
+ * @param[in]     sample_freq_kHz 速率 K 采样频率（kHz）
+ * @param[in]     K               向量长度
+ * @param[in]     pf_gain         后置滤波器增益（dB）
+ * @return void
+ */
 
 void n2_post_filter_newamp2(float vec[], float sample_freq_kHz[], int K, float pf_gain)
 {
     int k;
 
     /*
-      vec is rate K vector describing spectrum of current frame lets
-      pre-emp before applying PF. 20dB/dec over 300Hz.  Postfilter
-      affects energy of frame so we measure energy before and after
-      and normalise.  Plenty of room for experiment here as well.
+      vec 是描述当前帧频谱的速率 K 向量。在施加后置滤波器之前
+      先进行预加重：以 300Hz 为基准，每十倍频程 20dB。后置滤波
+      器会影响帧能量，因此分别测量滤波前后的能量并进行归一化。
+      这里同样有很大的实验空间。
     */
     
     float pre[K];
@@ -245,16 +246,23 @@ void n2_post_filter_newamp2(float vec[], float sample_freq_kHz[], int K, float p
 }
 
 
-/*---------------------------------------------------------------------------*\
-
-  FUNCTION....: newamp2_model_to_indexes
-  AUTHOR......: Thomas Kurin and Stefan Erhardt
-  INSTITUTE...:	Institute for Electronics Engineering, University of Erlangen-Nuremberg
-  DATE CREATED: July 2018
-
-  newamp2 encoder: Encodes the 8k sampled samples using mbest search (one stage)
-
-\*---------------------------------------------------------------------------*/
+/**
+ * @brief newamp2 编码器。
+ *
+ * 使用 mbest 搜索（单级 VQ）对按 8k 采样的幅度进行编码。
+ *
+ * @param[in]  c2const                 Codec 2 常量结构
+ * @param[out] indexes                 输出的量化索引（vq、能量、Wo/爆破音）
+ * @param[in]  model                   正弦模型参数
+ * @param[out] rate_K_vec              输出的速率 K 幅度向量（工作缓冲）
+ * @param[in]  rate_K_sample_freqs_kHz 速率 K 采样频率（kHz）
+ * @param[in]  K                       速率 K 向量长度
+ * @param[out] mean                    输出的帧均值（等效帧能量）
+ * @param[out] rate_K_vec_no_mean      输出的去均值速率 K 向量
+ * @param[out] rate_K_vec_no_mean_     输出的量化后去均值速率 K 向量
+ * @param[in]  plosive                 爆破音检测标志，非零时 Wo 索引强制为 63
+ * @return void
+ */
 
 void newamp2_model_to_indexes(C2CONST *c2const,
                               int    indexes[], 
@@ -270,11 +278,11 @@ void newamp2_model_to_indexes(C2CONST *c2const,
 {
     int k;
 
-    /* convert variable rate L to fixed rate K */
+    /* 将可变速率 L 转换为固定速率 K */
 
     resample_const_rate_f(c2const, model, rate_K_vec, rate_K_sample_freqs_kHz, K);
 
-    /* remove mean and two stage VQ */
+    /* 去除均值并进行两级 VQ */
 
     float sum = 0.0;
     for(k=0; k<K; k++)
@@ -284,11 +292,11 @@ void newamp2_model_to_indexes(C2CONST *c2const,
     {
         rate_K_vec_no_mean[k] = rate_K_vec[k] - *mean;        
 	}
-	//NEWAMP2_16K_K+1 because the last vector is not a vector for VQ (and not included in the constant)
-	//but a calculated medium mean value
+	//使用 NEWAMP2_16K_K+1，因为最后一个元素不是用于 VQ 的向量（也不包含在该常量中），
+	//而是计算得到的平均均值
     n2_rate_K_mbest_encode(indexes, rate_K_vec_no_mean, rate_K_vec_no_mean_, NEWAMP2_16K_K+1);
 
-    /* scalar quantise mean (effectively the frame energy) */
+    /* 对标量均值进行量化（等效于帧能量） */
 
     float w[1] = {1.0};
     float se;
@@ -299,8 +307,8 @@ void newamp2_model_to_indexes(C2CONST *c2const,
                           newamp2_energy_cb[0].m, 
                           &se);
 
-    /* scalar quantise Wo.  We steal the smallest Wo index to signal
-       an unvoiced frame */
+    /* 对标量 Wo 进行量化。我们借用最小的 Wo 索引来标志
+       清音帧 */
 
     if (model->voiced) {
         int index = encode_log_Wo(c2const, model->Wo, 6);
@@ -321,17 +329,21 @@ void newamp2_model_to_indexes(C2CONST *c2const,
  }
 
 
-/*---------------------------------------------------------------------------*\
-
-  FUNCTION....: newamp2_indexes_to_rate_K_vec
-  AUTHOR......: Thomas Kurin and Stefan Erhardt
-  INSTITUTE...:	Institute for Electronics Engineering, University of Erlangen-Nuremberg
-  DATE CREATED: July 2018
-
-  newamp2 decoder for amplitudes {Am}.  Given the rate K VQ and energy
-  indexes, outputs rate K vector. Equal to newamp1 but using only one stage VQ.
-
-\*---------------------------------------------------------------------------*/
+/**
+ * @brief newamp2 幅度 {Am} 解码器（索引到速率 K 向量）。
+ *
+ * 给定速率 K 的 VQ 索引和能量索引，输出速率 K 向量。与 newamp1
+ * 相同，但只使用单级 VQ。
+ *
+ * @param[out] rate_K_vec_             输出的速率 K 幅度向量
+ * @param[out] rate_K_vec_no_mean_     输出的去均值速率 K 向量
+ * @param[in]  rate_K_sample_freqs_kHz 速率 K 采样频率（kHz）
+ * @param[in]  K                       速率 K 向量长度
+ * @param[out] mean_                   输出的帧均值
+ * @param[in]  indexes                 量化索引
+ * @param[in]  pf_gain                 后置滤波器增益（dB）
+ * @return void
+ */
 
 void newamp2_indexes_to_rate_K_vec(float  rate_K_vec_[],  
                                    float  rate_K_vec_no_mean_[],
@@ -358,18 +370,21 @@ void newamp2_indexes_to_rate_K_vec(float  rate_K_vec_[],
     }
 }
 
-/*---------------------------------------------------------------------------*\
-
-  FUNCTION....: newamp2_16k_indexes_to_rate_K_vec
-  AUTHOR......: Thomas Kurin and Stefan Erhardt
-  INSTITUTE...:	Institute for Electronics Engineering, University of Erlangen-Nuremberg
-  DATE CREATED: July 2018
-
-  newamp2 decoder for amplitudes {Am}.  Given the rate K VQ and energy
-  indexes, outputs rate K vector. Extends the sample rate by looking up the corresponding
-  higher frequency values with their energy difference to the base energy (=>mean2)
-
-\*---------------------------------------------------------------------------*/
+/**
+ * @brief newamp2 16k 模式幅度 {Am} 解码器（索引到速率 K 向量）。
+ *
+ * 通过查表得到对应的高频分量及其相对基础能量的能量差（=> mean2），
+ * 从而扩展采样率。
+ *
+ * @param[out] rate_K_vec_             输出的速率 K 幅度向量
+ * @param[out] rate_K_vec_no_mean_     输出的去均值速率 K 向量
+ * @param[in]  rate_K_sample_freqs_kHz 速率 K 采样频率（kHz）
+ * @param[in]  K                       速率 K 向量长度
+ * @param[out] mean_                   输出的帧均值
+ * @param[in]  indexes                 量化索引
+ * @param[in]  pf_gain                 后置滤波器增益（dB）
+ * @return void
+ */
 
 void newamp2_16k_indexes_to_rate_K_vec(float  rate_K_vec_[],  
                                    float  rate_K_vec_no_mean_[],
@@ -393,7 +408,7 @@ void newamp2_16k_indexes_to_rate_K_vec(float  rate_K_vec_[],
     *mean_ = newamp2_energy_cb[0].cb[indexes[2]];
     mean2 = *mean_  + codebook1[(K+1)*n1+K] -10;
     
-    //HF ear Protection
+    //高频听感保护
     if(mean2>50){
 		mean2 = 50;
 		}
@@ -403,21 +418,23 @@ void newamp2_16k_indexes_to_rate_K_vec(float  rate_K_vec_[],
 			rate_K_vec_[k] = rate_K_vec_no_mean_[k] + *mean_;
 		}
 		else{
-			//Amplify or Reduce ??
+			//放大还是衰减？？
 			rate_K_vec_[k] = rate_K_vec_no_mean_[k] + mean2;
 			}
     }
 }
-/*---------------------------------------------------------------------------*\
-
-  FUNCTION....: newamp2_interpolate
-  AUTHOR......: Thomas Kurin and Stefan Erhardt
-  INSTITUTE...:	Institute for Electronics Engineering, University of Erlangen-Nuremberg
-  DATE CREATED: July 2018
-
-  Interpolates to the 4 10ms Frames and leaves the forst 2 empty for plosives
-
-\*---------------------------------------------------------------------------*/
+/**
+ * @brief 将速率 K 向量插值到 4 个 10ms 帧。
+ *
+ * 检测到爆破音时，前 2 帧留空（置零）。
+ *
+ * @param[out] interpolated_surface_ 输出的插值幅度曲面（M 帧 x K 维）
+ * @param[in]  left_vec              左端（上一帧）速率 K 向量
+ * @param[in]  right_vec             右端（当前帧）速率 K 向量
+ * @param[in]  K                     速率 K 向量长度
+ * @param[in]  plosive_flag          爆破音标志
+ * @return void
+ */
 
 void newamp2_interpolate(float interpolated_surface_[], float left_vec[], float right_vec[], int K, int plosive_flag)
 {
@@ -425,7 +442,7 @@ void newamp2_interpolate(float interpolated_surface_[], float left_vec[], float 
     int  M = 4;
     float c;
 
-    /* (linearly) interpolate 25Hz amplitude vectors back to 100Hz */
+    /* 将 25Hz 幅度向量（线性）插值回 100Hz */
 
 	if(plosive_flag == 0){
 		for(i=0,c=1.0; i<M; i++,c-=1.0/M) {
@@ -441,7 +458,7 @@ void newamp2_interpolate(float interpolated_surface_[], float left_vec[], float 
 					interpolated_surface_[i*K+k] = 0; 
 				}
 				else{
-					//perhaps add some dB ?
+					//也许该加上几个 dB？
 					interpolated_surface_[i*K+k] = right_vec[k]; 
 				}
 			}
@@ -451,16 +468,27 @@ void newamp2_interpolate(float interpolated_surface_[], float left_vec[], float 
 }
 
 
-/*---------------------------------------------------------------------------*\
-
-  FUNCTION....: newamp2_indexes_to_model
-  AUTHOR......: Thomas Kurin and Stefan Erhardt
-  INSTITUTE...:	Institute for Electronics Engineering, University of Erlangen-Nuremberg
-  DATE CREATED: July 2018
-
-  newamp2 decoder. Chooses whether to decode to 16k mode or to 8k mode
-
-\*---------------------------------------------------------------------------*/
+/**
+ * @brief newamp2 解码器（索引到正弦模型）。
+ *
+ * 根据标志选择按 16k 模式还是 8k 模式解码。
+ *
+ * @param[in]     c2const                 Codec 2 常量结构
+ * @param[out]    model_                  输出的 M 个正弦模型
+ * @param[out]    H                       输出的各帧复数相位谱
+ * @param[out]    interpolated_surface_   输出的插值幅度曲面
+ * @param[in,out] prev_rate_K_vec_        上一帧速率 K 向量（更新为当前帧）
+ * @param[in,out] Wo_left                 上一帧 Wo（更新为当前帧）
+ * @param[in,out] voicing_left            上一帧清浊音（更新为当前帧）
+ * @param[in]     rate_K_sample_freqs_kHz 速率 K 采样频率（kHz）
+ * @param[in]     K                       速率 K 向量长度
+ * @param[in]     fwd_cfg                 正向 FFT 配置
+ * @param[in]     inv_cfg                 逆向 FFT 配置
+ * @param[in]     indexes                 量化索引
+ * @param[in]     pf_gain                 后置滤波器增益（dB）
+ * @param[in]     flag16k                 16k 模式标志，非零时按 16k 解码
+ * @return void
+ */
 
 void newamp2_indexes_to_model(C2CONST *c2const,
                               MODEL  model_[],
@@ -481,7 +509,7 @@ void newamp2_indexes_to_model(C2CONST *c2const,
     int   voicing_right, k;
     int   M = 4;
 
-    /* extract latest rate K vector */
+    /* 提取最新的速率 K 向量 */
 
 	if(flag16k == 0){
 		newamp2_indexes_to_rate_K_vec(rate_K_vec_, 
@@ -502,48 +530,48 @@ void newamp2_indexes_to_model(C2CONST *c2const,
 	}
 
 
-    /* decode latest Wo and voicing and plosive */
+    /* 解码最新的 Wo、清浊音和爆破音 */
 	int plosive_flag = 0;
 	
-	//Voiced with Wo
+	//带 Wo 的浊音帧
     if (indexes[3]>0 && indexes[3]<63) {
         Wo_right = decode_log_Wo(c2const, indexes[3], 6);
         voicing_right = 1;
     }
-    //Unvoiced
+    //清音帧
     else if(indexes[3] == 0){
         Wo_right  = 2.0*M_PI/100.0;
         voicing_right = 0;
     }
-    //indexes[3]=63 (= Plosive) and unvoiced
+    //indexes[3]=63（= 爆破音），按清音处理
     else {
 		Wo_right  = 2.0*M_PI/100.0;
         voicing_right = 0;
         plosive_flag = 1;
 	}
 
-    /* interpolate 25Hz rate K vec back to 100Hz */
+    /* 将 25Hz 速率 K 向量插值回 100Hz */
 
     float *left_vec = prev_rate_K_vec_;
     float *right_vec = rate_K_vec_;
     newamp2_interpolate(interpolated_surface_, left_vec, right_vec, K,plosive_flag);
 
-    /* interpolate 25Hz v and Wo back to 100Hz */
+    /* 将 25Hz 的清浊音和 Wo 插值回 100Hz */
 
     float aWo_[M];
     int avoicing_[M], aL_[M], i;
 
     interp_Wo_v(aWo_, aL_, avoicing_, *Wo_left, Wo_right, *voicing_left, voicing_right);
 
-    /* back to rate L amplitudes, synthesis phase for each frame */
+    /* 转换回速率 L 幅度，并为每一帧合成相位 */
 
     for(i=0; i<M; i++) {
         model_[i].Wo = aWo_[i];
         model_[i].L  = aL_[i];
         model_[i].voiced = avoicing_[i];
-        //Plosive Detected
+        //检测到爆破音
 		if(plosive_flag>0){
-			//First two frames are set to zero	
+			//前 2 帧被置零
 			if (i<2){
 				n2_resample_rate_L(c2const, &model_[i], &interpolated_surface_[K*i], rate_K_sample_freqs_kHz, K,1);
 			}
@@ -551,14 +579,14 @@ void newamp2_indexes_to_model(C2CONST *c2const,
 				n2_resample_rate_L(c2const, &model_[i], &interpolated_surface_[K*i], rate_K_sample_freqs_kHz, K,0);
 			}
 		}
-		//No Plosive, standard resample
+		//无爆破音，按标准方式重采样
 		else{
 			n2_resample_rate_L(c2const, &model_[i], &interpolated_surface_[K*i], rate_K_sample_freqs_kHz, K,0);
 		}
 		determine_phase(c2const, &H[(MAX_AMP+1)*i], &model_[i], NEWAMP2_PHASE_NFFT, fwd_cfg, inv_cfg);
     }
 
-    /* update memories for next time */
+    /* 更新存储器，供下次使用 */
 
     for(k=0; k<K; k++) {
         prev_rate_K_vec_[k] = rate_K_vec_[k];

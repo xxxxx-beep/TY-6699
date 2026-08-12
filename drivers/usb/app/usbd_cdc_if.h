@@ -1,54 +1,46 @@
 /**
   ******************************************************************************
   * @file           : usbd_cdc_if.h
-  * @brief          : Header for usbd_cdc_if file.
+ * @brief          : usbd_cdc_if 文件的头文件。
   ******************************************************************************
   *
-  * Copyright (c) 2017 STMicroelectronics International N.V. 
-  * All rights reserved.
-  *
-  * Redistribution and use in source and binary forms, with or without 
-  * modification, are permitted, provided that the following conditions are met:
-  *
-  * 1. Redistribution of source code must retain the above copyright notice, 
-  *    this list of conditions and the following disclaimer.
-  * 2. Redistributions in binary form must reproduce the above copyright notice,
-  *    this list of conditions and the following disclaimer in the documentation
-  *    and/or other materials provided with the distribution.
-  * 3. Neither the name of STMicroelectronics nor the names of other 
-  *    contributors to this software may be used to endorse or promote products 
-  *    derived from this software without specific written permission.
-  * 4. This software, including modifications and/or derivative works of this 
-  *    software, must execute solely and exclusively on microcontroller or
-  *    microprocessor devices manufactured by or for STMicroelectronics.
-  * 5. Redistribution and use of this software other than as permitted under 
-  *    this license is void and will automatically terminate your rights under 
-  *    this license. 
-  *
-  * THIS SOFTWARE IS PROVIDED BY STMICROELECTRONICS AND CONTRIBUTORS "AS IS" 
-  * AND ANY EXPRESS, IMPLIED OR STATUTORY WARRANTIES, INCLUDING, BUT NOT 
-  * LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY, FITNESS FOR A 
-  * PARTICULAR PURPOSE AND NON-INFRINGEMENT OF THIRD PARTY INTELLECTUAL PROPERTY
-  * RIGHTS ARE DISCLAIMED TO THE FULLEST EXTENT PERMITTED BY LAW. IN NO EVENT 
-  * SHALL STMICROELECTRONICS OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT,
-  * INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
-  * LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, 
-  * OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF 
-  * LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING 
-  * NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE,
-  * EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ * 版权所有 (c) 2017 STMicroelectronics International N.V.
+ * 保留所有权利。
+ *
+ * 在满足以下条件的前提下，允许以源代码和二进制形式再分发和使用（无论是否修改）：
+ *
+ * 1. 源代码的再分发必须保留上述版权声明、
+ *    本条件列表及以下免责声明。
+ * 2. 二进制形式的再分发必须在随分发提供的文档
+ *    和/或其他材料中复制上述版权声明、
+ *    本条件列表及以下免责声明。
+ * 3. 未经书面特别许可，不得使用 STMicroelectronics 的名称或本软件其他
+ *    贡献者的名称来认可或推广由本软件衍生的产品。
+ * 4. 本软件（包括其修改和/或衍生作品）必须且仅能在由 STMicroelectronics
+ *    制造或为其制造的微控制器或微处理器设备上运行。
+ * 5. 超出本许可证允许范围的任何再分发和使用均属无效，
+ *    并将自动终止您在本许可证下的权利。
+ *
+ * 本软件由 STMICROELECTRONICS 及贡献者按"原样"提供，
+ * 在法律允许的最大范围内，明示或暗示或法定的任何担保
+ * （包括但不限于对适销性、特定用途适用性及不侵犯第三方知识产权的
+ * 暗示担保）均被否认。在任何情况下，STMICROELECTRONICS 或贡献者
+ * 均不对任何直接、间接、附带、特殊、惩戒性或后果性损害承担责任
+ * （包括但不限于替代商品或服务的采购；使用、数据或利润的损失；
+ * 或业务中断），无论责任理论为何（合同、严格责任或侵权，
+ * 包括过失或其他情形），即使已被告知存在此类损害的可能性。
   *
   ******************************************************************************
 */
 
-/* Define to prevent recursive inclusion -------------------------------------*/
+/* 防止递归包含的宏定义 -------------------------------------*/
 #ifndef __USBD_CDC_IF_H
 #define __USBD_CDC_IF_H
 
 #ifdef __cplusplus
  extern "C" {
 #endif
-/* Includes ------------------------------------------------------------------*/
+/* 头文件 ------------------------------------------------------------------*/
 #include "usbd_cdc.h"
 /* USER CODE BEGIN INCLUDE */
 /* USER CODE END INCLUDE */
@@ -58,7 +50,7 @@
   */
   
 /** @defgroup USBD_CDC_IF
-  * @brief header 
+ * @brief 头文件 
   * @{
   */ 
 
@@ -114,6 +106,12 @@ extern USBD_CDC_ItfTypeDef  USBD_Interface_fops_FS;
 /** @defgroup USBD_CDC_IF_Exported_FunctionsPrototype
   * @{
   */ 
+/**
+ * @brief  通过 CDC 接口发送数据。
+ * @param  Buf 指向待发送数据缓冲区的指针
+ * @param  Len 要发送的数据长度（字节）
+ * @retval 操作结果：所有操作正常时为 USBD_OK，否则为 USBD_FAIL 或 USBD_BUSY
+ */
 uint8_t CDC_Transmit_FS(uint8_t* Buf, uint16_t Len);
 
 /* USER CODE BEGIN EXPORTED_FUNCTIONS */
@@ -136,4 +134,4 @@ uint8_t CDC_Transmit_FS(uint8_t* Buf, uint16_t Len);
   
 #endif /* __USBD_CDC_IF_H */
 
-/************************ (C) COPYRIGHT STMicroelectronics *****END OF FILE****/
+/************************ 意法半导体 (C) 版权所有 *****文件结束****/

@@ -1,23 +1,32 @@
 /*
-Copyright (c) 2003-2010, Mark Borgerding
+版权所有 (c) 2003-2010, Mark Borgerding
 
-All rights reserved.
+保留所有权利。
 
-Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:
+在满足以下条件的前提下，允许以源代码和二进制形式重新分发和使用本软件（无论是否经过修改）：
 
-    * Redistributions of source code must retain the above copyright notice, this list of conditions and the following disclaimer.
-    * Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following disclaimer in the documentation and/or other materials provided with the distribution.
-    * Neither the author nor the names of any contributors may be used to endorse or promote products derived from this software without specific prior written permission.
+    * 源代码的重新分发必须保留上述版权声明、本条件列表以及以下免责声明。
+    * 二进制形式的重新分发必须在随分发提供的文档和/或其他材料中再现上述版权声明、本条件列表以及以下免责声明。
+    * 未经事先书面许可，不得使用作者或任何贡献者的姓名来背书或推广基于本软件派生的产品。
 
-THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+本软件由版权持有人和贡献者"按原样"提供，不提供任何明示或暗示的担保，包括但不限于对适销性和特定用途适用性的暗示担保。在任何情况下，版权所有者或贡献者均不对任何直接、间接、附带、特殊、惩戒性或后果性损害（包括但不限于替代商品或服务的采购、使用损失、数据损失或利润损失或业务中断）承担责任，无论该等损害是否基于任何责任理论，无论是合同责任、严格责任还是侵权责任（包括过失或其他），即使已被告知此类损害的可能性。
 */
 
 
 #include "_kiss_fft_guts.h"
-/* The guts header contains all the multiplication and addition macros that are defined for
- fixed or floating point complex numbers.  It also delares the kf_ internal functions.
+/* guts 头文件包含为定点或浮点复数定义的所有乘法和加法宏。
+ 它还声明了 kf_ 开头的内部函数。
  */
 
+/**
+ *  @brief 执行基 2 蝶形运算。
+ *
+ *  @param Fout    输出缓冲区
+ *  @param fstride 旋转因子的步长
+ *  @param st      FFT 配置句柄
+ *  @param m       蝶形运算的组数
+ *  @return void
+ */
 static void kf_bfly2(
         kiss_fft_cpx * Fout,
         const size_t fstride,
@@ -41,6 +50,15 @@ static void kf_bfly2(
     }while (--m);
 }
 
+/**
+ *  @brief 执行基 4 蝶形运算。
+ *
+ *  @param Fout    输出缓冲区
+ *  @param fstride 旋转因子的步长
+ *  @param st      FFT 配置句柄
+ *  @param m       蝶形运算的组数
+ *  @return void
+ */
 static void kf_bfly4(
         kiss_fft_cpx * Fout,
         const size_t fstride,
@@ -89,6 +107,15 @@ static void kf_bfly4(
     }while(--k);
 }
 
+/**
+ *  @brief 执行基 3 蝶形运算。
+ *
+ *  @param Fout    输出缓冲区
+ *  @param fstride 旋转因子的步长
+ *  @param st      FFT 配置句柄
+ *  @param m       蝶形运算的组数
+ *  @return void
+ */
 static void kf_bfly3(
          kiss_fft_cpx * Fout,
          const size_t fstride,
@@ -133,6 +160,15 @@ static void kf_bfly3(
      }while(--k);
 }
 
+/**
+ *  @brief 执行基 5 蝶形运算。
+ *
+ *  @param Fout    输出缓冲区
+ *  @param fstride 旋转因子的步长
+ *  @param st      FFT 配置句柄
+ *  @param m       蝶形运算的组数
+ *  @return void
+ */
 static void kf_bfly5(
         kiss_fft_cpx * Fout,
         const size_t fstride,
@@ -194,7 +230,16 @@ static void kf_bfly5(
     }
 }
 
-/* perform the butterfly for one stage of a mixed radix FFT */
+/**
+ *  @brief 对混合基 FFT 的某一级执行蝶形运算。
+ *
+ *  @param Fout    输出缓冲区
+ *  @param fstride 旋转因子的步长
+ *  @param st      FFT 配置句柄
+ *  @param m       蝶形运算的组数
+ *  @param p       本级的基数（分解因子）
+ *  @return void
+ */
 static void kf_bfly_generic(
         kiss_fft_cpx * Fout,
         const size_t fstride,
@@ -234,6 +279,17 @@ static void kf_bfly_generic(
     KISS_FFT_TMP_FREE(scratch);
 }
 
+/**
+ *  @brief FFT 递归工作函数：按分解因子递归计算子 DFT 并合并。
+ *
+ *  @param Fout       输出缓冲区
+ *  @param f          输入缓冲区
+ *  @param fstride    旋转因子的步长
+ *  @param in_stride  输入采样的步长
+ *  @param factors    分解因子表（基数 p 与子长度 m 交替存放）
+ *  @param st         FFT 配置句柄
+ *  @return void
+ */
 static
 void kf_work(
         kiss_fft_cpx * Fout,
@@ -245,22 +301,21 @@ void kf_work(
         )
 {
     kiss_fft_cpx * Fout_beg=Fout;
-    const int p=*factors++; /* the radix  */
-    const int m=*factors++; /* stage's fft length/p */
+    const int p=*factors++; /* 基数 */
+    const int m=*factors++; /* 本级的 FFT 长度/p */
     const kiss_fft_cpx * Fout_end = Fout + p*m;
 
 #ifdef _OPENMP
-    // use openmp extensions at the
-    // top-level (not recursive)
+    // 在顶层（而非递归层）使用 openmp 扩展
     if (fstride==1 && p<=5)
     {
         int k;
 
-        // execute the p different work units in different threads
+        // 在不同的线程中执行 p 个不同的工作单元
 #       pragma omp parallel for
         for (k=0;k<p;++k)
             kf_work( Fout +k*m, f+ fstride*in_stride*k,fstride*p,in_stride,factors,st);
-        // all threads have joined by this point
+        // 执行到这里时所有线程均已汇合
 
         switch (p) {
             case 2: kf_bfly2(Fout,fstride,st,m); break;
@@ -280,10 +335,10 @@ void kf_work(
         }while(++Fout != Fout_end );
     }else{
         do{
-            // recursive call:
-            // DFT of size m*p performed by doing
-            // p instances of smaller DFTs of size m,
-            // each one takes a decimated version of the input
+            // 递归调用：
+            // 通过执行 p 个长度为 m 的较小 DFT
+            // 来完成长度为 m*p 的 DFT，
+            // 每个小 DFT 处理输入的一个抽取版本
             kf_work( Fout , f, fstride*p, in_stride, factors,st);
             f += fstride*in_stride;
         }while( (Fout += m) != Fout_end );
@@ -291,7 +346,7 @@ void kf_work(
 
     Fout=Fout_beg;
 
-    // recombine the p smaller DFTs
+    // 合并 p 个较小的 DFT
     switch (p) {
         case 2: kf_bfly2(Fout,fstride,st,m); break;
         case 3: kf_bfly3(Fout,fstride,st,m); break;
@@ -301,10 +356,16 @@ void kf_work(
     }
 }
 
-/*  facbuf is populated by p1,m1,p2,m2, ...
-    where
-    p[i] * m[i] = m[i-1]
-    m0 = n                  */
+/**
+ *  @brief 将 FFT 长度分解为基数序列并填入因子缓冲区。
+ *
+ *  facbuf 按 p1,m1,p2,m2, ... 的顺序填充，
+ *  其中 p[i] * m[i] = m[i-1]，m0 = n。
+ *
+ *  @param n      FFT 长度
+ *  @param facbuf 因子缓冲区，按基数 p 与子长度 m 交替存放
+ *  @return void
+ */
 static
 void kf_factor(int n,int * facbuf)
 {
@@ -312,7 +373,7 @@ void kf_factor(int n,int * facbuf)
     double floor_sqrt;
     floor_sqrt = floorf( sqrtf((double)n) );
 
-    /*factor out powers of 4, powers of 2, then any remaining primes */
+    /* 先分解出 4 的幂次，再分解出 2 的幂次，然后分解剩余的其他质因子 */
     do {
         while (n % p) {
             switch (p) {
@@ -321,7 +382,7 @@ void kf_factor(int n,int * facbuf)
                 default: p += 2; break;
             }
             if (p > floor_sqrt)
-                p = n;          /* no more factors, skip to end */
+                p = n;          /* 没有更多因子了，跳到末尾 */
         }
         n /= p;
         *facbuf++ = p;
@@ -329,18 +390,23 @@ void kf_factor(int n,int * facbuf)
     } while (n > 1);
 }
 
-/*
+/**
+ *  @brief 供用户调用的函数，用于分配 FFT 所需的全部存储空间。
  *
- * User-callable function to allocate all necessary storage space for the fft.
+ *  返回值是一块用 malloc 分配的连续内存。因此，
+ *  可以用 free() 释放，而不必使用 kiss_fft 专用的释放函数。
  *
- * The return value is a contiguous block of memory, allocated with malloc.  As such,
- * It can be freed with free(), rather than a kiss_fft-specific function.
- * */
+ *  @param nfft        FFT 的长度（点数）
+ *  @param inverse_fft 非零表示初始化 IFFT（逆变换），0 表示 FFT（正向变换）
+ *  @param mem         用户提供的缓冲区指针，可为 NULL（此时使用 malloc 分配）
+ *  @param lenmem      指向缓冲区大小的指针，可为 NULL
+ *  @return 成功时返回配置句柄 kiss_fft_cfg，失败时返回 NULL
+ */
 kiss_fft_cfg kiss_fft_alloc(int nfft,int inverse_fft,void * mem,size_t * lenmem )
 {
     kiss_fft_cfg st=NULL;
     size_t memneeded = sizeof(struct kiss_fft_state)
-        + sizeof(kiss_fft_cpx)*(nfft-1); /* twiddle factors*/
+        + sizeof(kiss_fft_cpx)*(nfft-1); /* 旋转因子 */
 
     if ( lenmem==NULL ) {
         st = ( kiss_fft_cfg)KISS_FFT_MALLOC( memneeded );
@@ -368,11 +434,20 @@ kiss_fft_cfg kiss_fft_alloc(int nfft,int inverse_fft,void * mem,size_t * lenmem 
 }
 
 
+/**
+ *  @brief 对复数输入缓冲区执行带步长的 FFT。
+ *
+ *  @param st        FFT 配置句柄
+ *  @param fin       输入复数缓冲区
+ *  @param fout      输出复数缓冲区
+ *  @param in_stride 输入采样的步长
+ *  @return void
+ */
 void kiss_fft_stride(kiss_fft_cfg st,const kiss_fft_cpx *fin,kiss_fft_cpx *fout,int in_stride)
 {
     if (fin == fout) {
-        //NOTE: this is not really an in-place FFT algorithm.
-        //It just performs an out-of-place FFT into a temp buffer
+        // 注意：这并非真正的原位 FFT 算法，
+        // 它只是先向临时缓冲区执行一次异位 FFT，再复制回去
         kiss_fft_cpx * tmpbuf = (kiss_fft_cpx*)KISS_FFT_TMP_ALLOC( sizeof(kiss_fft_cpx)*st->nfft);
         kf_work(tmpbuf,fin,1,in_stride, st->factors,st);
         memcpy(fout,tmpbuf,sizeof(kiss_fft_cpx)*st->nfft);
@@ -382,17 +457,36 @@ void kiss_fft_stride(kiss_fft_cfg st,const kiss_fft_cpx *fin,kiss_fft_cpx *fout,
     }
 }
 
+/**
+ *  @brief 对复数输入缓冲区执行 FFT。
+ *
+ *  @param cfg  kiss_fft_alloc 返回的配置句柄
+ *  @param fin  输入复数缓冲区，包含 nfft 个复数采样
+ *  @param fout 输出复数缓冲区，包含 nfft 个复数采样
+ *  @return void
+ */
 void kiss_fft(kiss_fft_cfg cfg,const kiss_fft_cpx *fin,kiss_fft_cpx *fout)
 {
     kiss_fft_stride(cfg,fin,fout,1);
 }
 
 
+/**
+ *  @brief 清理内部管理的内存（当前无需任何操作）。
+ *
+ *  @return void
+ */
 void kiss_fft_cleanup(void)
 {
-    // nothing needed any more
+    // 现在已经不需要做任何事情了
 }
 
+/**
+ *  @brief 返回满足 k>=n 且 k 只包含"快速"因子（2、3、5）的最小整数 k。
+ *
+ *  @param n 起始长度
+ *  @return 大于等于 n 且可完全被 2、3、5 整除的最小长度
+ */
 int kiss_fft_next_fast_size(int n)
 {
     while(1) {
@@ -401,7 +495,7 @@ int kiss_fft_next_fast_size(int n)
         while ( (m%3) == 0 ) m/=3;
         while ( (m%5) == 0 ) m/=5;
         if (m<=1)
-            break; /* n is completely factorable by twos, threes, and fives */
+            break; /* n 可以完全被 2、3、5 分解 */
         n++;
     }
     return n;

@@ -4,30 +4,34 @@
   AUTHOR......: David Rowe
   DATE CREATED: 13/09/09
 
-  Postfilter header file.
+  后置滤波器头文件。
 
 \*---------------------------------------------------------------------------*/
 
 /*
   Copyright (C) 2009 David Rowe
 
-  All rights reserved.
+  保留所有权利。
 
-  This program is free software; you can redistribute it and/or modify
-  it under the terms of the GNU Lesser General Public License version 2.1, as
-  published by the Free Software Foundation.  This program is
-  distributed in the hope that it will be useful, but WITHOUT ANY
-  WARRANTY; without even the implied warranty of MERCHANTABILITY or
-  FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public
-  License for more details.
+  本程序是自由软件；您可以按照自由软件基金会发布的 GNU 宽通用
+  公共许可证 2.1 版的条款重新分发和/或修改本程序。本程序的发布
+  是希望它会有用，但不作任何担保；甚至不隐含对适销性或特定用途
+  适用性的担保。详情请参阅 GNU 通用公共许可证。
 
-  You should have received a copy of the GNU Lesser General Public License
-  along with this program; if not, see <http://www.gnu.org/licenses/>.
+  您应当随本程序收到一份 GNU 宽通用公共许可证的副本；
+  如果没有，请见 <http://www.gnu.org/licenses/>。
 */
 
 #ifndef __POSTFILTER__
 #define __POSTFILTER__
 
+/**
+ *  @brief 后置滤波器：抑制背景噪声对清音段语音合成质量的影响。
+ *
+ *  @param model   正弦模型参数（谐波幅度与相位，相位可能被随机化）
+ *  @param bg_est  背景噪声平均电平的估计值（函数内部更新）
+ *  @return void
+ */
 void postfilter(MODEL *model, float *bg_est);
 
 #endif

@@ -1,13 +1,13 @@
-/* THIS IS A GENERATED FILE. Edit generate_codebook.c and its input */
+/* 这是一个自动生成的文件。请修改 generate_codebook.c 及其输入文件以重新生成 */
 
 /*
- * This intermediary file and the files that used to create it are under 
- * The LGPL. See the file COPYING.
+ * 本中间文件以及用于生成它的文件均遵循
+ * LGPL 许可协议。详见 COPYING 文件。
  */
 
 #include "defines.h"
 
-  /* /home/danilo/MCHF/my-sw/codec2-dev/src/codebook/lsp1.txt */
+  /* 码本来源: /home/danilo/MCHF/my-sw/codec2-dev/src/codebook/lsp1.txt */
 static const float codes0[] = {
   225,
   250,
@@ -26,7 +26,7 @@ static const float codes0[] = {
   575,
   600
 };
-  /* /home/danilo/MCHF/my-sw/codec2-dev/src/codebook/lsp2.txt */
+  /* 码本来源: /home/danilo/MCHF/my-sw/codec2-dev/src/codebook/lsp2.txt */
 static const float codes1[] = {
   325,
   350,
@@ -45,7 +45,7 @@ static const float codes1[] = {
   675,
   700
 };
-  /* /home/danilo/MCHF/my-sw/codec2-dev/src/codebook/lsp3.txt */
+  /* 码本来源: /home/danilo/MCHF/my-sw/codec2-dev/src/codebook/lsp3.txt */
 static const float codes2[] = {
   500,
   550,
@@ -64,7 +64,7 @@ static const float codes2[] = {
   1200,
   1250
 };
-  /* /home/danilo/MCHF/my-sw/codec2-dev/src/codebook/lsp4.txt */
+  /* 码本来源: /home/danilo/MCHF/my-sw/codec2-dev/src/codebook/lsp4.txt */
 static const float codes3[] = {
   700,
   800,
@@ -83,7 +83,7 @@ static const float codes3[] = {
   2100,
   2200
 };
-  /* /home/danilo/MCHF/my-sw/codec2-dev/src/codebook/lsp5.txt */
+  /* 码本来源: /home/danilo/MCHF/my-sw/codec2-dev/src/codebook/lsp5.txt */
 static const float codes4[] = {
   950,
   1050,
@@ -102,7 +102,7 @@ static const float codes4[] = {
   2350,
   2450
 };
-  /* /home/danilo/MCHF/my-sw/codec2-dev/src/codebook/lsp6.txt */
+  /* 码本来源: /home/danilo/MCHF/my-sw/codec2-dev/src/codebook/lsp6.txt */
 static const float codes5[] = {
   1100,
   1200,
@@ -121,7 +121,7 @@ static const float codes5[] = {
   2500,
   2600
 };
-  /* /home/danilo/MCHF/my-sw/codec2-dev/src/codebook/lsp7.txt */
+  /* 码本来源: /home/danilo/MCHF/my-sw/codec2-dev/src/codebook/lsp7.txt */
 static const float codes6[] = {
   1500,
   1600,
@@ -140,7 +140,7 @@ static const float codes6[] = {
   2900,
   3000
 };
-  /* /home/danilo/MCHF/my-sw/codec2-dev/src/codebook/lsp8.txt */
+  /* 码本来源: /home/danilo/MCHF/my-sw/codec2-dev/src/codebook/lsp8.txt */
 static const float codes7[] = {
   2300,
   2400,
@@ -151,7 +151,7 @@ static const float codes7[] = {
   2900,
   3000
 };
-  /* /home/danilo/MCHF/my-sw/codec2-dev/src/codebook/lsp9.txt */
+  /* 码本来源: /home/danilo/MCHF/my-sw/codec2-dev/src/codebook/lsp9.txt */
 static const float codes8[] = {
   2500,
   2600,
@@ -162,7 +162,7 @@ static const float codes8[] = {
   3100,
   3200
 };
-  /* /home/danilo/MCHF/my-sw/codec2-dev/src/codebook/lsp10.txt */
+  /* 码本来源: /home/danilo/MCHF/my-sw/codec2-dev/src/codebook/lsp10.txt */
 static const float codes9[] = {
   2900,
   3100,
@@ -171,70 +171,70 @@ static const float codes9[] = {
 };
 
 const struct lsp_codebook lsp_cb[] = {
-  /* /home/danilo/MCHF/my-sw/codec2-dev/src/codebook/lsp1.txt */
+  /* 码本来源: /home/danilo/MCHF/my-sw/codec2-dev/src/codebook/lsp1.txt */
   {
     1,
     4,
     16,
     codes0
   },
-  /* /home/danilo/MCHF/my-sw/codec2-dev/src/codebook/lsp2.txt */
+  /* 码本来源: /home/danilo/MCHF/my-sw/codec2-dev/src/codebook/lsp2.txt */
   {
     1,
     4,
     16,
     codes1
   },
-  /* /home/danilo/MCHF/my-sw/codec2-dev/src/codebook/lsp3.txt */
+  /* 码本来源: /home/danilo/MCHF/my-sw/codec2-dev/src/codebook/lsp3.txt */
   {
     1,
     4,
     16,
     codes2
   },
-  /* /home/danilo/MCHF/my-sw/codec2-dev/src/codebook/lsp4.txt */
+  /* 码本来源: /home/danilo/MCHF/my-sw/codec2-dev/src/codebook/lsp4.txt */
   {
     1,
     4,
     16,
     codes3
   },
-  /* /home/danilo/MCHF/my-sw/codec2-dev/src/codebook/lsp5.txt */
+  /* 码本来源: /home/danilo/MCHF/my-sw/codec2-dev/src/codebook/lsp5.txt */
   {
     1,
     4,
     16,
     codes4
   },
-  /* /home/danilo/MCHF/my-sw/codec2-dev/src/codebook/lsp6.txt */
+  /* 码本来源: /home/danilo/MCHF/my-sw/codec2-dev/src/codebook/lsp6.txt */
   {
     1,
     4,
     16,
     codes5
   },
-  /* /home/danilo/MCHF/my-sw/codec2-dev/src/codebook/lsp7.txt */
+  /* 码本来源: /home/danilo/MCHF/my-sw/codec2-dev/src/codebook/lsp7.txt */
   {
     1,
     4,
     16,
     codes6
   },
-  /* /home/danilo/MCHF/my-sw/codec2-dev/src/codebook/lsp8.txt */
+  /* 码本来源: /home/danilo/MCHF/my-sw/codec2-dev/src/codebook/lsp8.txt */
   {
     1,
     3,
     8,
     codes7
   },
-  /* /home/danilo/MCHF/my-sw/codec2-dev/src/codebook/lsp9.txt */
+  /* 码本来源: /home/danilo/MCHF/my-sw/codec2-dev/src/codebook/lsp9.txt */
   {
     1,
     3,
     8,
     codes8
   },
-  /* /home/danilo/MCHF/my-sw/codec2-dev/src/codebook/lsp10.txt */
+  /* 码本来源: /home/danilo/MCHF/my-sw/codec2-dev/src/codebook/lsp10.txt */
   {
     1,
     2,

@@ -1,12 +1,12 @@
 /*  -*-  mode: c; tab-width: 4; indent-tabs-mode: t; c-basic-offset: 4; coding: utf-8  -*-  */
 /************************************************************************************
 **                                                                                 **
-**                               mcHF QRP Transceiver                              **
+**                               mcHF QRP 收发器                                   **
 **                             K Atanassov - M0NKA 2014                            **
 **                                                                                 **
 **---------------------------------------------------------------------------------**
 **                                                                                 **
-**  Licence:		GNU GPLv3                                                      **
+**  许可证:		GNU GPLv3                                                      **
 ************************************************************************************/
 #include "uhsdr_board.h"
 #include "uhsdr_rtc.h"
@@ -27,17 +27,20 @@
 
 #include "rtc.h"
 
-/* Private macros */
-/* Internal status registers for RTC */
+/* 私有宏 */
+/* RTC 的内部状态寄存器 */
 #define RTC_PRESENCE_REG                   RTC_BKP_DR1
-// previously we used DR0 which is also used by the HAL Layer, so we move to DR1
+// 之前我们使用的 DR0 也被 HAL 层使用,因此我们改用 DR1
 
-#define RTC_PRESENCE_INIT_VAL              0x0001       // if we find this value after power on, we assume battery is available
-#define RTC_PRESENCE_OK_VAL                0x0002       // then we set this value to rembember a clock is present
-//#define RTC_PRESENCE_ACK_VAL               0x0003       // if we find this value after power on, we assume user enabled RTC
-//#define RTC_PRESENCE_NACK_VAL              0x0004       // if we find this value after power on, we assume user decided against using RTC
+#define RTC_PRESENCE_INIT_VAL              0x0001       // 如果上电后发现此值,我们假设存在电池
+#define RTC_PRESENCE_OK_VAL                0x0002       // 然后我们写入此值以记住时钟存在
+//#define RTC_PRESENCE_ACK_VAL               0x0003       // 如果上电后发现此值,我们假设用户已启用 RTC
+//#define RTC_PRESENCE_NACK_VAL              0x0004       // 如果上电后发现此值,我们假设用户决定不使用 RTC
 #ifdef USE_RTC_LSE
 
+/**
+ * @brief 配置 LSE 低速外部晶振作为 RTC 时钟源
+ */
 static void RTC_LSE_Config() {
 
     RCC_OscInitTypeDef RCC_OscInitStruct;
@@ -63,10 +66,16 @@ static void RTC_LSE_Config() {
 
 }
 
+/**
+ * @brief 强制复位备份域,完整复位 RTC
+ */
 void Rtc_FullReset() {
     __HAL_RCC_BACKUPRESET_FORCE();
 }
 #if 0
+/**
+ * @brief 配置 LSI 低速内部振荡器作为 RTC 时钟源
+ */
 static void RTC_LSI_Config() {
 
     RCC_OscInitTypeDef RCC_OscInitStruct;
@@ -92,16 +101,20 @@ static void RTC_LSI_Config() {
 }
 #endif
 
+/**
+ * @brief RTC 启动的内部实现
+ * @param doClock true 时启动 LSE 时钟振荡器
+ */
 static void Rtc_StartInternal(bool doClock)
 {
 
 
     if (doClock)
     {
-        // ok, there is a battery, so let us now start the oscillator
+        // 好的,存在电池,那么现在让我们启动振荡器
         RTC_LSE_Config();
     }
-    // very first start of rtc
+    // 首次启动 RTC
     hrtc.Instance = RTC;
     hrtc.Init.HourFormat = RTC_HOURFORMAT_24;
     hrtc.Init.AsynchPrediv = 127;
@@ -114,18 +127,25 @@ static void Rtc_StartInternal(bool doClock)
 }
 
 
+/**
+ * @brief 启动 RTC(同时启动 LSE 时钟)
+ */
 void Rtc_Start()
 {
     Rtc_StartInternal(true);
 }
 
 #endif
+/**
+ * @brief 判断 RTC 是否已启用
+ * @return RTC 已启用返回 true,否则返回 false
+ */
 bool Rtc_isEnabled()
 {
     bool retval = false;
 #ifdef USE_RTC_LSE
 
-    // FIXME: H7 Port
+    // FIXME: H7 移植
 #ifndef STM32H7
     __HAL_RCC_PWR_CLK_ENABLE();
 #else
@@ -138,16 +158,16 @@ bool Rtc_isEnabled()
 
     if (__HAL_RCC_GET_FLAG(RCC_FLAG_LSERDY) != RESET)
     {
-        // we detected most likely a running RTC or a system capable of running an RTC since the external oscillator is running;
+        // 由于外部振荡器正在运行,我们很可能检测到了正在运行的 RTC 或能够运行 RTC 的系统;
         retval = true;
     }
 
     switch(HAL_RTCEx_BKUPRead(&hrtc,RTC_PRESENCE_REG))
     {
     case 0:
-        // 0 -> cleared backup ram -> no battery or reset
-        // if we find the RTC_PRESENCE_INIT_VAL in the backup register next time we boot
-        // we know there is a battery present.
+        // 0 -> 备份 RAM 已清除 -> 无电池或已复位
+        // 如果下次启动时我们在备份寄存器中找到 RTC_PRESENCE_INIT_VAL
+        // 我们就知道存在电池。
         HAL_RTCEx_BKUPWrite(&hrtc,RTC_PRESENCE_REG,RTC_PRESENCE_INIT_VAL);
         break;
     case RTC_PRESENCE_OK_VAL:
@@ -158,13 +178,18 @@ bool Rtc_isEnabled()
         ts.vbat_present = true;
         break;
     default:
-        // TODO: Anything else is a problem, since who wrote a different value? Not this code!
+        // TODO: 其他任何值都是问题,因为是谁写入了不同的值?肯定不是这段代码!
         break;
     }
 #endif
     return retval;
 }
 
+/**
+ * @brief 设置 RTC 的平滑校准值
+ * @param ppm 校准值,单位为 ppm,范围 RTC_CALIB_PPM_MIN 到 RTC_CALIB_PPM_MAX
+ * @return 设置成功返回 true,超出范围返回 false
+ */
 bool Rtc_SetPpm(int16_t ppm)
 {
     bool retval = false;
@@ -173,7 +198,7 @@ bool Rtc_SetPpm(int16_t ppm)
         uint32_t calm;
         uint32_t calp;
         float64_t ppm2pulses = rint((float64_t)ppm * 1.048576); //  = (32 * 32768) / 1000.0000
-        if (ppm2pulses <= 0.0) // important, we must make sure to not set calp if 0ppm
+        if (ppm2pulses <= 0.0) // 注意,0ppm 时我们必须确保不设置 calp
         {
             calm = - ppm2pulses;
             calp = RTC_SMOOTHCALIB_PLUSPULSES_RESET;
@@ -195,24 +220,24 @@ bool Rtc_SetPpm(int16_t ppm)
 }
 
 /**
-  * @brief  Gets RTC current time. THIS A replacement for the not working HAL_RTC_GetTime() function/
-  * @param  hrtc: pointer to a RTC_HandleTypeDef structure that contains
-  *                the configuration information for RTC.
-  * @param  sTime: Pointer to Time structure
-  * @param  Format: Specifies the format of the entered parameters.
-  *          This parameter can be one of the following values:
-  *            @arg RTC_FORMAT_BIN: Binary data format
-  *            @arg RTC_FORMAT_BCD: BCD data format
-  * @note  You cannot use SubSeconds etc since these are not read due to an apparent bug in some STM32F407 silicon.
-  *        On my STM32F407 reading the SSR will for sure stop the RTC shadow registers and cause also other troubles.
-  *        Probably different hardware does not have this problem but we don't need subseconds anyway.
-  * @note You must call HAL_RTC_GetDate() after HAL_RTC_GetTime() to unlock the values
-  *        in the higher-order calendar shadow registers to ensure consistency between the time and date values.
-  *        Reading RTC current time locks the values in calendar shadow registers until current date is read.
-  * @retval HAL status
+  * @brief 获取 RTC 当前时间。这是对无法工作的 HAL_RTC_GetTime() 函数的替代/
+  * @param hrtc: 指向 RTC_HandleTypeDef 结构体的指针,其中包含
+  *                RTC 的配置信息。
+  * @param sTime: 指向时间结构体的指针
+  * @param Format: 指定输入参数的格式。
+  *          此参数可为以下值之一:
+  *            @arg RTC_FORMAT_BIN: 二进制数据格式
+  *            @arg RTC_FORMAT_BCD: BCD 数据格式
+  * @note 由于某些 STM32F407 芯片明显存在缺陷,SubSeconds 等无法使用,因此不会被读取。
+  *        在我的 STM32F407 上读取 SSR 肯定会停止 RTC 影子寄存器,并引发其他问题。
+  *        可能不同的硬件没有这个问题,但我们本来也不需要亚秒。
+  * @note 在 HAL_RTC_GetTime() 之后必须调用 HAL_RTC_GetDate() 来解锁
+  *        高阶日历影子寄存器中的值,以确保时间与日期值之间的一致性。
+  *        读取 RTC 当前时间会锁定日历影子寄存器中的值,直到读取当前日期为止。
+  * @retval HAL 状态
   */
 
-// we need this to keep the compiler happy and keep the read of the DR
+// 我们需要这个变量让编译器满意并保留对 DR 的读取
 static volatile uint32_t dr_dummy ;
 
 void Rtc_GetTime(RTC_HandleTypeDef *hrtc, RTC_TimeTypeDef *sTime, uint32_t Format)
@@ -220,33 +245,33 @@ void Rtc_GetTime(RTC_HandleTypeDef *hrtc, RTC_TimeTypeDef *sTime, uint32_t Forma
   uint32_t tmpreg = 0U;
 
 
-  /* Check the parameters */
+  /* 检查参数 */
   assert_param(IS_RTC_FORMAT(Format));
 
-  /* Get subseconds structure field from the corresponding register */
-  // See above:
+  /* 从对应寄存器获取亚秒结构体字段 */
+  // 见上文:
   sTime->SubSeconds = (uint32_t)(hrtc->Instance->SSR);
   //sTime->SubSeconds = 0;
 
-  /* Get SecondFraction structure field from the corresponding register field*/
+  /* 从对应寄存器字段获取 SecondFraction 结构体字段*/
   sTime->SecondFraction = (uint32_t)(hrtc->Instance->PRER & RTC_PRER_PREDIV_S);
   // sTime->SecondFraction = 0;
 
-  /* Get the TR register */
+  /* 获取 TR 寄存器 */
   tmpreg = (uint32_t)(hrtc->Instance->TR & RTC_TR_RESERVED_MASK);
 
   dr_dummy = (uint32_t)hrtc->Instance->DR;
 
-  /* Fill the structure fields with the read parameters */
+  /* 用读取的参数填充结构体字段 */
   sTime->Hours = (uint8_t)((tmpreg & (RTC_TR_HT | RTC_TR_HU)) >> 16U);
   sTime->Minutes = (uint8_t)((tmpreg & (RTC_TR_MNT | RTC_TR_MNU)) >>8U);
   sTime->Seconds = (uint8_t)(tmpreg & (RTC_TR_ST | RTC_TR_SU));
   sTime->TimeFormat = (uint8_t)((tmpreg & (RTC_TR_PM)) >> 16U);
 
-  /* Check the input parameters format */
+  /* 检查输入参数的格式 */
   if(Format == RTC_FORMAT_BIN)
   {
-    /* Convert the time structure parameters to Binary format */
+    /* 将时间结构体参数转换为二进制格式 */
     sTime->Hours = (uint8_t)RTC_Bcd2ToByte(sTime->Hours);
     sTime->Minutes = (uint8_t)RTC_Bcd2ToByte(sTime->Minutes);
     sTime->Seconds = (uint8_t)RTC_Bcd2ToByte(sTime->Seconds);

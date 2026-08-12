@@ -4,28 +4,27 @@
   * @author  MCD Application Team
   * @version V3.2.2
   * @date    07-July-2015
-  * @brief   This file contains all the prototypes for the usbh_hid_keybd.c
+  * @brief   本文件包含 usbh_hid_keybd.c 的所有函数原型
   ******************************************************************************
   * @attention
   *
   * <h2><center>&copy; COPYRIGHT 2015 STMicroelectronics</center></h2>
   *
-  * Licensed under MCD-ST Liberty SW License Agreement V2, (the "License");
-  * You may not use this file except in compliance with the License.
-  * You may obtain a copy of the License at:
+  * 根据 MCD-ST Liberty 软件许可协议 V2("许可")授权使用;
+  * 除非遵守本许可,否则您不得使用本文件。
+  * 您可以在以下地址获取本许可副本:
   *
   *        http://www.st.com/software_license_agreement_liberty_v2
   *
-  * Unless required by applicable law or agreed to in writing, software 
-  * distributed under the License is distributed on an "AS IS" BASIS, 
-  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-  * See the License for the specific language governing permissions and
-  * limitations under the License.
+  * 除非适用法律要求或经书面同意,根据本许可分发的软件
+  * 按"原样"分发,不附带任何明示或暗示的担保或条件。
+  * 有关本许可下的具体权限与限制,
+  * 请参见本许可。
   *
   ******************************************************************************
   */
 
-/* Define to prevent recursive -----------------------------------------------*/
+/* 防止递归包含的定义 -----------------------------------------------*/
 #ifndef __USBH_HID_KEYBD_H
 #define __USBH_HID_KEYBD_H
 
@@ -33,7 +32,7 @@
  extern "C" {
 #endif
 
-/* Includes ------------------------------------------------------------------*/
+/* 头文件包含 ------------------------------------------------------------------*/
 #include "usbh_hid.h"
 #include "usbh_hid_keybd.h"
 
@@ -50,7 +49,7 @@
   */
   
 /** @defgroup USBH_HID_KEYBD
-  * @brief This file is the Header file for usbh_hid_keybd.c
+  * @brief 本文件是 usbh_hid_keybd.c 的头文件
   * @{
   */ 
 
@@ -293,8 +292,27 @@ typedef struct
 } 
 HID_KEYBD_Info_TypeDef;
 
+/**
+ * @brief  USBH_HID_KeybdInit
+ *         初始化 HID 键盘。
+ * @param  phost: 主机句柄
+ * @return USBH 状态
+ */
 USBH_StatusTypeDef USBH_HID_KeybdInit(USBH_HandleTypeDef *phost);
+/**
+ * @brief  USBH_HID_GetKeybdInfo
+ *         返回键盘信息。
+ * @param  phost: 主机句柄
+ * @return 键盘信息结构体指针,解码失败时返回 NULL
+ */
 HID_KEYBD_Info_TypeDef *USBH_HID_GetKeybdInfo(USBH_HandleTypeDef *phost);
+/**
+ * @brief  USBH_HID_GetASCIICode
+ *         将键盘数据解码为 ASCII 字符。
+ * @param  info: 键盘信息结构体指针
+ * @param  idx: 按键数组索引
+ * @return ASCII 码
+ */
 uint8_t USBH_HID_GetASCIICode(HID_KEYBD_Info_TypeDef *info, uint32_t idx);
 
 /**

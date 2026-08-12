@@ -1,25 +1,25 @@
 /*  -*-  mode: c; tab-width: 4; indent-tabs-mode: t; c-basic-offset: 4; coding: utf-8  -*-  */
 /************************************************************************************
 **                                                                                 **
-**                               mcHF QRP Transceiver                              **
+**                               mcHF QRP 收发信机                                 **
 **                             K Atanassov - M0NKA 2014                            **
 **                                                                                 **
 **---------------------------------------------------------------------------------**
 **                                                                                 **
-**  File name:                                                                     **
-**  Description:                                                                   **
-**  Last Modified:                                                                 **
-**  Licence:		GNU GPLv3                                                      **
+**  文件名:                                                                         **
+**  描述:                                                                          **
+**  最后修改:                                                                       **
+**  许可证:		GNU GPLv3                                                      **
 ************************************************************************************/
 
 #include "filters.h"
 //
-// alternative filter designed with MATLAB fdatools by DD4WH 2016-02-18
-// 24k sampling rate, Lattice ARMA structure
-// 8th order IIR Elliptic lowpass LPF
-// Fpass 10000Hz
-// Astop 60dB
-// coefficients in reverse order than that spit out by MATLAB
+// 替代滤波器由 DD4WH 于 2016-02-18 使用 MATLAB fdatools 设计
+// 24k 采样率，格型 ARMA 结构
+// 8 阶 IIR 椭圆低通滤波器 (LPF)
+// 通带频率 10000Hz
+// 阻带衰减 60dB
+// 系数顺序与 MATLAB 输出相反
 //
 //
 

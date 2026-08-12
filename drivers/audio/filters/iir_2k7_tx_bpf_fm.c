@@ -1,38 +1,38 @@
 /*  -*-  mode: c; tab-width: 4; indent-tabs-mode: t; c-basic-offset: 4; coding: utf-8  -*-  */
 /************************************************************************************
 **                                                                                 **
-**                               mcHF QRP Transceiver                              **
+**                               mcHF QRP 收发信机                                 **
 **                             K Atanassov - M0NKA 2014                            **
 **                                                                                 **
 **---------------------------------------------------------------------------------**
 **                                                                                 **
-**  File name:                                                                     **
-**  Description:                                                                   **
-**  Last Modified:                                                                 **
-**  Licence:		GNU GPLv3                                                      **
+**  文件名:                                                                         **
+**  描述:                                                                          **
+**  最后修改:                                                                       **
+**  许可证:		GNU GPLv3                                                      **
 ************************************************************************************/
 
 #include "filters.h"
 //
-// Filter designed 20151024 by C. Turner, KA7OEI using MatLAB fdatools
+// 滤波器由 C. Turner, KA7OEI 于 20151024 使用 MatLAB fdatools 设计
 //
-// This filter is designed for FM voice transmission, removing low-frequency audio
+// 该滤波器专为 FM 语音发射而设计，用于去除低频音频
 //
-// NOTE:
-//	- IIR structure is Lattice Autoregressive Moving-Average (ARMA)
-//	- ARM FIR/IIR algorithms require time reverse-order coefficients!!!
+// 注意：
+//	- IIR 结构为格型自回归滑动平均 (ARMA)
+//	- ARM FIR/IIR 算法要求系数按时间逆序排列！！！
 //
-//	10th order Elliptic bandpass filter
-//	Fpass:  225, 2700 Hz
+//	10 阶椭圆带通滤波器
+//	通带：225, 2700 Hz
 //
-//  Amplitude responses - referenced to attenuation at top
-//  Filter has 0 to -2 dB ripple, below referenced to "0" dB point:
+//  幅度响应 - 以顶部衰减为参考
+//  滤波器具有 0 至 -2 dB 波纹，以下以"0"dB 点为参考：
 //
-//	-6dB points:  216, 2786 Hz
-//	-10dB points:  210, 2865 Hz
-//	-20dB points:  193, 3216 Hz
-//	-30dB points:  172, 3478 Hz
-//  -50dB points:  136, 4436 Hz
+//	-6dB 点：216, 2786 Hz
+//	-10dB 点：210, 2865 Hz
+//	-20dB 点：193, 3216 Hz
+//	-30dB 点：172, 3478 Hz
+//  -50dB 点：136, 4436 Hz
 //
 //
 

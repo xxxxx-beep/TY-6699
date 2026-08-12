@@ -1,4 +1,4 @@
-/* Generate using fir1(47,1/2) in Octave */
+/* 使用 Octave 中的 fir1(47,1/2) 生成 */
 
 static const float fdmdv_os_filter[]= {
     -0.0008215855034550382,

@@ -1,18 +1,18 @@
 /*  -*-  mode: c; tab-width: 4; indent-tabs-mode: t; c-basic-offset: 4; coding: utf-8  -*-  */
 /************************************************************************************
  **                                                                                 **
- **                               mcHF QRP Transceiver                              **
+ **                               mcHF QRP 收发器                                    **
  **                             K Atanassov - M0NKA 2014                            **
  **                                                                                 **
  **---------------------------------------------------------------------------------**
  **                                                                                 **
- **  File name:                                                                     **
- **  Description:                                                                   **
- **  Last Modified:                                                                 **
- **  Licence:		GNU GPLv3                                                      **
+ **  文件名:                                                                        **
+ **  描述:                                                                          **
+ **  最后修改:                                                                      **
+ **  许可协议:		GNU GPLv3                                                      **
  ************************************************************************************/
 
-// Common
+// 通用头文件
 #include "uhsdr_board.h"
 #include "cat_driver.h"
 #include "usb_device.h"
@@ -23,11 +23,16 @@
 #include "radio_management.h"
 #include "config_storage.h"
 
+/**
+ * @brief 将输入值限制在 4 位(0-15)范围内
+ * @param in 输入值
+ * @return 限制后的值(大于 15 时返回 15,否则返回原值)
+ */
 uint8_t limit_4bits(uint32_t in)
 {
     return in > 15 ? 15 : in;
 }
-// CAT driver internal structure
+// CAT 驱动程序内部数据结构
 typedef struct CatDriver
 {
     bool    cat_ptt_active;
@@ -37,10 +42,14 @@ typedef struct CatDriver
 
 } CatDriver;
 
-// CAT driver state
+// CAT 驱动程序状态
 CatDriver                  cat_driver;
 
 
+/**
+ * @brief 根据 CAT 命令使能或关闭发射
+ * @param enable true 请求发射,false 请求停止发射
+ */
 static void CatDriver_CatEnableTX(bool enable)
 {
     if (enable)
@@ -60,23 +69,36 @@ static void CatDriver_CatEnableTX(bool enable)
 
 
 /**
- * @brief returns true if the current TX state has been initiated by a CAT PTT command
+ * @brief 如果当前发射状态是由 CAT PTT 命令发起的,则返回 true
+ * @return 由 CAT PTT 触发的发射返回 true,否则返回 false
  */
 bool CatDriver_CatPttActive()
 {
     return cat_driver.cat_ptt_active;
 }
 
+/**
+ * @brief 查询 CW 键是否被按下(通过 USB CDC DTR 控制线检测)
+ * @return CW 键按下返回 true,否则返回 false
+ */
 bool CatDriver_CWKeyPressed()
 {
     return cdcvcp_ctrllines.dtr != 0;
 }
 
+/**
+ * @brief 查询 PTT 键是否被按下(通过 USB CDC RTS 控制线检测)
+ * @return PTT 键按下且 RTS PTT 功能使能时返回 true,否则返回 false
+ */
 bool CatDriver_PTTKeyPressed()
 {
     return ts.enable_ptt_rts? (cdcvcp_ctrllines.rts != 0) : false;
 }
 
+/**
+ * @brief 检测 PTT 键状态是否发生变化
+ * @return 与上次相比状态发生变化返回 true,否则返回 false
+ */
 bool CatDriver_PTTKeyChangedState()
 {
     static bool ptt_key_last_state;
@@ -89,6 +111,10 @@ bool CatDriver_PTTKeyChangedState()
 }
 
 
+/**
+ * @brief 获取 CAT 接口的连接状态
+ * @return USB 设备已配置返回 CAT_CONNECTED,否则返回 CAT_DISCONNECTED
+ */
 CatInterfaceState CatDriver_GetInterfaceState()
 {
     return hUsbDeviceFS.dev_state == USBD_STATE_CONFIGURED?CAT_CONNECTED:CAT_DISCONNECTED;
@@ -100,6 +126,10 @@ __IO uint8_t cat_buffer[CAT_BUFFER_SIZE];
 __IO int32_t cat_head = 0;
 __IO int32_t cat_tail = 0;
 
+/**
+ * @brief 查询 CAT 接收缓冲区中可用的数据长度
+ * @return 缓冲区中未读取的数据字节数
+ */
 static uint8_t CatDriver_InterfaceBufferHasData()
 {
     int32_t len = cat_head - cat_tail;
@@ -108,6 +138,11 @@ static uint8_t CatDriver_InterfaceBufferHasData()
 
 
 
+/**
+ * @brief 从 CAT 接收缓冲区头部取出一个字节
+ * @param c_ptr 指向用于存放取出字节的指针
+ * @return 成功取出返回 1,缓冲区为空返回 0
+ */
 static int cat_buffer_remove(uint8_t* c_ptr)
 {
 	int ret = 0;
@@ -122,7 +157,12 @@ static int cat_buffer_remove(uint8_t* c_ptr)
     return ret;
 }
 
-/* no room left in the buffer returns 0 */
+/* 缓冲区无剩余空间时返回 0 */
+/**
+ * @brief 向 CAT 接收缓冲区尾部添加一个字节数据
+ * @param c 要添加的数据字节
+ * @return 成功添加返回 1,缓冲区已满返回 0
+ */
 int CatDriver_InterfaceBufferAddData(uint8_t c)
 {
 	int ret = 0;
@@ -130,7 +170,7 @@ int CatDriver_InterfaceBufferAddData(uint8_t c)
 
     if (next_head != cat_tail)
     {
-        /* there is room */
+        /* 还有空间 */
         cat_buffer[cat_head] = c;
         cat_head = next_head;
         cat_driver.lastbufferadd_time = ts.sysclock;
@@ -139,37 +179,40 @@ int CatDriver_InterfaceBufferAddData(uint8_t c)
     return ret;
 }
 
+/**
+ * @brief 复位 CAT 接收缓冲区(清空未处理数据)
+ */
 static void cat_buffer_reset()
 {
     cat_tail = cat_head;
 }
 
 #define CAT_DRIVER_TIMEOUT 30
-// defined in increments of 10ms, needs to be longer than the longest running operation
-// the mcHF can do. It seems band switching is taking longest time.
-// According to the FT817 manual, timeout is 200ms, so we use that plus a little extra and it seems to work
+// 以 10ms 为单位定义,需要比 mcHF 耗时最长的操作还要长。
+// 看起来频段切换耗时最长。
+// 根据 FT817 手册,超时时间为 200ms,因此我们使用该值再加一点余量,实际运行良好
 
 /**
- * Synchronize CAT data and CAT decoder mechanism.
- * As there is a chance that buffers have received erroneous data
- * at least at startup or if the external program stops without completely sending the
- * request data, we expire old data in the request data buffer.
+ * 同步 CAT 数据与 CAT 解码机制。
+ * 由于缓冲区有可能接收到错误数据(至少在启动阶段,
+ * 或者外部程序在未完整发送请求数据的情况下停止时),
+ * 我们会使请求数据缓冲区中的过期数据失效。
  */
 static void cat_driver_sync_data( void)
 {
     uint32_t bufsz = CatDriver_InterfaceBufferHasData();
-    // we now know how much data is available
-    // this MUST BE DONE BEFORE find out how old the data is
-    // otherwise a race condition  can occur and we throw away new data.
+    // 现在我们知道有多少可用数据了
+    // 这一步必须在判断数据新旧之前完成,
+    // 否则可能发生竞态条件,导致丢弃新数据。
 
     if (bufsz)
     {
         if ( ts.sysclock - CAT_DRIVER_TIMEOUT > cat_driver.lastbufferadd_time)
         {
-            // if we are here the first bufsz bytes are older than 200ms
-            // if in the meantime new bytes arrive, no problem, we keep them
-            // since we remove the first bufsz "old data" bytes only from
-            // the front of the buffer
+            // 如果执行到这里,说明前 bufsz 个字节的数据已超过 200ms
+            // 如果在此期间有新字节到达,也没有问题,我们会保留它们,
+            // 因为我们只从缓冲区头部移除
+            // 前 bufsz 个"过期数据"字节
             while(bufsz)
             {
                 uint8_t c;
@@ -180,6 +223,12 @@ static void cat_driver_sync_data( void)
     }
 }
 
+/**
+ * @brief 从 CAT 接收缓冲区取出指定长度的数据
+ * @param Buf 存放取出数据的缓冲区
+ * @param Len 要取出的字节数
+ * @return 数据足够并成功取出返回 1,数据不足返回 0
+ */
 static uint8_t CatDriver_InterfaceBufferGetData(uint8_t* Buf,uint32_t Len)
 {
     uint8_t res = 0;
@@ -195,6 +244,12 @@ static uint8_t CatDriver_InterfaceBufferGetData(uint8_t* Buf,uint32_t Len)
 }
 
 
+/**
+ * @brief 通过 USB CDC 发送 CAT 应答数据
+ * @param Buf 指向待发送数据的指针
+ * @param Len 要发送的字节数
+ * @return 发送成功返回 1,否则返回 0
+ */
 static uint8_t CatDriver_InterfaceBufferPutData(uint8_t* Buf,uint32_t Len)
 {
     uint8_t res = 0;
@@ -210,7 +265,7 @@ static uint8_t CatDriver_InterfaceBufferPutData(uint8_t* Buf,uint32_t Len)
 /*
 
     DUPLEX = ["", "-", "+", "split"]
-    # narrow modes has to be at end
+    # 窄带模式必须放在末尾
     MODES = ["LSB", "USB", "CW", "CWR", "AM", "FM", "DIG", "PKT", "NCW",
              "NCWR", "NFM"]
     TMODES = ["", "Tone", "TSQL", "DTCS"]
@@ -218,35 +273,35 @@ static uint8_t CatDriver_InterfaceBufferPutData(uint8_t* Buf,uint32_t Len)
     STEPSAM = [2.5, 5.0, 9.0, 10.0, 12.5, 25.0]
     STEPSSSB = [1.0, 2.5, 5.0]
 
-    # warning ranges has to be in this exact order
+    # 警告: 频段范围必须按此确切顺序排列
     VALID_BANDS = [
-                    (100000, 33000000),  0  // USED
+                    (100000, 33000000),  0  // 已使用
                     (33000000, 56000000), 1
-                    (76000000, 108000000), 2  // NOT USED
-                    (108000000, 137000000), 3 // NOT USED
+                    (76000000, 108000000), 2  // 未使用
+                    (108000000, 137000000), 3 // 未使用
                     (137000000, 154000000), 4
                     (420000000, 470000000) 5
                     ]
  */
-// based on CHIRP ft817.py, gcc needs reversal of allocations inside 8bit
+// 基于 CHIRP 的 ft817.py,gcc 需要对 8 位内的位域分配顺序进行反转
 typedef struct {
-    uint8_t  mode:3, // LSB, USB, ...
+    uint8_t  mode:3, // LSB、USB……
     unknown1:3,
-    tag_default:1, // do we show the automatically generate name CH-XXX
-    tag_on_off:1; // do we show the stored name?
+    tag_default:1, // 是否显示自动生成的名称 CH-XXX
+    tag_on_off:1; // 是否显示存储的名称?
 
     uint8_t freq_range:3,
     is_fm_narrow:1,
     is_cwdig_narrow:1,
-    is_duplex:1, // is a duplex memory
-    duplex:2; // how to interpret the offset with relation to the freq entry
-    // 0 -> no offset / second freq
-    // 1 -> - RX is freq - offset
-    // 2 -> + RX is freq + offset
-    // 3 -> split frequency, offset is used to store second frequency
+    is_duplex:1, // 是否为双工存储信道
+    duplex:2; // 偏移量相对于频率条目的解释方式
+    // 0 -> 无偏移 / 第二频率
+    // 1 -> - 接收频率为 freq - offset
+    // 2 -> + 接收频率为 freq + offset
+    // 3 -> 异频(split)频率,offset 用于存储第二频率
     uint8_t unknown3:4,
-    att:1, // attenuator on, NOT USED
-    ipo:1, // IPO attenuator on, NOT USED
+    att:1, // 衰减器开启,未使用
+    ipo:1, // IPO 衰减器开启,未使用
     unknown2:1,
     skip:1;
 
@@ -269,9 +324,9 @@ typedef struct {
     unknown7:1;
 
     uint16_t rit; // ul16
-    uint32_t freq; // ul32 -> USED VFO A
-    uint32_t offset; // ul32 -> USED, VFO B
-    uint8_t  name[8];  // USED
+    uint32_t freq; // ul32 -> 已使用,VFO A
+    uint32_t offset; // ul32 -> 已使用,VFO B
+    uint8_t  name[8];  // 已使用
 } __attribute__((packed)) ft817_memory_t ;
 
 typedef struct {
@@ -371,7 +426,7 @@ typedef struct {
     uint8_t count;
 } ft817_block_t;
 
-// FT817 (not ND!)
+// FT817(不是 ND 版本!)
 const ft817_block_t cloneblock_len[] =
 {
         {2,1},      //0  -> 2
@@ -413,8 +468,7 @@ const ft817_block_t cloneblock_len[] =
 @0x18cf: @6351
         uint8_t callsign[7];
 
-@0x1979: @6521
-        struct mem_struct sixtymeterchannels[5]; // not FT817, only ND US
+        struct mem_struct sixtymeterchannels[5]; // 不属于 FT817,仅 ND 美国版
 
 */
 
@@ -461,49 +515,48 @@ struct FT817
 
 #include "ui_driver.h"
 #include "uhsdr_board.h"
-
-// FT817 Emulation
+// FT817 仿真
 #if 0
-// list of commands supported by hamlib
+// hamlib 支持的命令列表
 static const yaesu_cmd_set_t ncmd[] =
 {
-    { 1, { 0x00, 0x00, 0x00, 0x00, 0x00 } }, /* lock on */
-    { 1, { 0x00, 0x00, 0x00, 0x00, 0x80 } }, /* lock off */
-    +{ 1, { 0x00, 0x00, 0x00, 0x00, 0x08 } }, /* ptt on */
-    +{ 1, { 0x00, 0x00, 0x00, 0x00, 0x88 } }, /* ptt off */
-    +{ 0, { 0x00, 0x00, 0x00, 0x00, 0x01 } }, /* set freq */
-    +{ 1, { 0x00, 0x00, 0x00, 0x00, 0x07 } }, /* mode set main LSB */
-    +{ 1, { 0x01, 0x00, 0x00, 0x00, 0x07 } }, /* mode set main USB */
-    +{ 1, { 0x02, 0x00, 0x00, 0x00, 0x07 } }, /* mode set main CW */
-    +{ 1, { 0x03, 0x00, 0x00, 0x00, 0x07 } }, /* mode set main CWR */
-    +{ 1, { 0x04, 0x00, 0x00, 0x00, 0x07 } }, /* mode set main AM */
-    +{ 1, { 0x08, 0x00, 0x00, 0x00, 0x07 } }, /* mode set main FM */
-    +{ 1, { 0x88, 0x00, 0x00, 0x00, 0x07 } }, /* mode set main FM-N */
-    +{ 1, { 0x0a, 0x00, 0x00, 0x00, 0x07 } }, /* mode set main DIG */
-    +{ 1, { 0x0c, 0x00, 0x00, 0x00, 0x07 } }, /* mode set main PKT */
-    { 1, { 0x00, 0x00, 0x00, 0x00, 0x05 } }, /* clar on */
-    { 1, { 0x00, 0x00, 0x00, 0x00, 0x85 } }, /* clar off */
-    { 0, { 0x00, 0x00, 0x00, 0x00, 0xf5 } }, /* set clar freq */
-    +{ 1, { 0x00, 0x00, 0x00, 0x00, 0x81 } }, /* toggle vfo a/b */
-    +{ 1, { 0x00, 0x00, 0x00, 0x00, 0x02 } }, /* split on */
-    +{ 1, { 0x00, 0x00, 0x00, 0x00, 0x82 } }, /* split off */
-    { 1, { 0x09, 0x00, 0x00, 0x00, 0x09 } }, /* set RPT shift MINUS */
-    { 1, { 0x49, 0x00, 0x00, 0x00, 0x09 } }, /* set RPT shift PLUS */
-    { 1, { 0x89, 0x00, 0x00, 0x00, 0x09 } }, /* set RPT shift SIMPLEX */
-    { 0, { 0x00, 0x00, 0x00, 0x00, 0xf9 } }, /* set RPT offset freq */
-    { 1, { 0x0a, 0x00, 0x00, 0x00, 0x0a } }, /* set DCS on */
-    { 1, { 0x2a, 0x00, 0x00, 0x00, 0x0a } }, /* set CTCSS on */
-    { 1, { 0x4a, 0x00, 0x00, 0x00, 0x0a } }, /* set CTCSS encoder on */
-    { 1, { 0x8a, 0x00, 0x00, 0x00, 0x0a } }, /* set CTCSS/DCS off */
-    { 0, { 0x00, 0x00, 0x00, 0x00, 0x0b } }, /* set CTCSS tone */
-    { 0, { 0x00, 0x00, 0x00, 0x00, 0x0c } }, /* set DCS code */
-    +{ 1, { 0x00, 0x00, 0x00, 0x00, 0xe7 } }, /* get RX status  */
-    +{ 1, { 0x00, 0x00, 0x00, 0x00, 0xf7 } }, /* get TX status  */
-    { 1, { 0x00, 0x00, 0x00, 0x00, 0x03 } }, /* get FREQ and MODE status */
-    { 1, { 0x00, 0x00, 0x00, 0x00, 0x00 } }, /* pwr wakeup sequence */
-    +{ 1, { 0x00, 0x00, 0x00, 0x00, 0x0f } }, /* pwr on */
-    { 1, { 0x00, 0x00, 0x00, 0x00, 0x8f } }, /* pwr off */
-    ?{ 0, { 0x00, 0x00, 0x00, 0x00, 0xbb } }, /* eeprom read */
+    { 1, { 0x00, 0x00, 0x00, 0x00, 0x00 } }, /* 锁定开启 */
+    { 1, { 0x00, 0x00, 0x00, 0x00, 0x80 } }, /* 锁定关闭 */
+    +{ 1, { 0x00, 0x00, 0x00, 0x00, 0x08 } }, /* PTT 开启(发射) */
+    +{ 1, { 0x00, 0x00, 0x00, 0x00, 0x88 } }, /* PTT 关闭(停止发射) */
+    +{ 0, { 0x00, 0x00, 0x00, 0x00, 0x01 } }, /* 设置频率 */
+    +{ 1, { 0x00, 0x00, 0x00, 0x00, 0x07 } }, /* 主VFO模式设置为 LSB */
+    +{ 1, { 0x01, 0x00, 0x00, 0x00, 0x07 } }, /* 主VFO模式设置为 USB */
+    +{ 1, { 0x02, 0x00, 0x00, 0x00, 0x07 } }, /* 主VFO模式设置为 CW */
+    +{ 1, { 0x03, 0x00, 0x00, 0x00, 0x07 } }, /* 主VFO模式设置为 CWR */
+    +{ 1, { 0x04, 0x00, 0x00, 0x00, 0x07 } }, /* 主VFO模式设置为 AM */
+    +{ 1, { 0x08, 0x00, 0x00, 0x00, 0x07 } }, /* 主VFO模式设置为 FM */
+    +{ 1, { 0x88, 0x00, 0x00, 0x00, 0x07 } }, /* 主VFO模式设置为 FM-N */
+    +{ 1, { 0x0a, 0x00, 0x00, 0x00, 0x07 } }, /* 主VFO模式设置为 DIG */
+    +{ 1, { 0x0c, 0x00, 0x00, 0x00, 0x07 } }, /* 主VFO模式设置为 PKT */
+    { 1, { 0x00, 0x00, 0x00, 0x00, 0x05 } }, /* CLAR 开启 */
+    { 1, { 0x00, 0x00, 0x00, 0x00, 0x85 } }, /* CLAR 关闭 */
+    { 0, { 0x00, 0x00, 0x00, 0x00, 0xf5 } }, /* 设置 CLAR 频率 */
+    +{ 1, { 0x00, 0x00, 0x00, 0x00, 0x81 } }, /* 切换 VFO A/B */
+    +{ 1, { 0x00, 0x00, 0x00, 0x00, 0x02 } }, /* 异频(split)开启 */
+    +{ 1, { 0x00, 0x00, 0x00, 0x00, 0x82 } }, /* 异频(split)关闭 */
+    { 1, { 0x09, 0x00, 0x00, 0x00, 0x09 } }, /* 设置中继频偏为负(MINUS) */
+    { 1, { 0x49, 0x00, 0x00, 0x00, 0x09 } }, /* 设置中继频偏为正(PLUS) */
+    { 1, { 0x89, 0x00, 0x00, 0x00, 0x09 } }, /* 设置中继频偏为同频(SIMPLEX) */
+    { 0, { 0x00, 0x00, 0x00, 0x00, 0xf9 } }, /* 设置中继偏移频率 */
+    { 1, { 0x0a, 0x00, 0x00, 0x00, 0x0a } }, /* 开启 DCS */
+    { 1, { 0x2a, 0x00, 0x00, 0x00, 0x0a } }, /* 开启 CTCSS */
+    { 1, { 0x4a, 0x00, 0x00, 0x00, 0x0a } }, /* 仅开启 CTCSS 编码器 */
+    { 1, { 0x8a, 0x00, 0x00, 0x00, 0x0a } }, /* 关闭 CTCSS/DCS */
+    { 0, { 0x00, 0x00, 0x00, 0x00, 0x0b } }, /* 设置 CTCSS 亚音 */
+    { 0, { 0x00, 0x00, 0x00, 0x00, 0x0c } }, /* 设置 DCS 编码 */
+    +{ 1, { 0x00, 0x00, 0x00, 0x00, 0xe7 } }, /* 获取接收状态 */
+    +{ 1, { 0x00, 0x00, 0x00, 0x00, 0xf7 } }, /* 获取发射状态 */
+    { 1, { 0x00, 0x00, 0x00, 0x00, 0x03 } }, /* 获取频率和模式状态 */
+    { 1, { 0x00, 0x00, 0x00, 0x00, 0x00 } }, /* 电源唤醒序列 */
+    +{ 1, { 0x00, 0x00, 0x00, 0x00, 0x0f } }, /* 开机 */
+    { 1, { 0x00, 0x00, 0x00, 0x00, 0x8f } }, /* 关机 */
+    ?{ 0, { 0x00, 0x00, 0x00, 0x00, 0xbb } }, /* 读取 EEPROM */
 }
 
 
@@ -528,12 +581,17 @@ typedef struct {
     } content;
 } ft817_eeprom_emul_t;
 
-
-// here we defined the eeprom emulation
-// for some tools we may want to support either reading a fixed value
-// or even reading/writing actual information from/to mcHF
-// all other addresses will indicate failure
-
+// 这里定义了 EEPROM 仿真:
+// 对于某些工具,我们可能需要支持读取固定值,
+// 甚至支持从 mcHF 读取/写入实际信息。
+// 其他所有地址都将返回失败。
+/**
+ * @brief FT817 EEPROM 仿真的读写处理函数
+ * @param readEEPROM true 表示读操作,false 表示写操作
+ * @param addr EEPROM 地址
+ * @param data_p 写入时指向待写入数据的指针;读取时指向用于存放读取结果的指针
+ * @return 地址被支持且处理成功返回 true,否则返回 false
+ */
 bool CatDriver_Ft817_EEPROM_RW_Func(bool readEEPROM, uint16_t addr, uint8_t* data_p)
 {
     bool retval = false;
@@ -551,7 +609,7 @@ bool CatDriver_Ft817_EEPROM_RW_Func(bool readEEPROM, uint16_t addr, uint8_t* dat
                     (vfo_selection == 0x80 && is_vfo_b() == true)
             )
             {
-                // we have to switch active vfo
+                // 需要切换当前活动的 VFO
                 UiAction_ToggleVfoAB();
                 retval = true;
             }
@@ -578,37 +636,37 @@ bool CatDriver_Ft817_EEPROM_RW_Func(bool readEEPROM, uint16_t addr, uint8_t* dat
         case 0x7B:
          */
         case 0x55:
-            // Used by: HRD
-            // Bit 0: 0 -> VFO A, 1 -> VFO B
-            // Bit 5: 0 -> Memory, 1 -> MTUNE
-            // Bit 6: Unknown
-            // Bit 7: 0 -> Memory Mode, 1 -> VFO
+            // 使用者：HRD
+            // 位 0：0 -> VFO A，1 -> VFO B
+            // 位 5：0 -> 内存，1 -> MTUNE
+            // 位 6：未知
+            // 位 7：0 -> 内存模式，1 -> VFO
             *data_p = is_vfo_b()? 0x81:0x80;
 
-            // TODO: If memmode gets implmented, we need more complex handling here
+            // TODO：如果实现内存模式，此处需要更复杂的处理
             retval = true;
             break;
         case 0x65:
-            // lower bits not relevant bits 5-7
+            // 低位无关，仅关注位 5-7
             // 000 -> RTTY
             // 001 -> PSK31-L
             // 010 -> PSK31-U
             // 011 -> USER-L
             // 100 -> USER-U
-            // we always report USER-U/USER-L independent from currently selected digital mode
-            // on the UHSDR TRX
+            // 无论当前数字模式如何，我们始终报告 USER-U/USER-L
+            // 在 UHSDR 收发器上
             *data_p = RadioManagement_LSBActive(DEMOD_DIGI) ? 0b01100000 : 0b10000000;
             retval = true;
             break;
         case 0x79:
         {
-            // Used by: HRD
-            // Bit 0 - 1: TX Power 00 - Hi -> 11: L1 (lowest)
-            // Bit 2: Unknown
-            // Bit 3: PRI On?
-            // Bit 4: DW On?
-            // Bit 5-6: Scan Mode: 00 No, 10 Scan Up, 11 Scan Down
-            // Bit 7: ART On?
+            // 使用者：HRD
+            // 位 0-1：发射功率，00 - 高 -> 11：L1（最低）
+            // 位 2：未知
+            // 位 3：PRI 开启？
+            // 位 4：DW 开启？
+            // 位 5-6：扫描模式：00 无，10 向上扫描，11 向下扫描
+            // 位 7：ART 开启？
             uint8_t powerlevel = 0;
             switch (ts.power_level)
             {
@@ -622,8 +680,8 @@ bool CatDriver_Ft817_EEPROM_RW_Func(bool readEEPROM, uint16_t addr, uint8_t* dat
                 powerlevel = 1;
                 break;
             default:
-                // we report 5W and FULL as High
-                // TODO: or shall we merge two other power settings?
+                // 我们将 5W 和 FULL 都报告为高功率
+                // TODO：或者应合并另外两个功率设置？
                 powerlevel = 0;
                 break;
             }
@@ -633,10 +691,10 @@ bool CatDriver_Ft817_EEPROM_RW_Func(bool readEEPROM, uint16_t addr, uint8_t* dat
         }
         case 0x7A:
         {
-            // Used by: HRD, N1MM
-            // Bit 0 - 5: Antenna Select   HF/6m/FM Broadcast/Airband/2m/70cm
-            // Bit 6: Unknown
-            // Bit 7 indicates split mode
+            // 使用者：HRD、N1MM
+            // 位 0-5：天线选择 HF/6m/FM 广播/航空波段/2m/70cm
+            // 位 6：未知
+            // 位 7 表示异频模式
             *data_p = is_splitmode() ? 0x80:00;
             retval = true;
             break;
@@ -647,25 +705,26 @@ bool CatDriver_Ft817_EEPROM_RW_Func(bool readEEPROM, uint16_t addr, uint8_t* dat
 }
 
 
-// WSJT-X: Wants to read from 0x64, no write
+// WSJT-X：希望读取 0x64，不执行写入
 static const ft817_eeprom_emul_t ft817_eeprom[] =
 {
-        { .type = FT817EE_DATA,     .start = 0,     .end = 3,       .content.value = 0      }, // checksum
-        { .type = FT817EE_DATA,     .start = 4,     .end = 4,       .content.value = 0xD8   }, // radio config
-        { .type = FT817EE_DATA,     .start = 5,     .end = 5,       .content.value = 0xBF   }, // radio config
-        { .type = FT817EE_DATA,     .start = 0x54,  .end = 0x54,    .content.value = 0xFF }, // this is just to make HAMLIB happy when reading 0x55 by requesting 0x54
-		// (and ignoring this value). This might break things if an application really wants to read a useful value from 0x54 
-	
-        { .type = FT817EE_FUNC,     .start = 0x55,  .end = 0x55,    .content.funcPtr = CatDriver_Ft817_EEPROM_RW_Func }, // VOX Delay and other stuff, fixed value, required by WSJT-X
-        { .type = FT817EE_DATA,     .start = 0x64,  .end = 0x64,    .content.value = 0x00 }, // VOX Delay and other stuff, fixed value, required by WSJT-X
-        { .type = FT817EE_FUNC,     .start = 0x65,  .end = 0x65,    .content.funcPtr = CatDriver_Ft817_EEPROM_RW_Func }, // APO and Dig Mode setting, fixed value, required by WSJT-X
-        { .type = FT817EE_FUNC,     .start = 0x79,  .end = 0x79,    .content.funcPtr = CatDriver_Ft817_EEPROM_RW_Func }, // VOX Delay and other stuff, fixed value, required by WSJT-X
-        { .type = FT817EE_FUNC,     .start = 0x7A,  .end = 0x7A,    .content.funcPtr = CatDriver_Ft817_EEPROM_RW_Func }, // VOX Delay and other stuff, fixed value, required by WSJT-X
-        { .type = FT817EE_DATA,     .start = 0x7B,  .end = 0x7B,    .content.value = 0x00 }, // Chg related, not supported
+        { .type = FT817EE_DATA,     .start = 0,     .end = 3,       .content.value = 0      }, // 校验和
+        { .type = FT817EE_DATA,     .start = 4,     .end = 4,       .content.value = 0xD8   }, // 收发器配置
+        { .type = FT817EE_DATA,     .start = 5,     .end = 5,     .content.value = 0xBF   }, // 收发器配置
+        { .type = FT817EE_DATA,     .start = 0x54,  .end = 0x54,    .content.value = 0xFF }, // 通过请求 0x54 读取 0x55，仅为使 HAMLIB 正常工作
+        // （并忽略此值）。如果应用程序确实要读取 0x54 的有效值，这可能会造成问题
+
+        { .type = FT817EE_FUNC,     .start = 0x55,  .end = 0x55,    .content.funcPtr = CatDriver_Ft817_EEPROM_RW_Func }, // VOX 延迟及其他数据，固定值，WSJT-X 所需
+        { .type = FT817EE_DATA,     .start = 0x64,  .end = 0x64,    .content.value = 0x00 }, // VOX 延迟及其他数据，固定值，WSJT-X 所需
+        { .type = FT817EE_FUNC,     .start = 0x65,  .end = 0x65,    .content.funcPtr = CatDriver_Ft817_EEPROM_RW_Func }, // APO 和数字模式设置，固定值，WSJT-X 所需
+        { .type = FT817EE_FUNC,     .start = 0x79,  .end = 0x79,    .content.funcPtr = CatDriver_Ft817_EEPROM_RW_Func }, // VOX 延迟及其他数据，固定值，WSJT-X 所需
+        { .type = FT817EE_FUNC,     .start = 0x7A,  .end = 0x7A,    .content.funcPtr = CatDriver_Ft817_EEPROM_RW_Func }, // VOX 延迟及其他数据，固定值，WSJT-X 所需
+        { .type = FT817EE_DATA,     .start = 0x7B,  .end = 0x7B,     .content.value = 0x00 }, // 与变更相关，不支持
 
         { .type = FT817EE_STOP }
 };
 
+/** @brief 写入 FT817 EEPROM 仿真数据。 */
 static bool CatDriver_Ft817_EEPROM_Write(uint16_t addr,uint8_t* data_p)
 {
     bool retval = false;
@@ -689,6 +748,7 @@ static bool CatDriver_Ft817_EEPROM_Write(uint16_t addr,uint8_t* data_p)
     return retval;
 }
 
+/** @brief 从 FT817 EEPROM 仿真数据读取。 */
 static bool CatDriver_Ft817_EEPROM_Read(uint16_t addr,uint8_t* data_p)
 {
     bool retval = false;
@@ -737,12 +797,13 @@ typedef enum
     FT817_PTT_STATE     = 0xf7,
     FT817_NOOP          = 0xff,
 
-    UHSDR_ID            = 0x42, // this command is not known to the FT817 so we can use this to identify a UHSDR
+    UHSDR_ID            = 0x42, // FT817 未知此命令，因此可用它识别 UHSDR
 } Ft817_CatCmd_t;
 
 struct FT817 ft817;
 
 
+/** @brief 计算克隆数据块校验和。 */
 uint8_t CatDriver_Clone_Checksum(uint8_t* buf, size_t len)
 {
     uint8_t retval = 0;
@@ -753,6 +814,7 @@ uint8_t CatDriver_Clone_Checksum(uint8_t* buf, size_t len)
     return retval;
 }
 
+/** @brief 准备 FT817 克隆数据块。 */
 void CatDriver_BlockPrepare(uint8_t num, uint8_t idx, uint8_t rpt, uint8_t* buf, size_t maxlen)
 {
     buf[0] = num;
@@ -764,7 +826,7 @@ void CatDriver_BlockPrepare(uint8_t num, uint8_t idx, uint8_t rpt, uint8_t* buf,
     if (num == 8)
     {
         ft817_memory_t* mem = (ft817_memory_t*)&buf[1];
-        mem->freq=__builtin_bswap32(700100); // need to convert big / little endian!!
+        mem->freq=__builtin_bswap32(700100); // 需要转换大端序/小端序！
         mem->tag_on_off = 1;
         mem->freq_range = 0;
         mem->am_step = 1;
@@ -775,6 +837,7 @@ void CatDriver_BlockPrepare(uint8_t num, uint8_t idx, uint8_t rpt, uint8_t* buf,
     buf[cloneblock_len[idx ].len+1] = CatDriver_Clone_Checksum(&buf[1],cloneblock_len[idx].len);
 }
 
+/** @brief 接收并校验 FT817 克隆数据块。 */
 bool CatDriver_BlockRecv(uint8_t num, uint8_t idx, uint8_t rpt, uint8_t* buf, size_t len)
 {
     bool retval = false;
@@ -783,7 +846,7 @@ bool CatDriver_BlockRecv(uint8_t num, uint8_t idx, uint8_t rpt, uint8_t* buf, si
     {
         if (num == 8)
         {
-            // we simply set the dial frequency here just for the show!
+            // 此处仅为演示而设置拨盘频率！
             ft817_memory_t* mem = (ft817_memory_t*)&buf[1];
             df.tune_new = __builtin_bswap32(mem[0].freq) * 10;
         }
@@ -795,18 +858,21 @@ bool CatDriver_BlockRecv(uint8_t num, uint8_t idx, uint8_t rpt, uint8_t* buf, si
 
 #define CLONE_CMD_ACK (0x06)
 
+/** @brief 发送 FT817 克隆确认字节。 */
 void CatDriver_CloneSendAck()
 {
     uint8_t cmd_ack = CLONE_CMD_ACK;
     CatDriver_InterfaceBufferPutData(&cmd_ack,1);
 }
 
+/** @brief 发送 FT817 克隆数据块。 */
 void CatDriver_BlockSend(uint8_t* buf, size_t len)
 {
     CatDriver_InterfaceBufferPutData(buf,len);
 }
 
 
+/** @brief 检查 FT817 克隆确认。 */
 bool CatDriver_BlockAck()
 {
     bool retval = false;
@@ -877,7 +943,7 @@ static void CatDriver_HandleCloneOut()
         {
             if (last_sysclk < ts.sysclock)
             {
-                // after a while we will give up
+                // 一段时间后我们将放弃
                 ft817.cloneout_state = CLONEOUT_BLOCK_ACK_NACK;
             }
         }
@@ -890,7 +956,7 @@ static void CatDriver_HandleCloneOut()
     }
     case CLONEOUT_DONE:
     {
-        // go back to normal CAT MODE and prepare for next round
+        // 返回普通 CAT 模式并准备下一轮
         ft817.cloneout_state = CLONEOUT_INIT;
         ft817.state = CAT_INIT;
         break;
@@ -920,20 +986,20 @@ static void CatDriver_HandleCloneIn()
     }
     case CLONEIN_BLOCK_RECV_START:
     {
-        last_sysclk = ts.sysclock + 600; // that is 6s, enough to start the CAT clone transmit on the PC
-        blockWant = cloneblock_len[blockIdx].len + 2; // two more for blocknum and checksum
+        last_sysclk = ts.sysclock + 600; // 这足够让 PC 启动 CAT 克隆发送
+        blockWant = cloneblock_len[blockIdx].len + 2; // 额外两个字节用于块号和校验和
         ft817.clonein_state = CLONEIN_BLOCK_RECV;
         break;
     }
     case CLONEIN_BLOCK_RECV:
     {
-        // we can ask for the full amount since our buffer will be able to hold all of the packets contents
+            // 缓冲区能够容纳所有数据包内容，因此可以请求完整长度
         if (CatDriver_InterfaceBufferGetData(buf,blockWant))
         {
-            // analyse block
+            // 分析数据块
             if (CatDriver_BlockRecv(blockNum,blockIdx,blockRpt,buf,blockWant))
             {
-                // now continue
+                // 继续
                 CatDriver_CloneSendAck();
                 blockNum++;
                 blockRpt++;
@@ -944,7 +1010,7 @@ static void CatDriver_HandleCloneIn()
                 }
                 if (blockIdx == 11)
                 {
-                    // we are done receiving, so now lets do the final data processing
+                    // 接收完成，现在进行最终数据处理
                     ft817.clonein_state = CLONEIN_FINAL_PROCESSING;
                 }
                 else
@@ -960,23 +1026,23 @@ static void CatDriver_HandleCloneIn()
         }
         else if (last_sysclk <= ts.sysclock)
         {
-            // timeout
+            // 超时
             ft817.clonein_state = CLONEIN_DONE;
         }
         break;
     }
     case CLONEIN_FINAL_PROCESSING:
     {
-        // TODO: Now that all infos have been received, do the processing of it
-        // TBW
+        // TODO：所有信息均已接收，现在处理这些数据
+        // 待完成
 
-        // once done, get back to normal CAT operation
+        // 完成后返回普通 CAT 操作
         ft817.clonein_state = CLONEIN_DONE;
         break;
     }
     case CLONEIN_DONE:
     {
-        // go back to normal CAT MODE and prepare for next round
+        // 返回普通 CAT 模式并准备下一轮
         ft817.clonein_state = CLONEIN_INIT;
         ft817.state = CAT_INIT;
         break;
@@ -986,6 +1052,7 @@ static void CatDriver_HandleCloneIn()
 }
 
 
+/** @brief 启动 FT817 克隆发送。 */
 bool CatDriver_CloneOutStart()
 {
     bool retval = false;
@@ -998,6 +1065,7 @@ bool CatDriver_CloneOutStart()
     return retval;
 }
 
+/** @brief 启动 FT817 克隆接收。 */
 bool CatDriver_CloneInStart()
 {
     bool retval = false;
@@ -1323,6 +1391,7 @@ static void CatDriver_HandleCommands()
     }
 }
 
+/** @brief 处理 CAT 协议输入与命令。 */
 void CatDriver_HandleProtocol()
 {
 

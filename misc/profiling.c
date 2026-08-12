@@ -1,30 +1,33 @@
 /*  -*-  mode: c; tab-width: 4; indent-tabs-mode: t; c-basic-offset: 4; coding: utf-8  -*-  */
 /************************************************************************************
  **                                                                                 **
- **                               mcHF QRP Transceiver                              **
+ **                               mcHF QRP 收发信机                                 **
  **                             K Atanassov - M0NKA 2014                            **
  **                                                                                 **
  **---------------------------------------------------------------------------------**
  **                                                                                 **
- **  File name:                                                                     **
- **  Description:                                                                   **
- **  Last Modified:                                                                 **
- **  Licence:       GNU GPLv3                                                      **
+ **  文件名:                                                                        **
+ **  描述:                                                                          **
+ **  最后修改:                                                                      **
+ **  许可:          GNU GPLv3                                                       **
  ************************************************************************************/
 
-// Common
+// 公共头文件
 #include "uhsdr_board.h"
 #include "profiling.h"
 
 /*
- * In order to read the counters here, connect using a real-time debugger,
- * pause execution and read the values.
+ * 要读取这里的计数器,请使用实时调试器连接,
+ * 暂停执行并读取这些值。
  */
 EventProfile_t eventProfile;
 
 #if 0
-// The code below eases profiling with a debugger.
-// Hover over a variable to inspect its value.
+// 以下代码便于使用调试器进行分析。
+// 将鼠标悬停在变量上即可查看其值。
+/**
+ * @brief 调试辅助函数,便于在调试器中查看分析变量
+ */
 void dummy() {
 
     eventProfile.event[0].duration;
@@ -52,6 +55,9 @@ void dummy() {
 #endif
 
 
+/**
+ * @brief 打印所有已记录事件的统计信息(每个事件的平均耗时)
+ */
 void profileEventsTracePrint()
 {
 #ifdef XPROFILE_EVENTS

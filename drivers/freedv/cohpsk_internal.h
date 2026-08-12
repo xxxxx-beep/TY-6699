@@ -4,56 +4,55 @@
   AUTHOR......: David Rowe
   DATE CREATED: March 2015
 
-  Functions that implement a coherent PSK FDM modem.
+  实现相干 PSK 频分复用（FDM）调制解调器的函数。
 
 \*---------------------------------------------------------------------------*/
 
 /*
-  Copyright (C) 2015 David Rowe
+  版权所有 (C) 2015 David Rowe
 
-  All rights reserved.
+  保留所有权利。
 
-  This program is free software; you can redistribute it and/or modify
-  it under the terms of the GNU Lesser General Public License version 2.1, as
-  published by the Free Software Foundation.  This program is
-  distributed in the hope that it will be useful, but WITHOUT ANY
-  WARRANTY; without even the implied warranty of MERCHANTABILITY or
-  FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public
-  License for more details.
+  本程序是自由软件；您可以按照自由软件基金会发布的
+  GNU 宽通用公共许可证 2.1 版的条款重新分发和/或修改它。
+  分发本程序是希望它有用，但没有任何担保；甚至没有对
+  适销性或特定用途适用性的默示担保。有关更多详细信息，
+  请参阅 GNU 通用公共许可证。
 
-  You should have received a copy of the GNU Lesser General Public License
-  along with this program; if not, see <http://www.gnu.org/licenses/>.
+  您应该已随本程序收到一份 GNU 宽通用公共许可证副本；
+  如果没有，请参阅 <http://www.gnu.org/licenses/>。
 */
 
 #ifndef __COHPSK_INTERNAL__
 #define __COHPSK_INTERNAL__
 
 #define NCT_SYMB_BUF      (2*NSYMROWPILOT+2)
-#define ND                2                           /* diversity factor ND 1 is no diveristy, ND we have orginal plus
-                                                         one copy */
-#define NSW               4                           /* number of sync window frames */
-#define COHPSK_ND         2                           /* diversity factor   */
-#define COHPSK_M          100                         /* oversampling rate */
+#define ND                2                           /* 分集因子，ND 为 1 表示无分集，ND 为 2 表示原始信号加
+                                                         一份副本 */
+#define NSW               4                           /* 同步搜索窗的帧数 */
+#define COHPSK_ND         2                           /* 分集因子         */
+#define COHPSK_M          100                         /* 过采样率 */
 #define COHPSK_NSYM       6
 #define COHPSK_NFILTER    (COHPSK_NSYM*COHPSK_M)
-#define COHPSK_EXCESS_BW  0.5                         /* excess BW factor of root nyq filter */
-#define COHPSK_NT         5                           /* number of symbols we estimate timing over */
+#define COHPSK_EXCESS_BW  0.5                         /* 根奈奎斯特滤波器的多余带宽因子 */
+#define COHPSK_NT         5                           /* 用于估计定时的符号数 */
 
 #include "fdmdv_internal.h"
 #include "kiss_fft.h"
 
+/** COHPSK 调制解调器内部状态结构 */
 struct COHPSK {
-    COMP         ch_fdm_frame_buf[NSW*NSYMROWPILOT*COHPSK_M];  /* buffer of several frames of symbols from channel      */
+    COMP         ch_fdm_frame_buf[NSW*NSYMROWPILOT*COHPSK_M];  /* 来自信道的若干帧符号缓冲区              */
     float        pilot2[2*NPILOTSFRAME][COHPSK_NC];
-    float        phi_[NSYMROWPILOT][COHPSK_NC*ND];      /* phase estimates for this frame of rx data symbols     */
-    float        amp_[NSYMROW][COHPSK_NC*ND];           /* amplitude estimates for this frame of rx data symbols */
-    COMP         rx_symb[NSYMROWPILOT][COHPSK_NC*ND];   /* demodulated symbols                                   */
+    float        phi_[NSYMROWPILOT][COHPSK_NC*ND];      /* 本帧接收数据符号的相位估计                */
+    float        amp_[NSYMROW][COHPSK_NC*ND];           /* 本帧接收数据符号的幅度估计                */
+    COMP         rx_symb[NSYMROWPILOT][COHPSK_NC*ND];   /* 解调后的符号                              */
     float        f_est;
     COMP         rx_filter_memory[COHPSK_NC*ND][COHPSK_NFILTER];
     COMP         ct_symb_buf[NCT_SYMB_BUF][COHPSK_NC*ND];
-    int          ct;                                    /* coarse timing offset in symbols                       */
-    float        rx_timing;                             /* fine timing for last symbol in frame                  */
-    int          nin;                                   /* number of samples to input for next symbol            */
+    int          ct;                                    /* 粗定时偏移（以符号为单位）                */
+    float        rx_timing;                             /* 帧内最后一个符号的精细定时                */
+    int          nin;                                   /* 下一个符号需要输入的样本数                */
     float        f_fine_est;
     COMP         ff_rect;
     COMP         ff_phase;
@@ -75,12 +74,12 @@ struct COHPSK {
     int          *ptest_bits_coh_rx[2];
     int          *ptest_bits_coh_end;
 
-    /* counting bit errors using pilots */
+    /* 使用导频统计误码 */
 
     int           npilotbits;
     int           npilotbiterrors;
 
-    /* optional log variables used for testing Octave to C port */
+    /* 用于测试 Octave 到 C 移植的可选日志变量 */
 
     COMP          *rx_baseband_log;
     int            rx_baseband_log_col_index;
@@ -97,16 +96,16 @@ struct COHPSK {
     float         *rx_timing_log;
     int            rx_timing_log_index;
 
-    /* demodulated bits before diversity combination for test/instrumentation purposes */
+    /* 分集合并前的解调比特，用于测试/仪表测量目的 */
 
     float          rx_bits_lower[COHPSK_BITS_PER_FRAME];
     float          rx_bits_upper[COHPSK_BITS_PER_FRAME];
 
-    /* tx amplitude weights for each carrier for test/instrumentation */
+    /* 用于测试/仪表测量的每个载波的发射幅度加权 */
 
     float          carrier_ampl[COHPSK_NC*ND];
 
-    /* Flag enabling simple freq est mode */
+    /* 启用简单频偏估计模式的标志 */
     int            freq_est_mode_reduced;
 };
 

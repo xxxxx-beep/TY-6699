@@ -4,7 +4,7 @@
   AUTHOR......: David Rowe & Phil Ayres
   DATE CREATED: July 2017
 
- * TODO - what is this file doing?
+ * TODO - 说明此文件的用途
  * 
 \*---------------------------------------------------------------------------*/
 
@@ -65,9 +65,16 @@ void setup_map(WIDEBAND_MAP * wb_map, int Nt, int K);
 #define C2WB_PLOT
 
 
-//TODO: move all this to the standard codec2.c functions
+// TODO: 将所有这些移到标准的codec2.c函数中
 #ifdef IGNORE
 
+/**
+ * @brief 主函数（仅IGNORE模式下编译）
+ *
+ * @param argc 
+ * @param argv 
+ * @return 
+ */
 int main(int argc, char *argv[])
 {
     struct CODEC2 *codec2;
@@ -103,8 +110,7 @@ int main(int argc, char *argv[])
     dump_on("c2demo");
 #endif
 
-    /* Note only one set of Codec 2 states is required for an encoder
-       and decoder pair. */
+    /* 注意：编码器和解码器组合只需一套 Codec 2 状态。 */
 
     codec2 = codec2_create(CODEC2_MODE_WB);
     nsam = C2WB_SPERF; //codec2_samples_per_frame(codec2);
@@ -129,16 +135,37 @@ int main(int argc, char *argv[])
 }
 #endif
 
+/**
+ * @brief 宽带编码（当前为空实现）
+ *
+ * @param c2 
+ * @param bits 
+ * @param speech 
+ */
 void codec2_encode_wb(struct CODEC2 *c2, unsigned char * bits, short speech[])
 {
     return;
 }
 
+/**
+ * @brief 宽带解码（当前为空实现）
+ *
+ * @param c2 
+ * @param speech 
+ * @param bits 
+ */
 void codec2_decode_wb(struct CODEC2 *c2, short speech[], const unsigned char * bits)
 {
     return;
 }
 
+/**
+ * @brief 计算各谐波幅度对应的频率（kHz）
+ *
+ * @param Wo 
+ * @param L 
+ * @param Am_freqs_kHz 
+ */
 void calculate_Am_freqs_kHz(float Wo, int L, float Am_freqs_kHz[L])
 {
     //(1:L)*Wo*4/pi;
@@ -149,8 +176,17 @@ void calculate_Am_freqs_kHz(float Wo, int L, float Am_freqs_kHz[L])
 }
 
 
-// Adapted from newamp.m
+// 改编自 newamp.m
 
+/**
+ * @brief 在Mel频率尺度上将可变速率L矢量重采样为固定速率K
+ *
+ * @param c2const 
+ * @param model 
+ * @param K 
+ * @param rate_K_surface 
+ * @param rate_K_sample_freqs_kHz 
+ */
 void resample_const_rate_f_mel(C2CONST *c2const, MODEL * model, float K, float* rate_K_surface, float* rate_K_sample_freqs_kHz)
 {
     mel_sample_freqs_kHz(rate_K_sample_freqs_kHz, K, 100, 0.95 * c2const->Fs / 2);
@@ -158,9 +194,23 @@ void resample_const_rate_f_mel(C2CONST *c2const, MODEL * model, float K, float* 
 }
 
 
-// Updates rate_K_vec with the corrected values
+// 用校正后的值更新rate_K_vec
 // function [rate_K_vec_corrected orig_error error nasty_error_log nasty_error_m_log] = correct_rate_K_vec(rate_K_vec, rate_K_sample_freqs_kHz, AmdB, AmdB_, K, Wo, L, Fs)
 
+/**
+ * @brief 校正速率K矢量以恢复频谱峰值（共振峰）
+ *
+ * @param model 
+ * @param rate_K_vec 
+ * @param rate_K_sample_freqs_kHz 
+ * @param Am_freqs_kHz 
+ * @param orig_AmdB 
+ * @param K 
+ * @param Wo 
+ * @param L 
+ * @param Fs 
+ * @param rate_K_vec_corrected 
+ */
 void correct_rate_K_vec(MODEL *model, float rate_K_vec[], float rate_K_sample_freqs_kHz[], float Am_freqs_kHz[], float orig_AmdB[], int K, float Wo, int L, int Fs, float rate_K_vec_corrected[])
 {
 
@@ -320,6 +370,15 @@ void correct_rate_K_vec(MODEL *model, float rate_K_vec[], float rate_K_sample_fr
 
 }
 
+/**
+ * @brief 计算D和E之间的差值（DCT系数差异）
+ *
+ * @param rows 
+ * @param cols 
+ * @param D 
+ * @param E 
+ * @param diff_de 
+ */
 void diff_de(int rows, int cols, float D[rows][cols], float E[rows][cols], float diff_de[rows][cols])
 {
 
@@ -332,6 +391,13 @@ void diff_de(int rows, int cols, float D[rows][cols], float E[rows][cols], float
 
 }
 
+/**
+ * @brief 计算数组的平均值
+ *
+ * @param data 
+ * @param n 
+ * @return 
+ */
 float mean(float data[], int n)
 {
     float sum = 0.0;
@@ -343,6 +409,15 @@ float mean(float data[], int n)
     return sum / n;
 }
 
+/**
+ * @brief 将二维数组的列提取为行向量
+ *
+ * @param rows 
+ * @param cols 
+ * @param data 
+ * @param col 
+ * @param res 
+ */
 void array_col_to_row(int rows, int cols, float data[rows][cols], int col, float res[])
 {
     int row;
@@ -351,6 +426,13 @@ void array_col_to_row(int rows, int cols, float data[rows][cols], int col, float
     }
 }
 
+/**
+ * @brief 计算数组的标准差
+ *
+ * @param data 
+ * @param rows 
+ * @return 
+ */
 float std(float data[], int rows)
 {
     float standardDeviation = 0.0;
@@ -361,6 +443,14 @@ float std(float data[], int rows)
     return sqrt(standardDeviation / rows);
 }
 
+/**
+ * @brief 计算二维数组每列的标准差
+ *
+ * @param rows 
+ * @param cols 
+ * @param data 
+ * @param res 
+ */
 void std_on_cols(int rows, int cols, float data[rows][cols], float res[])
 {
     float row_from_col[cols];
@@ -371,6 +461,15 @@ void std_on_cols(int rows, int cols, float data[rows][cols], float res[])
     }
 }
 
+/**
+ * @brief 计算D和E之间差值的平均标准差
+ *
+ * @param rows 
+ * @param cols 
+ * @param D 
+ * @param E 
+ * @return 
+ */
 float mean_std_diff_de(int rows, int cols, float D[rows][cols], float E[rows][cols])
 {
     float matrix_diff_de[rows][cols];
@@ -385,6 +484,19 @@ float mean_std_diff_de(int rows, int cols, float D[rows][cols], float E[rows][co
 //% TODO: (i) quantisation of DCT coeffs (ii) break into separate encoder and decoder functions
 //
 //function [model_block_ dct2_sd qn rate_K_surface_block rate_K_surface_block_] = wideband_enc_dec(model_block, rmap, cmap)
+/**
+ * @brief 宽带编解码：对一整块模型参数进行DCT量化和反量化
+ *
+ * @param c2const 
+ * @param n_block_frames 
+ * @param model_block 
+ * @param wb_map 
+ * @param model_block_ 
+ * @param dct2_sd 
+ * @param p_qn 
+ * @param rate_K_surface_block 
+ * @param rate_K_surface_block_ 
+ */
 
 void wideband_enc_dec(C2CONST *c2const, int n_block_frames, MODEL model_block[n_block_frames], WIDEBAND_MAP * wb_map,
                       MODEL model_block_[n_block_frames], float dct2_sd[n_block_frames], int * p_qn, float rate_K_surface_block[n_block_frames][C2WB_K], float rate_K_surface_block_[n_block_frames][C2WB_K])
@@ -537,6 +649,13 @@ void wideband_enc_dec(C2CONST *c2const, int n_block_frames, MODEL model_block[n_
     }
 }
 
+/**
+ * @brief 设置宽带映射表（扫描顺序和量化顺序）
+ *
+ * @param wb_map 
+ * @param Nt 
+ * @param K 
+ */
 void setup_map(WIDEBAND_MAP * wb_map, int Nt, int K)
 {
 
@@ -583,9 +702,16 @@ void setup_map(WIDEBAND_MAP * wb_map, int Nt, int K)
 function [model_ rate_K_surface] = experiment_rate_K_dct2(model, plots=1)
  */
 
-//TODO - review and produce a unit test for this
-// this is really just a draft at this point
+// TODO - 审查并为此编写单元测试
+// 目前这真的只是一个草稿
 
+/**
+ * @brief 速率K和DCT2实验函数（草稿阶段）
+ *
+ * @param c2const 
+ * @param model_frames 
+ * @param total_frames 
+ */
 void experiment_rate_K_dct2(C2CONST *c2const, MODEL model_frames[], const int total_frames)
 {
 

@@ -1,21 +1,21 @@
 /*  -*-  mode: c; tab-width: 4; indent-tabs-mode: t; c-basic-offset: 4; coding: utf-8  -*-  */
 /************************************************************************************
 **                                                                                 **
-**                               mcHF QRP Transceiver                              **
+**                               mcHF QRP 收发信机                              **
 **                             K Atanassov - M0NKA 2014                            **
 **                                                                                 **
 **---------------------------------------------------------------------------------**
 **                                                                                 **
-**  File name:                                                                     **
-**  Description:                                                                   **
-**  Last Modified:                                                                 **
-**  Licence:		GNU GPLv3                                                      **
+**  文件名:                                                                       **
+**  描述:                                                                         **
+**  最后修改:                                                                     **
+**  许可证:		GNU GPLv3                                                      **
 ************************************************************************************/
 
 #include "filters.h"
 /*
- 	 * 89 tap FIR lowpass filter for AM demodulation
-     * 10 kHz lowpass
+ 	 * 用于 AM 解调的 89 抽头 FIR 低通滤波器
+     * 10 kHz 低通
      * Fc = 9.70 kHz
 	 *
      * -6dB @ 10.0 kHz
@@ -23,7 +23,7 @@
      * -40dB @ 10.8 kHz
      * -60dB > 11.13 kHz
      *
-     * 20141205 by KA7OEI using Iowa Hills Hilbert Filter Designer
+     * 20141205 由 KA7OEI 使用 Iowa Hills 希尔伯特滤波器设计器设计
 */
 
 const float iq_rx_am_10k_coeffs[IQ_RX_NUM_TAPS] =
@@ -120,12 +120,12 @@ const float iq_rx_am_10k_coeffs[IQ_RX_NUM_TAPS] =
 };
 
 /*
- 	 * 89 tap FIR lowpass filter for AM demodulation
-     * "2.3 kHz lowpass"
+ 	 * 用于 AM 解调的 89 抽头 FIR 低通滤波器
+     * "2.3 kHz 低通"
      *
-     * NOTE:  Because the actual bandpass is TWICE the lowpass, and the fact that one must off-
-     * tune the receiver slightly to avoid the "zero-Hz" hole in the center of the passband,
-     * this filter is somewhat narrower than "2.3 kHz"
+     * 注：由于实际带通是低通的两倍，并且必须偏移—
+     * 请略微调谐接收机，以避免通带中心的"零赫兹"陷波，
+     * 该滤波器比"2.3 kHz"稍窄
      *
      * Fc = 1.78 kHz
      *
@@ -134,7 +134,7 @@ const float iq_rx_am_10k_coeffs[IQ_RX_NUM_TAPS] =
      * -40dB @ 2.90 kHz
      * -60dB > 3.09 kHz
      *
-     * 20141205 by KA7OEI using Iowa Hills Hilbert Filter Designer
+     * 20141205 由 KA7OEI 使用 Iowa Hills 希尔伯特滤波器设计器设计
 */
 
 const float iq_rx_am_2k3_coeffs[IQ_RX_NUM_TAPS] =
@@ -231,8 +231,8 @@ const float iq_rx_am_2k3_coeffs[IQ_RX_NUM_TAPS] =
 };
 
 /*
- 	 * 89 tap FIR lowpass filter for AM demodulation
-     * 3.6 kHz lowpass
+ 	 * 用于 AM 解调的 89 抽头 FIR 低通滤波器
+     * 3.6 kHz 低通
      * Fc = 3.41 kHz
      *
      * -6dB @ 3.61 kHz
@@ -240,7 +240,7 @@ const float iq_rx_am_2k3_coeffs[IQ_RX_NUM_TAPS] =
      * -40dB @ 4.52 kHz
      * -60dB > 4.73 kHz
      *
-     * 20141205 by KA7OEI using Iowa Hills Hilbert Filter Designer
+     * 20141205 由 KA7OEI 使用 Iowa Hills 希尔伯特滤波器设计器设计
 */
 
 const float iq_rx_am_3k6_coeffs[IQ_RX_NUM_TAPS] =
@@ -336,18 +336,18 @@ const float iq_rx_am_3k6_coeffs[IQ_RX_NUM_TAPS] =
     0.000194236006761998,
 };
 
-/* alternative lowpass filter for AM demodulation
+/* AM 解调用备选低通滤波器
  *
- * the problem with the 5k filter is that heterodynes that occur
- * because of the 5k carrier spacing in broadcast stations
- * therefore this alternative filter with a cutoff at 4k5
- * 89 tap FIR lowpass filter
- * 4k5 lowpass ParkMcClellan
+ * 5k 滤波器的问题在于所产生的差拍
+ * 由于广播电台的载波间隔为 5kHz
+ * 因此这款截止频率为 4k5 的备选滤波器
+ * 89 抽头 FIR 低通滤波器
+ * 4k5 低通 ParkMcClellan
  *
  * -6dB @ 4.5kHz
  * -24dB @ 5kHz
  * Fc = 4.32kHz (0.1800)
- * Window off, transition width 0.06
+ * 无窗，过渡带宽 0.06
  *
  */
 const float iq_rx_am_4k5_coeffs[IQ_RX_NUM_TAPS] =
@@ -446,18 +446,18 @@ const float iq_rx_am_4k5_coeffs[IQ_RX_NUM_TAPS] =
 
 
 /*
- 	 * 89 tap FIR lowpass filter for AM demodulation
-     * 5 kHz lowpass
+ 	 * 用于 AM 解调的 89 抽头 FIR 低通滤波器
+     * 5 kHz 低通
      * Fc = 2.30 kHz (0.096)
      * BW = 5.09 kHz (0.212)
-     * Phase = 0.0 Deg
+     * 相位 = 0.0 度
 	 *
      * -6dB @ 5.0 kHz
      * -20dB @ 5.6 kHz
      * -40dB @ 6.0 kHz
      * -60dB > 6.2 kHz
      *
-     * 20150724 by KA7OEI using Iowa Hills Hilbert Filter Designer
+     * 20150724 由 KA7OEI 使用 Iowa Hills 希尔伯特滤波器设计器设计
      *
 */
 
@@ -555,18 +555,18 @@ const float iq_rx_am_5k_coeffs[IQ_RX_NUM_TAPS] =
 };
 
 /*
- 	 * 89 tap FIR lowpass filter for AM demodulation
-     * 6 kHz lowpass
+ 	 * 用于 AM 解调的 89 抽头 FIR 低通滤波器
+     * 6 kHz 低通
      * Fc = 2.64 kHz (0.110)
      * BW = 638 kHz (0.266)
-     * Phase = 0.0 Deg
+     * 相位 = 0.0 度
 	 *
      * -6dB @ 6.0 kHz
      * -20dB @ 6.5 kHz
      * -40dB @ 7.0 kHz
      * -60dB > 7.2 kHz
      *
-     * 20150724 by KA7OEI using Iowa Hills Hilbert Filter Designer
+     * 20150724 由 KA7OEI 使用 Iowa Hills 希尔伯特滤波器设计器设计
      *
 */
 
@@ -665,18 +665,18 @@ const float iq_rx_am_6k_coeffs[IQ_RX_NUM_TAPS] =
 
 
 /*
- 	 * 89 tap FIR lowpass filter for AM demodulation
-     * 7.5 kHz lowpass
+ 	 * 用于 AM 解调的 89 抽头 FIR 低通滤波器
+     * 7.5 kHz 低通
      * Fc = 3.50 kHz (0.146)
      * BW = 7.73 kHz (0.322)
-     * Phase = 0.0 Deg
+     * 相位 = 0.0 度
 	 *
      * -6dB @ 7.5 kHz
      * -20dB @ 8.1 kHz
      * -40dB @ 8.5 kHz
      * -60dB > 8.7 kHz
      *
-     * 20150724 by KA7OEI using Iowa Hills Hilbert Filter Designer
+     * 20150724 由 KA7OEI 使用 Iowa Hills 希尔伯特滤波器设计器设计
 
 */
 

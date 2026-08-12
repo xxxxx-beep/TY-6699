@@ -24,11 +24,11 @@ enum
     ConfigEntry_UInt32_16,
     ConfigEntry_Int32_16,
     ConfigEntry_Int16,
-	ConfigEntry_Int32,			//this type saves and reads two subsequent 16bit words
-	ConfigEntry_UInt8x2,      // this type saves and reads two indepent 8 bit values stored in a 16bit structure. This is relevant for defaults, which are independent
+	ConfigEntry_Int32,			//此类型保存并读取后续两个 16 位字
+	ConfigEntry_UInt8x2,      // 此类型保存存储于 16 位结构中的两个独立 8 位值；这适用于彼此独立的默认值
 //  ConfigEntry_Bool,
-	Calib_Val = 0x10000000,     // if this is "or"ed with a normal ConfigEntry_... value, it indicates this parameter is a hardware calibration parameter.
-	ConfigEntry_TypeMask = 0x0000ffff, // we support 2^16 different types, this is plenty.
+	Calib_Val = 0x10000000,     // 若与普通 ConfigEntry_... 值进行或运算，则表示该参数为硬件校准参数。
+	ConfigEntry_TypeMask = 0x0000ffff, // 支持 2^16 种不同类型，数量充足。
 };
 
 typedef struct
@@ -48,44 +48,44 @@ const ConfigEntryDescriptor* UiConfiguration_GetEntry(uint16_t id);
 void        UiConfiguration_LoadEepromValues(bool load_freq_mode_defaults, bool load_eeprom_defaults);
 uint16_t    UiConfiguration_SaveEepromValues(void);
 
-// Configuration Value Definitions Follow
+// 以下为配置值定义
 //
 //
-#define SIDETONE_MAX_GAIN   15      // Maximum sidetone gain
-#define DEFAULT_SIDETONE_GAIN   5   // Default sidetone gain
+#define SIDETONE_MAX_GAIN   15      // 最大侧音增益
+#define DEFAULT_SIDETONE_GAIN   5   // 默认侧音增益
 //
-#define CW_KEYER_SPEED_MIN     5       // Minimum keyer speed
-#define CW_KEYER_SPEED_MAX     48      // Maximum keyer speed
-#define CW_KEYER_SPEED_DEFAULT 20      // Default keyer speed
+#define CW_KEYER_SPEED_MIN     5       // 最小键控速度
+#define CW_KEYER_SPEED_MAX     48      // 最大键控速度
+#define CW_KEYER_SPEED_DEFAULT 20      // 默认键控速度
 //
 
 //
-#define USB_FREQ_THRESHOLD  (10000000)    // dial frequency at and above which the default is USB, Hz
+#define USB_FREQ_THRESHOLD  (10000000)    // 默认使用 USB 的拨号频率（及以上），单位 Hz
 //
 //
-#define MIN_RIT_VALUE       -60     // Minimum RIT Value -1.2 kHz
-#define MAX_RIT_VALUE       60      // Maximum RIT Value +1.2 kHz
+#define MIN_RIT_VALUE       -60     // 最小 RIT 值：-1.2 kHz
+#define MAX_RIT_VALUE       60      // 最大 RIT 值：+1.2 kHz
 
-#define LINEOUT_GAIN_DEFAULT    0x49    // Default lineout gain setting in dB steps
-#define LINEOUT_GAIN_MIN        1       //  min lineout gain setting in dB steps
-#define LINEOUT_GAIN_MAX        0x50    //  max lineout gain setting in dB steps
+#define LINEOUT_GAIN_DEFAULT    0x49    // 默认线路输出增益设置，单位 dB 步进
+#define LINEOUT_GAIN_MIN        1       // 最小线路输出增益设置，单位 dB 步进
+#define LINEOUT_GAIN_MAX        0x50    // 最大线路输出增益设置，单位 dB 步进
 
 
-#define AUDIO_GAIN_DEFAULT  16      // Default audio gain
-#define AUDIO_GAIN_MAX      30      // Maximum audio gain setting
+#define AUDIO_GAIN_DEFAULT  16      // 默认音频增益
+#define AUDIO_GAIN_MAX      30      // 最大音频增益设置
 
-#define DIG_GAIN_MAX        31      // Maximum audio gain setting
-#define DIG_GAIN_DEFAULT    16      // Default audio gain
+#define DIG_GAIN_MAX        31      // 最大音频增益设置
+#define DIG_GAIN_DEFAULT    16      // 默认音频增益
 
 //
-// The following are used in the max volume setting in the menu system
+// 以下定义菜单系统中的最大音量设置
 //
-#define MAX_VOLUME_MIN              8       // Minimum setting for maximum volume
-#define MAX_VOLUME_MAX              AUDIO_GAIN_MAX      // Maximum setting for maximum volume
+#define MAX_VOLUME_MIN              8       // 最大音量的最小设置
+#define MAX_VOLUME_MAX              AUDIO_GAIN_MAX      // 最大音量的最大设置
 #define MAX_VOLUME_DEFAULT          AUDIO_GAIN_DEFAULT
 //
-#define MAX_VOLUME_RED_THRESH  10      // "MAX VOLUME" setting at or below which number will be RED to warn user
-#define MAX_VOLUME_YELLOW_THRESH  16  // "MAX VOLUME" setting at or below which number will be YELLOW to warn user
+#define MAX_VOLUME_RED_THRESH  10      // “最大音量”设置小于等于此值时显示红色警告
+#define MAX_VOLUME_YELLOW_THRESH  16  // “最大音量”设置小于等于此值时显示黄色警告
 
 #define MAGNIFY_MIN                 0
 #define MAGNIFY_MAX                 5
@@ -93,17 +93,17 @@ uint16_t    UiConfiguration_SaveEepromValues(void);
 #define MAGNIFY_NUM                 (MAGNIFY_MAX+1)
 
 //
-#define PA_BIAS_MAX         115     // Maximum PA Bias Setting
-#define PA_BIAS_DEFAULT     0       // Default PA Bias setting
-#define PA_BIAS_LOW_LIMIT   20      // Minimum bias setting.  (Below this, number is red)
+#define PA_BIAS_MAX         115     // 最大 PA 偏置设置
+#define PA_BIAS_DEFAULT     0       // 默认 PA 偏置设置
+#define PA_BIAS_LOW_LIMIT   20      // 最小偏置设置（低于此值时显示红色）
 //
-#define BIAS_OFFSET         25      // Offset value to be added to bias setting
-//  DA value = (OFFSET + (2*setting))  where DA value is 0-255
+#define BIAS_OFFSET         25      // 加到偏置设置上的偏移值
+// DA 值 =（偏移量 + 2×设置值），DA 值范围为 0–255
 //
 
-#define XVERTER_MULT_MAX        10      // maximum LO multipler in xverter mode
-#define XVERTER_OFFSET_MAX_HZ    999999000   //  transverter offset is in Hz (999,999,999 Hz), above khz
-#define XVERTER_OFFSET_MAX      1019999999   // Maximum transverter offset (19,999,999,999 kHz ~ 20 Ghz)
+#define XVERTER_MULT_MAX        10      // xverter 模式下的最大 LO 倍频
+#define XVERTER_OFFSET_MAX_HZ    999999000   // 收发转换器偏移量单位为 Hz（999,999,999 Hz），超过千赫兹范围
+#define XVERTER_OFFSET_MAX      1019999999   // 最大收发转换器偏移量（19,999,999,999 kHz，约 20 GHz）
 //
 #define AUTO_LSB_USB_OFF        0
 #define AUTO_LSB_USB_ON         1
@@ -111,7 +111,7 @@ uint16_t    UiConfiguration_SaveEepromValues(void);
 #define AUTO_LSB_USB_MAX        2
 #define AUTO_LSB_USB_DEFAULT    AUTO_LSB_USB_60M
 
-// used to limit the voltmeter calibration parameters
+// 用于限制电压表校准参数
 //
 #define POWER_VOLTMETER_CALIBRATE_DEFAULT   100
 #define POWER_VOLTMETER_CALIBRATE_MIN       00
@@ -140,16 +140,16 @@ uint16_t    UiConfiguration_SaveEepromValues(void);
 //
 // *************************************************************************************************************************
 //
-// EEPROM Items IDs
+// EEPROM 项目 ID
 //
-// These do NOT use "enum" as it is important that the number *NOT* change
-// by the insertion of new variables:  All NEW variable should be placed at
-// the END of the list to maintain compatibility with older versions and the settings!
-// If a firmware no longer uses an ID, do not delete the ID entry, just comment it out!
-// This allows to track former use of an ID for a particular purpose.
-// DO NOT REUSE PREVIOUSLY USED IDs without thinking twice. Old entries from former
-// use may cause unexpected behavior with the new firmware and vice versa
-// if downgrading from a new one to an old firmware.
+// 这些不使用 enum，因为编号绝不能改变
+// 插入新变量时：所有新变量都应放在
+// 列表末尾，以保持与旧版本及其设置的兼容性！
+// 若固件不再使用某个 ID，不要删除该 ID 条目，只需将其注释掉！
+// 这样可跟踪某个 ID 过去的特定用途。
+// 未经慎重考虑不得重复使用已用过的 ID。旧条目可能
+// 导致新固件出现意外行为，反之亦然
+// 从新固件降级到旧固件时。
 //
 //
 
@@ -170,13 +170,13 @@ uint16_t    UiConfiguration_SaveEepromValues(void);
 #define EEPROM_CW_KEYER_MODE				14
 #define EEPROM_CW_SIDETONE_GAIN				15
 #define EEPROM_MIC_BOOST					16
-#define EEPROM_TX_IQ_80M_GAIN_BALANCE		17      // TX gain balance
-#define EEPROM_TX_IQ_80M_PHASE_BALANCE		18      // TX phase balance
+#define EEPROM_TX_IQ_80M_GAIN_BALANCE		17      // 发射增益平衡
+#define EEPROM_TX_IQ_80M_PHASE_BALANCE		18      // 发射相位平衡
 #define EEPROM_RX_IQ_80M_GAIN_BALANCE		19
 #define EEPROM_RX_IQ_80M_PHASE_BALANCE		20
 
 #if 0 /* config value locations below are no longer in use since 2.5.18 */
-#define EEPROM_BAND0_MODE					21      // Band/mode/filter memory per-band - bands indexed from here
+#define EEPROM_BAND0_MODE					21      // 每波段的频段/模式/滤波器存储，波段索引从此处开始
 #define EEPROM_BAND1_MODE					22
 #define EEPROM_BAND2_MODE					23
 #define EEPROM_BAND3_MODE					24
@@ -193,10 +193,10 @@ uint16_t    UiConfiguration_SaveEepromValues(void);
 #define EEPROM_BAND14_MODE					35
 #define EEPROM_BAND15_MODE					36
 #define EEPROM_BAND16_MODE					37
-#define EEPROM_BAND17_MODE					38      // "Floating" General coverage band
+#define EEPROM_BAND17_MODE					38      // “浮动”通用覆盖波段
 //
 //
-#define EEPROM_BAND0_FREQ_HIGH				39      // Per-band frequency, high word - bands indexed from here
+#define EEPROM_BAND0_FREQ_HIGH				39      // 每波段频率高字，波段索引从此处开始
 #define EEPROM_BAND1_FREQ_HIGH				40
 #define EEPROM_BAND2_FREQ_HIGH				41
 #define EEPROM_BAND3_FREQ_HIGH				42
@@ -213,10 +213,10 @@ uint16_t    UiConfiguration_SaveEepromValues(void);
 #define EEPROM_BAND14_FREQ_HIGH				53
 #define EEPROM_BAND15_FREQ_HIGH				54
 #define EEPROM_BAND16_FREQ_HIGH				55
-#define EEPROM_BAND17_FREQ_HIGH				56      // "Floating" General coverage band
+#define EEPROM_BAND17_FREQ_HIGH				56      // “浮动”通用覆盖波段
 //
 //
-#define EEPROM_BAND0_FREQ_LOW				57      // Per-band frequency, high word - bands indexed from here
+#define EEPROM_BAND0_FREQ_LOW				57      // 每波段频率高字，波段索引从此处开始
 #define EEPROM_BAND1_FREQ_LOW				58
 #define EEPROM_BAND2_FREQ_LOW				59
 #define EEPROM_BAND3_FREQ_LOW				60
@@ -233,74 +233,74 @@ uint16_t    UiConfiguration_SaveEepromValues(void);
 #define EEPROM_BAND14_FREQ_LOW				71
 #define EEPROM_BAND15_FREQ_LOW				72
 #define EEPROM_BAND16_FREQ_LOW				73
-#define EEPROM_BAND17_FREQ_LOW				74      // "Floating" General coverage band
+#define EEPROM_BAND17_FREQ_LOW				74      // “浮动”通用覆盖波段
 
 #endif
 //
 //
-#define EEPROM_FREQ_CAL						75      // Frequency calibration
-#define EEPROM_NB_SETTING					76      // Noise Blanker Setting
+#define EEPROM_FREQ_CAL						75      // 频率校准
+#define EEPROM_NB_SETTING					76      // 噪声抑制器设置
 //#define EEPROM_AGC_MODE						77      // AGC setting
-#define EEPROM_MIC_GAIN						78      // Mic gain setting
-#define EEPROM_LINE_GAIN					79      // Line gain setting
-#define EEPROM_SIDETONE_FREQ				80      // Sidetone frequency (Hz)
-#define EEPROM_SPEC_SCOPE_SPEED				81      // Spectrum Scope Speed
-#define EEPROM_SPECTRUM_FILTER				82      // Spectrum Scope filter strength
+#define EEPROM_MIC_GAIN						78      // 麦克风增益设置
+#define EEPROM_LINE_GAIN					79      // 线路增益设置
+#define EEPROM_SIDETONE_FREQ				80      // 侧音频率（Hz）
+#define EEPROM_SPEC_SCOPE_SPEED				81      // 频谱显示速度
+#define EEPROM_SPECTRUM_FILTER				82      // 频谱显示滤波器强度
 //#define EEPROM_RX_GAIN						83      // RX Gain setting (e.g. minimum RF gain as might be used for manual AGC)
 //#define EEPROM_AGC_CUSTOM_DECAY				84      // Custom setting for AGC decay rate
-#define EEPROM_SPECTRUM_TRACE_COLOUR		85      // Custom setting for spectrum scope trace colour
-#define EEPROM_SPECTRUM_GRID_COLOUR			86      // Custom setting for spectrum scope grid colour
-#define EEPROM_SPECTRUM_SCALE_COLOUR		87      // Custom setting for spectrum scope frequency scale colour
-#define EEPROM_PADDLE_REVERSE				88      // TRUE if paddle is to be reversed
-#define EEPROM_CW_RX_DELAY					89      // Delay after last CW element before returning to receive
-#define EEPROM_SPECTRUM_CENTRE_LINE_COLOUR	90  // Custom setting for spectrum scope grid center marker colour
+#define EEPROM_SPECTRUM_TRACE_COLOUR		85      // 频谱轨迹颜色自定义设置
+#define EEPROM_SPECTRUM_GRID_COLOUR			86      // 频谱网格颜色自定义设置
+#define EEPROM_SPECTRUM_SCALE_COLOUR		87      // 频谱频率刻度颜色自定义设置
+#define EEPROM_PADDLE_REVERSE				88      // 为真时反转电键
+#define EEPROM_CW_RX_DELAY					89      // 最后一个 CW 单元结束后返回接收的延迟
+#define EEPROM_SPECTRUM_CENTRE_LINE_COLOUR	90  // 频谱网格中心标记颜色自定义设置
 //
-#define EEPROM_DETECTOR_COUPLING_COEFF_2200M 91  // Calibration coupling coefficient for FWD/REV power sensor for 80 meters
-#define EEPROM_DETECTOR_COUPLING_COEFF_630M	92  // Calibration coupling coefficient for FWD/REV power sensor for 80 meters
-#define EEPROM_DETECTOR_COUPLING_COEFF_80M	93  // Calibration coupling coefficient for FWD/REV power sensor for 80 meters
-#define EEPROM_DETECTOR_COUPLING_COEFF_40M	94  // Calibration coupling coefficient for FWD/REV power sensor for 60/40 meters
-#define EEPROM_DETECTOR_COUPLING_COEFF_20M	95  // Calibration coupling coefficient for FWD/REV power sensor for 30/20/17 meters
-#define EEPROM_DETECTOR_COUPLING_COEFF_15M	96  // Calibration coupling coefficient for FWD/REV power sensor for 15/12/10 meters
+#define EEPROM_DETECTOR_COUPLING_COEFF_2200M 91  // 80 米正向/反向功率传感器的校准耦合系数
+#define EEPROM_DETECTOR_COUPLING_COEFF_630M	92  // 80 米正向/反向功率传感器的校准耦合系数
+#define EEPROM_DETECTOR_COUPLING_COEFF_80M	93  // 80 米正向/反向功率传感器的校准耦合系数
+#define EEPROM_DETECTOR_COUPLING_COEFF_40M	94  // 60/40 米正向/反向功率传感器的校准耦合系数
+#define EEPROM_DETECTOR_COUPLING_COEFF_20M	95  // 30/20/17 米正向/反向功率传感器的校准耦合系数
+#define EEPROM_DETECTOR_COUPLING_COEFF_15M	96  // 15/12/10 米正向/反向功率传感器的校准耦合系数
 //
-// The following are the coefficients used to set the RF output power settings
+// 以下系数用于设置 RF 输出功率
 //
-#define EEPROM_BAND0_5W						97      // 5 watt power setting, 80m
-#define EEPROM_BAND1_5W						98      // 5 watt power setting, 60m
-#define EEPROM_BAND2_5W						99      // 5 watt power setting, 40m
-#define EEPROM_BAND3_5W						100     // 5 watt power setting, 30m
-#define EEPROM_BAND4_5W						101     // 5 watt power setting, 20m
-#define EEPROM_BAND5_5W						102     // 5 watt power setting, 17m
-#define EEPROM_BAND6_5W						103     // 5 watt power setting, 15m
-#define EEPROM_BAND7_5W						104     // 5 watt power setting, 12m
-#define EEPROM_BAND8_5W						105     // 5 watt power setting, 10m
-#define EEPROM_BAND9_5W						106     // 5 watt power setting, 6m
-#define EEPROM_BAND10_5W					107     // 5 watt power setting, 4m
-#define EEPROM_BAND11_5W					108     // 5 watt power setting, 2m
-#define EEPROM_BAND12_5W					109     // 5 watt power setting, 70cm
-#define EEPROM_BAND13_5W					110     // 5 watt power setting, 23cm
-#define EEPROM_BAND14_5W					111     // 5 watt power setting, 2200m
-#define EEPROM_BAND15_5W					112     // 5 watt power setting, 630m
-#define EEPROM_BAND16_5W					113     // 5 watt power setting, 160m
-#define EEPROM_BAND17_5W					114     // reserved
+#define EEPROM_BAND0_5W						97      // 5 瓦功率设置，80m
+#define EEPROM_BAND1_5W						98      // 5 瓦功率设置，60m
+#define EEPROM_BAND2_5W						99      // 5 瓦功率设置，40m
+#define EEPROM_BAND3_5W						100     // 5 瓦功率设置，30m
+#define EEPROM_BAND4_5W						101     // 5 瓦功率设置，20m
+#define EEPROM_BAND5_5W						102     // 5 瓦功率设置，17m
+#define EEPROM_BAND6_5W						103     // 5 瓦功率设置，15m
+#define EEPROM_BAND7_5W						104     // 5 瓦功率设置，12m
+#define EEPROM_BAND8_5W						105     // 5 瓦功率设置，10m
+#define EEPROM_BAND9_5W						106     // 5 瓦功率设置，6m
+#define EEPROM_BAND10_5W					107     // 5 瓦功率设置，4m
+#define EEPROM_BAND11_5W					108     // 5 瓦功率设置，2m
+#define EEPROM_BAND12_5W					109     // 5 瓦功率设置，70cm
+#define EEPROM_BAND13_5W					110     // 5 瓦功率设置，23cm
+#define EEPROM_BAND14_5W					111     // 5 瓦功率设置，2200m
+#define EEPROM_BAND15_5W					112     // 5 瓦功率设置，630m
+#define EEPROM_BAND16_5W					113     // 5 瓦功率设置，160m
+#define EEPROM_BAND17_5W					114     // 保留
 //
-#define EEPROM_BAND0_FULL					115     // "FULL" power setting, 80m
-#define EEPROM_BAND1_FULL					116     // "FULL" power setting, 60m
-#define EEPROM_BAND2_FULL					117     // "FULL" power setting, 40m
-#define EEPROM_BAND3_FULL					118     // "FULL" power setting, 30m
-#define EEPROM_BAND4_FULL					119     // "FULL" power setting, 20m
-#define EEPROM_BAND5_FULL					120     // "FULL" power setting, 17m
-#define EEPROM_BAND6_FULL					121     // "FULL" power setting, 15m
-#define EEPROM_BAND7_FULL					122     // "FULL" power setting, 12m
-#define EEPROM_BAND8_FULL					123     // "FULL" power setting, 10m
-#define EEPROM_BAND9_FULL					124     // "FULL" power setting, 6m
-#define EEPROM_BAND10_FULL					125     // "FULL" power setting, 4m
-#define EEPROM_BAND11_FULL					126     // "FULL" power setting, 2m
-#define EEPROM_BAND12_FULL					127     // "FULL" power setting, 70cm
-#define EEPROM_BAND13_FULL					128     // "FULL" power setting, 23cm
-#define EEPROM_BAND14_FULL					129     // "FULL" power setting, 2200m
-#define EEPROM_BAND15_FULL					130     // "FULL" power setting, 630m
-#define EEPROM_BAND16_FULL					131     // "FULL" power setting, 160m
-#define EEPROM_BAND17_FULL					132     // reserved
+#define EEPROM_BAND0_FULL					115     // “满功率”设置，80m
+#define EEPROM_BAND1_FULL					116     // “满功率”设置，60m
+#define EEPROM_BAND2_FULL					117     // “满功率”设置，40m
+#define EEPROM_BAND3_FULL					118     // “满功率”设置，30m
+#define EEPROM_BAND4_FULL					119     // “满功率”设置，20m
+#define EEPROM_BAND5_FULL					120     // “满功率”设置，17m
+#define EEPROM_BAND6_FULL					121     // “满功率”设置，15m
+#define EEPROM_BAND7_FULL					122     // “满功率”设置，12m
+#define EEPROM_BAND8_FULL					123     // “满功率”设置，10m
+#define EEPROM_BAND9_FULL					124     // “满功率”设置，6m
+#define EEPROM_BAND10_FULL					125     // “满功率”设置，4m
+#define EEPROM_BAND11_FULL					126     // “满功率”设置，2m
+#define EEPROM_BAND12_FULL					127     // “满功率”设置，70cm
+#define EEPROM_BAND13_FULL					128     // “满功率”设置，23cm
+#define EEPROM_BAND14_FULL					129     // “满功率”设置，2200m
+#define EEPROM_BAND15_FULL					130     // “满功率”设置，630m
+#define EEPROM_BAND16_FULL					131     // “满功率”设置，160m
+#define EEPROM_BAND17_FULL					132     // 保留
 //
 #if 0 // No longer being used, superseded by filter path
 #define EEPROM_FILTER_300HZ_SEL				133     // Selection of 300 Hz filter
@@ -311,41 +311,41 @@ uint16_t    UiConfiguration_SaveEepromValues(void);
 #define EEPROM_FILTER_WIDE_SEL				138     // Selection of "Wide" filter (>3.6kHz)
 //
 #endif
-#define EEPROM_TX_IQ_10M_GAIN_BALANCE		139     // TX gain balance
-#define EEPROM_TX_IQ_10M_PHASE_BALANCE		140     // TX phase balance
+#define EEPROM_TX_IQ_10M_GAIN_BALANCE		139     // 发射增益平衡
+#define EEPROM_TX_IQ_10M_PHASE_BALANCE		140     // 发射相位平衡
 #define EEPROM_RX_IQ_10M_GAIN_BALANCE		141
 #define EEPROM_RX_IQ_10M_PHASE_BALANCE		142
-#define EEPROM_SENSOR_NULL					143     // Power meter sensor null calibrate
+#define EEPROM_SENSOR_NULL					143     // 功率表传感器零点校准
 //#define   EEPROM_REV_PWR_CAL				144     // REV power meter calibrate
 //
-#define EEPROM_XVERTER_DISP					145     // TRUE if display is offset with transverter frequency offset
-#define EEPROM_XVERTER_OFFSET_HIGH			146     // Frequency by which the display is offset for transverter use, high byte
+#define EEPROM_XVERTER_DISP					145     // 为真时，显示频率叠加收发转换器偏移量
+#define EEPROM_XVERTER_OFFSET_HIGH			146     // 收发转换器模式下显示频率偏移量，高字节
 //
-#define EEPROM_VFO_MEM_MODE					147     // settings of VFO/SPLIT/Memory configuration bits - see variable "vfo_mem_mode" for information.
+#define EEPROM_VFO_MEM_MODE					147     // VFO/分离/存储器配置位设置，详见变量“vfo_mem_mode”
 //
-#define EEPROM_XVERTER_OFFSET_LOW			148     // Low byte of above
+#define EEPROM_XVERTER_OFFSET_LOW			148     // 上述值的低字节
 //
-#define EEPROM_SPECTRUM_MAGNIFY				149     // TRUE if spectrum scope is to be magnified
+#define EEPROM_SPECTRUM_MAGNIFY				149     // 为真时放大频谱显示
 //
 //#define EEPROM_WIDE_FILT_CW_DISABLE			150     // TRUE if wide filters are to be disabled in CW mode
 //#define EEPROM_NARROW_FILT_SSB_DISABLE		151     // TRUE if narrow filters are to be disabled in SSB mode
 //
-#define EEPROM_AM_MODE_DISABLE				152     // TRUE if AM mode is to be disabled
+#define EEPROM_AM_MODE_DISABLE				152     // 为真时禁用 AM 模式
 //
-#define EEPROM_PA_CW_BIAS					153     // If non-zero, this is the PA bias setting when in CW mode
+#define EEPROM_PA_CW_BIAS					153     // 非零时，这是 CW 模式下的 PA 偏置设置
 //
-#define EEPROM_SPECTRUM_DB_DIV				154     // Spectrum Scope dB/Division
-#define EEPROM_SPECTRUM_AGC_RATE			155     // AGC setting for spectrum scope
+#define EEPROM_SPECTRUM_DB_DIV				154     // 频谱显示 dB/刻度
+#define EEPROM_SPECTRUM_AGC_RATE			155     // 频谱显示的 AGC 设置
 //
-#define EEPROM_METER_MODE					156     // Stored setting of meter mode
+#define EEPROM_METER_MODE					156     // 保存的仪表模式设置
 //
-#define EEPROM_ALC_DECAY_TIME				157     // ALC Decay time
-#define EEPROM_ALC_POSTFILT_TX_GAIN			158     // ALC post-filter TX audio gain
+#define EEPROM_ALC_DECAY_TIME				157     // ALC 衰减时间
+#define EEPROM_ALC_POSTFILT_TX_GAIN			158     // ALC 后置滤波器发射音频增益
 //
-#define EEPROM_STEP_SIZE_CONFIG				159     // TRUE if there is to be a line under the frequency digit indicating step size
+#define EEPROM_STEP_SIZE_CONFIG				159     // 为真时，在频率数字下显示表示步进大小的下划线
 //
-#define EEPROM_DSP_MODE						160     // Stores the DSP operational mode
-#define EEPROM_DSP_NR_STRENGTH				161     // Stores the DSP Noise Reduction operational strength
+#define EEPROM_DSP_MODE						160     // 保存 DSP 工作模式
+#define EEPROM_DSP_NR_STRENGTH				161     // 保存 DSP 降噪工作强度
 #ifdef OBSOLETE_NR
 #define EEPROM_DSP_NR_DECOR_BUFLEN			162     // DSP Noise Reduction De-correlator buffer length
 #define EEPROM_DSP_NR_FFT_NUMTAPS			163     // DSP Noise Reduction FFT number of taps
@@ -359,28 +359,28 @@ uint16_t    UiConfiguration_SaveEepromValues(void);
 #endif
 //
 //#define EEPROM_MAX_RX_GAIN					166     // Maximum RX gain - adjusts maximum allowed AGC gain in S-units
-#define EEPROM_TX_AUDIO_COMPRESS			167     // TX audio compressor setting, used to calculate other values
+#define EEPROM_TX_AUDIO_COMPRESS			167     // 发射音频压缩器设置，用于计算其他值
 //
-#define EEPROM_TX_IQ_80M_GAIN_BALANCE_TRANS_OFF		168     // IQ Gain balance for AM reception
+#define EEPROM_TX_IQ_80M_GAIN_BALANCE_TRANS_OFF		168     // AM 接收的 IQ 增益平衡
 //
-#define EEPROM_TX_DISABLE					169     // TRUE of transmit is to be disabled
-#define EEPROM_FLAGS1						170     // Miscellaneous status flag, saved in EEPROM - see variable "flags1"
-#define EEPROM_VERSION_RELEASE				171     // Storage of current version release - used to detect change of firmware
-#define EEPROM_NB_AGC_TIME_CONST			172     // Noise blanker AGC time constant setting
-#define EEPROM_CW_OFFSET_MODE				173     // CW Offset mode
-#define EEPROM_FREQ_CONV_MODE				174     // Frequency Conversion Mode (e.g. I/Q frequency conversion done in receive/transmit to offset from zero)
-#define EEPROM_LSB_USB_AUTO_SELECT			175     // Auto selection of LSB/USB above/below 10 MHz (including 60 meters)
-#define EEPROM_VERSION_MAJOR				176     // Storage of current version build number - used to detect change of firmware
-#define EEPROM_LCD_BLANKING_CONFIG			177     // Configuration of automatic LCD blanking mode settings
-#define EEPROM_VOLTMETER_CALIBRATE			178     // Holder for calibration of the on-screen voltmeter
-#define EEPROM_WATERFALL_COLOR_SCHEME		179     // Color scheme for waterfall display
-#define EEPROM_WATERFALL_VERTICAL_STEP_SIZE 180 // Number of vertical steps of waterfall per iteration
-#define EEPROM_WATERFALL_OFFSET				181     // Palette offset for waterfall
-#define EEPROM_WATERFALL_CONTRAST			182     // Palette contrast multiplier for waterfall
+#define EEPROM_TX_DISABLE					169     // 为真时禁用发射
+#define EEPROM_FLAGS1						170     // 保存在 EEPROM 中的杂项状态标志，详见变量“flags1”
+#define EEPROM_VERSION_RELEASE				171     // 存储当前版本发布号，用于检测固件变化
+#define EEPROM_NB_AGC_TIME_CONST			172     // 噪声抑制器 AGC 时间常数设置
+#define EEPROM_CW_OFFSET_MODE				173     // CW 偏移模式
+#define EEPROM_FREQ_CONV_MODE				174     // 频率转换模式（例如在收发过程中进行 I/Q 频率转换以偏离零点）
+#define EEPROM_LSB_USB_AUTO_SELECT			175     // 10 MHz 以上/以下自动选择 LSB/USB（包括 60 米波段）
+#define EEPROM_VERSION_MAJOR				176     // 存储当前版本构建号，用于检测固件变化
+#define EEPROM_LCD_BLANKING_CONFIG			177     // LCD 自动熄屏模式配置
+#define EEPROM_VOLTMETER_CALIBRATE			178     // 屏幕电压表校准值
+#define EEPROM_WATERFALL_COLOR_SCHEME		179     // 瀑布图显示配色方案
+#define EEPROM_WATERFALL_VERTICAL_STEP_SIZE 180 // 瀑布图每次迭代的垂直步进数
+#define EEPROM_WATERFALL_OFFSET				181     // 瀑布图调色板偏移量
+#define EEPROM_WATERFALL_CONTRAST			182     // 瀑布图调色板对比度乘数
 //
-// VFO A storage
+// VFO A 存储
 //
-#define EEPROM_BAND0_MODE_A					183     // Band/mode/filter memory per-band - bands indexed from here
+#define EEPROM_BAND0_MODE_A					183     // 每波段的频段/模式/滤波器存储，波段索引从此处开始
 #define EEPROM_BAND1_MODE_A					184
 #define EEPROM_BAND2_MODE_A					185
 #define EEPROM_BAND3_MODE_A					186
@@ -397,9 +397,9 @@ uint16_t    UiConfiguration_SaveEepromValues(void);
 #define EEPROM_BAND14_MODE_A				197
 #define EEPROM_BAND15_MODE_A				198
 #define EEPROM_BAND16_MODE_A				199
-#define EEPROM_BAND17_MODE_A				200     // "Floating" General coverage band
+#define EEPROM_BAND17_MODE_A				200     // “浮动”通用覆盖波段
 //
-#define EEPROM_BAND0_FREQ_HIGH_A			201     // Per-band frequency, high word - bands indexed from here
+#define EEPROM_BAND0_FREQ_HIGH_A			201     // 每波段频率高字，波段索引从此处开始
 #define EEPROM_BAND1_FREQ_HIGH_A			202
 #define EEPROM_BAND2_FREQ_HIGH_A			203
 #define EEPROM_BAND3_FREQ_HIGH_A			204
@@ -416,9 +416,9 @@ uint16_t    UiConfiguration_SaveEepromValues(void);
 #define EEPROM_BAND14_FREQ_HIGH_A			215
 #define EEPROM_BAND15_FREQ_HIGH_A			216
 #define EEPROM_BAND16_FREQ_HIGH_A			217
-#define EEPROM_BAND17_FREQ_HIGH_A			218     // "Floating" General coverage band
+#define EEPROM_BAND17_FREQ_HIGH_A			218     // “浮动”通用覆盖波段
 //
-#define EEPROM_BAND0_FREQ_LOW_A				219     // Per-band frequency, high word - bands indexed from here
+#define EEPROM_BAND0_FREQ_LOW_A				219     // 每波段频率高字，波段索引从此处开始
 #define EEPROM_BAND1_FREQ_LOW_A				220
 #define EEPROM_BAND2_FREQ_LOW_A				221
 #define EEPROM_BAND3_FREQ_LOW_A				222
@@ -435,11 +435,11 @@ uint16_t    UiConfiguration_SaveEepromValues(void);
 #define EEPROM_BAND14_FREQ_LOW_A			233
 #define EEPROM_BAND15_FREQ_LOW_A			234
 #define EEPROM_BAND16_FREQ_LOW_A			235
-#define EEPROM_BAND17_FREQ_LOW_A			236     // "Floating" General coverage band
+#define EEPROM_BAND17_FREQ_LOW_A			236     // “浮动”通用覆盖波段
 //
-// VFO B storage
+// VFO B 存储
 //
-#define EEPROM_BAND0_MODE_B					237     // Band/mode/filter memory per-band - bands indexed from here
+#define EEPROM_BAND0_MODE_B					237     // 每波段的频段/模式/滤波器存储，波段索引从此处开始
 #define EEPROM_BAND1_MODE_B					238
 #define EEPROM_BAND2_MODE_B					239
 #define EEPROM_BAND3_MODE_B					240
@@ -456,10 +456,10 @@ uint16_t    UiConfiguration_SaveEepromValues(void);
 #define EEPROM_BAND14_MODE_B				251
 #define EEPROM_BAND15_MODE_B				252
 #define EEPROM_BAND16_MODE_B				253
-#define EEPROM_BAND17_MODE_B				254     // "Floating" General coverage band
+#define EEPROM_BAND17_MODE_B				254     // “浮动”通用覆盖波段
 //
 //
-#define EEPROM_BAND0_FREQ_HIGH_B			255     // Per-band frequency, high word - bands indexed from here
+#define EEPROM_BAND0_FREQ_HIGH_B			255     // 每波段频率高字，波段索引从此处开始
 #define EEPROM_BAND1_FREQ_HIGH_B			256
 #define EEPROM_BAND2_FREQ_HIGH_B			257
 #define EEPROM_BAND3_FREQ_HIGH_B			258
@@ -476,10 +476,10 @@ uint16_t    UiConfiguration_SaveEepromValues(void);
 #define EEPROM_BAND14_FREQ_HIGH_B			269
 #define EEPROM_BAND15_FREQ_HIGH_B			270
 #define EEPROM_BAND16_FREQ_HIGH_B			271
-#define EEPROM_BAND17_FREQ_HIGH_B			272     // "Floating" General coverage band
+#define EEPROM_BAND17_FREQ_HIGH_B			272     // “浮动”通用覆盖波段
 //
 //
-#define EEPROM_BAND0_FREQ_LOW_B				273     // Per-band frequency, high word - bands indexed from here
+#define EEPROM_BAND0_FREQ_LOW_B				273     // 每波段频率高字，波段索引从此处开始
 #define EEPROM_BAND1_FREQ_LOW_B				274
 #define EEPROM_BAND2_FREQ_LOW_B				275
 #define EEPROM_BAND3_FREQ_LOW_B				276
@@ -496,31 +496,31 @@ uint16_t    UiConfiguration_SaveEepromValues(void);
 #define EEPROM_BAND14_FREQ_LOW_B			287
 #define EEPROM_BAND15_FREQ_LOW_B			288
 #define EEPROM_BAND16_FREQ_LOW_B			289
-#define EEPROM_BAND17_FREQ_LOW_B			290     // "Floating" General coverage band
+#define EEPROM_BAND17_FREQ_LOW_B			290     // “浮动”通用覆盖波段
 //
-#define EEPROM_WATERFALL_SPEED				291     // Spectrum Scope Speed
-#define EEPROM_SPECTRUM_SCOPE_NOSIG_ADJUST	292 // adjustment for no-signal conditions of spectrum scope
-#define EEPROM_WATERFALL_NOSIG_ADJUST		293     // adjustment for no-signal conditions of waterfall
-#define EEPROM_DSP_NOTCH_FFT_NUMTAPS		294     // DSP Notch FFT number of taps
-#define EEPROM_SPECTRUM_SIZE				295     // size of waterfall display (and other parameters) - size setting is in lower nybble, upper nybble/byte reserved
-#define EEPROM_FFT_WINDOW					296     // FFT Window information (lower nybble currently used - upper nybble reserved)
-#define EEPROM_TXRX_SWITCH_AUDIO_MUTE_DELAY	297     // timer used for muting TX audio when keying PTT to suppress "click" or "thump"
-#define EEPROM_FLAGS2						298     // Miscellaneous status flag, saved in EEPROM - see variable "flags2"
-#define EEPROM_FILTER_DISP_COLOUR			299     // This contains the color of the line under the spectrum/waterfall display
-#define EEPROM_TX_IQ_10M_GAIN_BALANCE_TRANS_OFF		300     // IQ Gain balance for AM transmission
-#define EEPROM_TX_IQ_10M_PHASE_BALANCE_TRANS_OFF		301     // IQ Gain balance for FM transmission
-#define EEPROM_FM_SUBAUDIBLE_TONE_GEN		302     // index for storage of subaudible tone generation
-#define EEPROM_FM_TONE_BURST_MODE			303     // tone burst mode
-#define EEPROM_FM_SQUELCH_SETTING			304     // FM squelch setting
-#define EEPROM_FM_RX_BANDWIDTH				305     // bandwidth setting for FM reception
-#define EEPROM_RX_IQ_FM_GAIN_BALANCE		306     // IQ Gain balance for AM reception
-#define EEPROM_FM_SUBAUDIBLE_TONE_DET		307     // index for storage of subaudible tone detection
-#define EEPROM_KEYBOARD_BEEP_FREQ			308     // keyboard beep frequency (in Hz)
-#define EEPROM_BEEP_LOUDNESS				309     // loudness of beep (keyboard, sidetone test)
-#define EEPROM_VERSION_MINOR				310     // Storage of current minor version number - used to detect change of firmware
+#define EEPROM_WATERFALL_SPEED				291     // 频谱显示速度
+#define EEPROM_SPECTRUM_SCOPE_NOSIG_ADJUST	292 // 频谱无信号时的调整
+#define EEPROM_WATERFALL_NOSIG_ADJUST		293     // 瀑布图无信号时的调整
+#define EEPROM_DSP_NOTCH_FFT_NUMTAPS		294     // DSP 陷波器 FFT 抽头数
+#define EEPROM_SPECTRUM_SIZE				295     // 瀑布图显示大小（及其他参数）；大小设置位于低半字节，高半字节/字节保留
+#define EEPROM_FFT_WINDOW					296     // FFT 窗信息（当前使用低半字节，高半字节保留）
+#define EEPROM_TXRX_SWITCH_AUDIO_MUTE_DELAY	297     // 按下 PTT 时用于静音发射音频、抑制“咔嗒”或“砰”声的计时器
+#define EEPROM_FLAGS2						298     // 保存在 EEPROM 中的杂项状态标志，详见变量“flags2”
+#define EEPROM_FILTER_DISP_COLOUR			299     // 频谱/瀑布图显示下方线条的颜色
+#define EEPROM_TX_IQ_10M_GAIN_BALANCE_TRANS_OFF		300     // AM 发射的 IQ 增益平衡
+#define EEPROM_TX_IQ_10M_PHASE_BALANCE_TRANS_OFF		301     // FM 发射的 IQ 增益平衡
+#define EEPROM_FM_SUBAUDIBLE_TONE_GEN		302     // 亚音生成存储索引
+#define EEPROM_FM_TONE_BURST_MODE			303     // 音频突发模式
+#define EEPROM_FM_SQUELCH_SETTING			304     // FM 静噪设置
+#define EEPROM_FM_RX_BANDWIDTH				305     // FM 接收带宽设置
+#define EEPROM_RX_IQ_FM_GAIN_BALANCE		306     // AM 接收的 IQ 增益平衡
+#define EEPROM_FM_SUBAUDIBLE_TONE_DET		307     // 亚音检测存储索引
+#define EEPROM_KEYBOARD_BEEP_FREQ			308     // 键盘蜂鸣频率（Hz）
+#define EEPROM_BEEP_LOUDNESS				309     // 蜂鸣声响度（键盘、侧音测试）
+#define EEPROM_VERSION_MINOR				310     // 存储当前次版本号，用于检测固件变化
 
-#define EEPROM_DETECTOR_COUPLING_COEFF_160M	311 // Calibration coupling coefficient for FWD/REV power sensor for 160 meters
-#define EEPROM_DETECTOR_COUPLING_COEFF_6M	312 // Calibration coupling coefficient for FWD/REV power sensor for 6 meters
+#define EEPROM_DETECTOR_COUPLING_COEFF_160M	311 // 160 米正向/反向功率传感器的校准耦合系数
+#define EEPROM_DETECTOR_COUPLING_COEFF_6M	312 // 6 米正向/反向功率传感器的校准耦合系数
 #define EEPROM_TUNE_POWER_LEVEL				313
 // #define EEPROM_CAT_MODE_ACTIVE			314
 #define EEPROM_CAT_XLAT						315
@@ -531,18 +531,18 @@ uint16_t    UiConfiguration_SaveEepromValues(void);
 #define EEPROM_METER_COLOUR_UP				327
 #define EEPROM_METER_COLOUR_DOWN			328
 #define EEPROM_FILTER_PATH_MAP_BASE			329 //
-#define EEPROM_FILTER_PATH_MAP_END (329 + FILTER_MODE_MAX*FILTER_PATH_MEM_MAX)   // this is currently 5*5 = 25
+#define EEPROM_FILTER_PATH_MAP_END (329 + FILTER_MODE_MAX*FILTER_PATH_MEM_MAX)   // 当前为 5*5 = 25
 //#define EEPROM_SPECTRUM_LIGHT_ENABLE		355
 #define EEPROM_MANUAL_NOTCH					356
 #define EEPROM_MANUAL_PEAK					357
-#define EEPROM_TX_IQ_80M_PHASE_BALANCE_TRANS_OFF		358     // IQ Gain balance for AM reception
-#define EEPROM_DISPLAY_DBM					359		// dbm display
-#define EEPROM_BASS_GAIN					360		// bass gain lowShelf filter
-#define EEPROM_TREBLE_GAIN					361		// treble gain highShelf filter
+#define EEPROM_TX_IQ_80M_PHASE_BALANCE_TRANS_OFF		358     // AM 接收的 IQ 增益平衡
+#define EEPROM_DISPLAY_DBM					359		// dBm 显示
+#define EEPROM_BASS_GAIN					360		// 低架滤波器低音增益
+#define EEPROM_TREBLE_GAIN					361		// 高架滤波器高音增益
 //#define	EEPROM_S_METER						362		// S-Meter configuration
-#define EEPROM_TX_FILTER					363		// TX_Filter configuration
-#define EEPROM_TX_BASS_GAIN					364		// TX bass gain lowShelf filter
-#define EEPROM_TX_TREBLE_GAIN				365		// TX treble gain highShelf filter
+#define EEPROM_TX_FILTER					363		// 发射滤波器配置
+#define EEPROM_TX_BASS_GAIN					364		// 发射低架滤波器低音增益
+#define EEPROM_TX_TREBLE_GAIN				365		// 发射高架滤波器高音增益
 #define EEPROM_SAM_PLL_LOCKING_RANGE        366     //
 #define EEPROM_SAM_PLL_STEP_RESPONSE        367     //
 #define EEPROM_SAM_PLL_BANDWIDTH            368     //
@@ -550,7 +550,7 @@ uint16_t    UiConfiguration_SaveEepromValues(void);
 #define EEPROM_I2C2_SPEED                   370     //
 #define EEPROM_SAM_FADE_LEVELER             371
 #define EEPROM_LINEOUT_GAIN                 372
-#define EEPROM_IQ_AUTO_CORRECTION           373     // Receive IQ auto correction ON/OFF
+#define EEPROM_IQ_AUTO_CORRECTION           373     // 接收 IQ 自动校正开/关
 //#define EEPROM_AGC_WDSP_SWITCH              374
 #define EEPROM_AGC_WDSP_MODE                375
 #define EEPROM_AGC_WDSP_THRESH              376
@@ -570,7 +570,7 @@ uint16_t    UiConfiguration_SaveEepromValues(void);
 #define EEPROM_DIGI_MODE_CONF			 389
 #define EEPROM_Scope_TRACE_HL_BW			 390
 #define EEPROM_Scope_TRACE_HL_BW_BGR			 391
-#define EEPROM_TScal0_High						392	//callibration data for touchscreen (all data are int32_t divided in two 16bit chunks)
+#define EEPROM_TScal0_High						392	//触摸屏校准数据（所有数据为拆分为两个 16 位块的 int32_t）
 #define EEPROM_TScal0_Low						393
 #define EEPROM_TScal1_High						394
 #define EEPROM_TScal1_Low						395
@@ -585,15 +585,15 @@ uint16_t    UiConfiguration_SaveEepromValues(void);
 #define EEPROM_CW_DECODER_ENABLE				404
 #define EEPROM_Scope_Graticule_Ypos				405
 #define EEPROM_Freq_Display_Font				406
-#define EEPROM_NUMBER_OF_ENTRIES                407 // this is the index of the config value which holds the number of used config entries
-                                                    // , not the value itself (which is in fact EEPROM_FIRST_UNUSED)
+#define EEPROM_NUMBER_OF_ENTRIES                407 // 这是保存已用配置项数量的配置值索引
+                                                    // ，而不是该值本身（实际值为 EEPROM_FIRST_UNUSED）
 
 #define EEPROM_DSP_MODE_MASK				408
 #define EEPROM_ENABLE_PTT_RTS				409
 #define EEPROM_CW_DECODER_THRESH			410
 #define EEPROM_CW_DECODER_BLOCKSIZE			411
 #define EEPROM_SMETER_ALPHAS                412
-#define EEPROM_ADJ_TX_IQ_SOMEBANDS	        413     // unused, may be reused due to short usage time in its original
+#define EEPROM_ADJ_TX_IQ_SOMEBANDS	        413     // 未使用，因原用途使用时间短可重新使用
 #define EEPROM_TX_IQ_20M_GAIN_BALANCE		        414
 #define EEPROM_TX_IQ_20M_PHASE_BALANCE		        415
 #define EEPROM_TX_IQ_15M_GAIN_BALANCE		        416
@@ -607,17 +607,17 @@ uint16_t    UiConfiguration_SaveEepromValues(void);
 #define EEPROM_TX_IQ_10M_UP_GAIN_BALANCE_TRANS_OFF	424
 #define EEPROM_TX_IQ_10M_UP_PHASE_BALANCE_TRANS_OFF	425
 #define EEPROM_VSWR_PROTECTION_THRESHOLD            426
-#define EEPROM_EXPFLAGS1                            427     // Flags for options in Debug/Expert menu - see variable "expflags1"
-#define EEPROM_XVERTER_OFFSET_TX_HIGH               428     // Secondary frequency by which the display is offset for transverter use, high word
-#define EEPROM_XVERTER_OFFSET_TX_LOW                429     // Secondary frequency by which the display is offset for transverter use, low word
-#define EEPROM_CW_DECODER_FLAGS                     430     // Various flags controlling operation of CW decoder
-#define EEPROM_BAND_REGION                          431     // store which region the TRX is being used in
-#define EEPROM_FIRST_UNUSED                         432		// change this if new value ids are introduced, must be correct at any time
+#define EEPROM_EXPFLAGS1                            427     // 调试/专家菜单选项标志，参见变量 “expflags1”
+#define EEPROM_XVERTER_OFFSET_TX_HIGH               428     // 收发转换器显示偏移所用的次级频率，高字
+#define EEPROM_XVERTER_OFFSET_TX_LOW                429     // 收发转换器显示偏移所用的次级频率，低字
+#define EEPROM_CW_DECODER_FLAGS                     430     // 控制 CW 解码器运行的各种标志
+#define EEPROM_BAND_REGION                          431     // 存储收发机使用的区域
+#define EEPROM_FIRST_UNUSED                         432		// 引入新值 ID 时修改此项，必须始终保持正确
 
 #define MAX_VAR_ADDR (EEPROM_FIRST_UNUSED - 1)
 
-// Note: EEPROM addresses up to 383 are currently defined. If this value is passed you
-// need to modify virtual EEPROM routines otherwise system may crash
+// 注意：当前定义的 EEPROM 地址最大为 383。若传入超过此值，
+// 必须修改虚拟 EEPROM 例程，否则系统可能崩溃
 
 #define EEPROM_KEYER_MEMORY_ADDRESS		0x1000
 

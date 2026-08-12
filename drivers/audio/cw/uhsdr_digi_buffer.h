@@ -2,12 +2,12 @@
 /************************************************************************************
  **                                                                                **
  **                                        UHSDR                                   **
- **               a powerful firmware for STM32 based SDR transceivers             **
+ **               基于 STM32 的强大 SDR 收发器固件                         **
  **                                                                                **
  **--------------------------------------------------------------------------------**
  **                                                                                **
- **  Description:   Please provide one                                             **
- **  Licence:       GNU GPLv3                                                      **
+ **  描述：       请提供描述                                                   **
+ **  许可证：     GNU GPLv3                                                      **
  ************************************************************************************/
 
 #ifndef __UHSDR_DIGI_BUFFER_H
@@ -21,37 +21,33 @@ typedef enum
     BPSK       = 2,
     CW         = 4,
     UI         = 8,
-    KeyBoard   = 16, // <- keyboard should be used as a source only
+    KeyBoard   = 16, // <- 键盘只能作为源使用
 } digi_buff_consumer_t;
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
+/** 返回发送缓冲区是否包含数据。 */
 uint8_t DigiModes_TxBufferHasData(void);
+/** 返回指定使用者是否有可用数据。 */
 uint8_t DigiModes_TxBufferHasDataFor(digi_buff_consumer_t consumer);
 
-/*
- * The Digi buffer has multi consumers, some of them trying to get an entry
- * from the buffer at the same time.
- * to organize it, the allowed consumer for buffer should be set before using it.
- *
- * @return - previous consumer
- */
+/** 选择活动缓冲区使用者，并返回之前的使用者。 */
 digi_buff_consumer_t DigiModes_Set_BufferConsumer( digi_buff_consumer_t consumer );
-void                 DigiModes_Restore_BufferConsumer(void);
+/** 恢复之前的活动缓冲区使用者。 */
+void DigiModes_Restore_BufferConsumer(void);
 
-/*
- * @return - true if element was removed from buffer and available in c_ptr
- *           false if there is no elements in buffer or this consumer not
- *           allowed to remove elements from buffer.
- */
-bool     DigiModes_TxBufferRemove( uint8_t* c_ptr, digi_buff_consumer_t consumer );
+/** 为活动使用者移除一个字节，并返回操作是否成功。 */
+bool DigiModes_TxBufferRemove( uint8_t* c_ptr, digi_buff_consumer_t consumer );
 
-int32_t  DigiModes_TxBufferPutChar( uint8_t c, digi_buff_consumer_t source );
-void     DigiModes_TxBufferPutSign( const char* s, digi_buff_consumer_t source );
+/** 向发送缓冲区添加一个字节。 */
+int32_t DigiModes_TxBufferPutChar( uint8_t c, digi_buff_consumer_t source );
+/** 向发送缓冲区添加三个字符的符号标记。 */
+void DigiModes_TxBufferPutSign( const char* s, digi_buff_consumer_t source );
 
-void     DigiModes_TxBufferReset( );
+/** 丢弃发送缓冲区中所有待处理的数据。 */
+void DigiModes_TxBufferReset( );
 
 #if defined(_UNIT_TEST_)
     uint32_t DigiModes_TxBufferGetCurrentConsumer( void );

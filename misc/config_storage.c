@@ -1,15 +1,15 @@
 /*  -*-  mode: c; tab-width: 4; indent-tabs-mode: t; c-basic-offset: 4; coding: utf-8  -*-  */
 /************************************************************************************
  **                                                                                 **
- **                               mcHF QRP Transceiver                              **
+ **                               mcHF QRP 收发信机                                 **
  **                             K Atanassov - M0NKA 2014                            **
  **                                                                                 **
  **---------------------------------------------------------------------------------**
  **                                                                                 **
- **  File name:                                                                     **
- **  Description:                                                                   **
- **  Last Modified:                                                                 **
- **  Licence:       GNU GPLv3                                                      **
+ **  文件名:                                                                        **
+ **  描述:                                                                          **
+ **  最后修改:                                                                      **
+ **  许可:          GNU GPLv3                                                       **
  ************************************************************************************/
 #ifndef USE_HAL_DRIVER
     #define USE_HAL_DRIVER
@@ -25,6 +25,9 @@ static uint8_t config_ramcache[MAX_VAR_ADDR*2+2];
 
 
 #ifdef USE_CONFIGSTORAGE_FLASH
+/**
+ * @brief 将闪存中的配置数据复制到 RAM 缓存
+ */
 void ConfigStorage_CopyFlash2RAMCache()
 {
     uint16_t i, data;
@@ -40,14 +43,14 @@ void ConfigStorage_CopyFlash2RAMCache()
     }
     ts.configstore_in_use = CONFIGSTORE_IN_USE_RAMCACHE;
 }
-// copy data from flash storage to serial EEPROM
+/** @brief 将数据从闪存存储复制到串行 EEPROM */
 void ConfigStorage_CopyFlash2Serial(void)
 {
     ConfigStorage_CopyFlash2RAMCache();
     ConfigStorage_CopyRAMCache2Serial();
 }
 
-// copy data from serial to virtual EEPROM
+/** @brief 将数据从串行 EEPROM 复制到虚拟 EEPROM(闪存) */
 void ConfigStorage_CopySerial2Flash(void)
 {
     uint16_t count;
@@ -63,10 +66,11 @@ void ConfigStorage_CopySerial2Flash(void)
 }
 
 /**
- * verify data serial / virtual EEPROM
- * sets ts.configstore_in_use to CONFIGSTORE_IN_USE_ERROR if
- * it encounters a difference between flash and I2C
- * Used only for debugging
+ * @brief 校验串行 EEPROM / 虚拟 EEPROM 的数据
+ * 如果发现闪存与 I2C 数据之间存在差异,
+ * 则将 ts.configstore_in_use 设置为 CONFIGSTORE_IN_USE_ERROR
+ * 仅用于调试
+ * @return 两者内容一致返回 true,否则返回 false
  */
 static bool ConfigStorage_CheckSameContentSerialAndFlash(void)
 {
@@ -80,7 +84,7 @@ static bool ConfigStorage_CheckSameContentSerialAndFlash(void)
             if(data1 != data2)
             {
                 retval = false;
-                ts.configstore_in_use = CONFIGSTORE_IN_USE_ERROR; // mark data copy as faulty
+                ts.configstore_in_use = CONFIGSTORE_IN_USE_ERROR; // 将数据副本标记为损坏
             }
         }
         else
@@ -93,11 +97,18 @@ static bool ConfigStorage_CheckSameContentSerialAndFlash(void)
 #endif
 
 //
-// Interface for all EEPROM (ser/virt) functions and our code
+// 所有 EEPROM(串行/虚拟)函数与我们代码之间的接口
 //
-// if configstore_in_use == 0 write/read to serial EEPROM,
-// if its 0xAA use data in buffer
-// otherwise use virtual EEPROM
+// 如果 configstore_in_use == 0,则读写串行 EEPROM,
+// 如果为 0xAA,则使用缓冲区中的数据,
+// 否则使用虚拟 EEPROM
+/**
+ * @brief 读取配置变量
+ * 根据 ts.configstore_in_use 从串行 EEPROM、闪存或 RAM 缓存中读取
+ * @param addr 要读取的变量地址
+ * @param value 指向用于存放读取值的指针
+ * @return 成功返回 HAL_OK,否则返回错误码
+ */
 uint16_t ConfigStorage_ReadVariable(uint16_t addr, uint16_t *value)
 {
     uint16_t retval;
@@ -128,15 +139,13 @@ uint16_t ConfigStorage_ReadVariable(uint16_t addr, uint16_t *value)
     return retval;
 }
 
-//*----------------------------------------------------------------------------
-//* Function Name       : Write_EEPROM
-//* Object              :
-//* Object              :
-//* Input Parameters    : addr to write to, 16 bit value as data
-//* Output Parameters   : returns HAL_OK if OK, otherwise various error codes.
-//*                       FLASH_ERROR_OPERATION is also returned if eeprom_in_use contains bogus values.
-//* Functions called    :
-//*----------------------------------------------------------------------------
+/**
+ * @brief 写入配置变量(Write_EEPROM)
+ * @param addr 要写入的目标地址
+ * @param value 作为数据的 16 位值
+ * @return 成功返回 HAL_OK,否则返回各种错误码。
+ *         如果 eeprom_in_use 包含无效值,也会返回 FLASH_ERROR_OPERATION。
+ */
 uint16_t ConfigStorage_WriteVariable(uint16_t addr, uint16_t value)
 {
     HAL_StatusTypeDef status = HAL_ERROR;
@@ -152,9 +161,9 @@ uint16_t ConfigStorage_WriteVariable(uint16_t addr, uint16_t value)
     else if(ts.configstore_in_use == CONFIGSTORE_IN_USE_RAMCACHE)
     {
         /**
-         * Was found that during saving settings,
-         * first two cells was corrupted.
-         * Just temp. protection...
+         * 发现在保存设置期间,
+         * 前两个单元会被损坏。
+         * 这只是临时保护措施……
          */
         if ( addr == 0 )
         {
@@ -175,45 +184,49 @@ uint16_t ConfigStorage_WriteVariable(uint16_t addr, uint16_t value)
     return status;
 }
 
+/**
+ * @brief 初始化配置存储
+ * 检测闪存与串行 EEPROM,并确定使用哪个配置存储后端
+ */
 void ConfigStorage_Init()
 {
-    // virtual Eeprom init
+    // 虚拟 EEPROM 初始化
 #ifdef USE_CONFIGSTORAGE_FLASH
-    ts.ee_init_stat = Flash_Init(); // get status of EEPROM initialization
+    ts.ee_init_stat = Flash_Init(); // 获取 EEPROM 初始化状态
 #else
-    ts.ee_init_stat = HAL_ERROR; // get status of EEPROM initialization
+    ts.ee_init_stat = HAL_ERROR; // 获取 EEPROM 初始化状态
 #endif
 
     ts.configstore_in_use = ts.ee_init_stat == HAL_OK? CONFIGSTORE_IN_USE_FLASH: CONFIGSTORE_IN_USE_ERROR;
-    // at this point, we have a working flash config storage (or not)
+    // 此时,闪存配置存储已可正常工作(或者不可用)
 
     ts.ser_eeprom_type = SerialEEPROM_Detect();
 
-    // incompatible EEPROMs, no EEPROM at all, EEPROM to small
+    // 不兼容的 EEPROM、完全没有 EEPROM、EEPROM 过小
     if(SerialEEPROM_eepromTypeDescs[ts.ser_eeprom_type].supported == true)
     {
-        // we read the "in use" signature here, first we use a 16 bit value to keep the error code if any
-        // this was report in #857
+        // 我们在这里读取"使用中"签名,首先使用 16 位值以便保留错误代码(如有)
+        // 这是在问题 #857 中报告的
         uint16_t ser_eeprom_in_use = SerialEEPROM_Get_UseStateInSignature();
 
-        if(ser_eeprom_in_use == SER_EEPROM_NOT_IN_USE) // empty EEPROM
+        if(ser_eeprom_in_use == SER_EEPROM_NOT_IN_USE) // 空 EEPROM
         {
 
 #ifdef USE_CONFIGSTORAGE_FLASH
-            // if we have a flash storage available, copy its contents into EEPROM
+            // 如果有闪存存储可用,则将其内容复制到 EEPROM
             if (ts.ee_init_stat == HAL_OK)
             {
                 ts.configstore_in_use = CONFIGSTORE_IN_USE_FLASH;
 
-                ConfigStorage_CopyFlash2Serial();               // copy data from virtual to serial EEPROM
-                ConfigStorage_CheckSameContentSerialAndFlash();             // just 4 debug purposes
+                ConfigStorage_CopyFlash2Serial();               // 将数据从虚拟 EEPROM 复制到串行 EEPROM
+                ConfigStorage_CheckSameContentSerialAndFlash();             // 仅用于调试
             }
 #endif
-            SerialEEPROM_Set_UseStateInSignature(SER_EEPROM_IN_USE);      // serial EEPROM in use now
+        SerialEEPROM_Set_UseStateInSignature(SER_EEPROM_IN_USE);      // 串行 EEPROM 现在处于使用状态
         }
         else
         {
-            // if larger than 255 I2C code reported an error
+            // 如果大于 255,则 I2C 代码报告了错误
             if (ser_eeprom_in_use > 0x00ff)
             {
                 ts.configstore_in_use = CONFIGSTORE_IN_USE_ERROR;
@@ -227,6 +240,9 @@ void ConfigStorage_Init()
 }
 
 
+/**
+ * @brief 将串行 EEPROM 中的数据复制到 RAM 缓存
+ */
 void ConfigStorage_CopySerial2RAMCache()
 {
     SerialEEPROM_24Cxx_ReadBulk(0, config_ramcache, MAX_VAR_ADDR*2+2, ts.ser_eeprom_type);
@@ -237,9 +253,13 @@ void ConfigStorage_CopySerial2RAMCache()
     ts.configstore_in_use = CONFIGSTORE_IN_USE_RAMCACHE;
 }
 
+/**
+ * @brief 将 RAM 缓存中的数据复制到串行 EEPROM
+ * @return 成功返回 HAL_OK,否则返回错误码
+ */
 uint16_t ConfigStorage_CopyRAMCache2Serial()
 {
-    // we start behind the signature, which we don't want to change
+    // 从签名之后开始写入,因为我们不想更改签名
     uint16_t retval = SerialEEPROM_24Cxx_WriteBulk(2, config_ramcache+2, MAX_VAR_ADDR*2, ts.ser_eeprom_type);
     if (retval == HAL_OK)
     {
@@ -248,7 +268,13 @@ uint16_t ConfigStorage_CopyRAMCache2Serial()
     return retval;
 }
 
-//copy array directly to serial EEPROM
+/**
+ * @brief 将数组直接复制到串行 EEPROM
+ * @param Addr 目标 EEPROM 地址
+ * @param buffer 要写入的数据缓冲区
+ * @param length 要写入的数据长度
+ * @return 成功返回 HAL_OK,否则返回错误码
+ */
 uint16_t ConfigStorage_CopyArray2Serial(uint32_t Addr, const uint8_t *buffer, uint16_t length)
 {
     uint16_t retval = HAL_OK;
@@ -260,7 +286,12 @@ uint16_t ConfigStorage_CopyArray2Serial(uint32_t Addr, const uint8_t *buffer, ui
     return retval;
 }
 
-//read array directly from serial EEPROM
+/**
+ * @brief 直接从串行 EEPROM 读取数组
+ * @param Addr 源 EEPROM 地址
+ * @param buffer 用于存放读取数据的缓冲区
+ * @param length 要读取的数据长度
+ */
 void ConfigStorage_CopySerial2Array(uint32_t Addr, uint8_t *buffer, uint16_t length)
 {
     if(ts.configstore_in_use == CONFIGSTORE_IN_USE_I2C)

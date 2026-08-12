@@ -1,13 +1,13 @@
-/* THIS IS A GENERATED FILE. Edit generate_codebook.c and its input */
+/* 这是一个自动生成的文件。请修改 generate_codebook.c 及其输入文件以重新生成 */
 
 /*
- * This intermediary file and the files that used to create it are under
- * The LGPL. See the file COPYING.
+ * 本中间文件以及用于生成它的文件均遵循
+ * LGPL 许可协议。详见 COPYING 文件。
  */
 
 #include "defines.h"
 
-  /* ../src/codebook/lspres_centre1.txt */
+  /* 码本来源: ../src/codebook/lspres_centre1.txt */
 static const float codes0[] = {
   300,
   350,
@@ -18,14 +18,14 @@ static const float codes0[] = {
   600,
   650
 };
-  /* ../src/codebook/lspres_bw1.txt */
+  /* 码本来源: ../src/codebook/lspres_bw1.txt */
 static const float codes1[] = {
   35,
   80,
   140,
   250
 };
-  /* ../src/codebook/lsp3.txt */
+  /* 码本来源: ../src/codebook/lsp3.txt */
 static const float codes2[] = {
   500,
   550,
@@ -44,7 +44,7 @@ static const float codes2[] = {
   1200,
   1250
 };
-  /* ../src/codebook/lsp4.txt */
+  /* 码本来源: ../src/codebook/lsp4.txt */
 static const float codes3[] = {
   700,
   800,
@@ -65,28 +65,28 @@ static const float codes3[] = {
 };
 
 const struct lsp_codebook lsp_cbres[] = {
-  /* ../src/codebook/lspres_centre1.txt */
+  /* 码本来源: ../src/codebook/lspres_centre1.txt */
   {
     1,
     3,
     8,
     codes0
   },
-  /* ../src/codebook/lspres_bw1.txt */
+  /* 码本来源: ../src/codebook/lspres_bw1.txt */
   {
     1,
     2,
     4,
     codes1
   },
-  /* ../src/codebook/lsp3.txt */
+  /* 码本来源: ../src/codebook/lsp3.txt */
   {
     1,
     4,
     16,
     codes2
   },
-  /* ../src/codebook/lsp4.txt */
+  /* 码本来源: ../src/codebook/lsp4.txt */
   {
     1,
     4,

@@ -34,30 +34,30 @@ void UiVk_RedrawDSPVirtualKeys();
 uint8_t UiVk_KeyState[UiVk_MaxKeyCount];
 
 /**
- * @brief Draws basic button shape
- * @param Ka	pointer to button description area
- * @param col_Bcgr colour of background (inside button)
- * @param col_LeftUP	colour of Left/up edge (highlighted)
- * @param col_RightBot  colour of Right/bottom (shadowed)
+ * @brief 绘制基本按钮外形
+ * @param Ka 指向按钮描述区域的指针
+ * @param col_Bcgr 背景颜色（按钮内部）
+ * @param col_LeftUP 左侧/上侧边缘颜色（高亮）
+ * @param col_RightBot 右侧/下侧边缘颜色（阴影）
  */
 
 static void UiVk_DrawButtonBody(UiArea_t* Ka, uint16_t col_Bcgr, uint16_t col_LeftUP, uint16_t col_RightBot)
 {
 	UiLcdHy28_DrawFullRect(Ka->x+1,Ka->y+1,Ka->h-1,Ka->w-1,col_Bcgr);
-	UiLcdHy28_DrawStraightLine(Ka->x,Ka->y,Ka->h+1,LCD_DIR_VERTICAL,col_LeftUP);	//left
-	UiLcdHy28_DrawStraightLine(Ka->x+1,Ka->y,Ka->w,LCD_DIR_HORIZONTAL,col_LeftUP);	//top
-	UiLcdHy28_DrawStraightLine(Ka->x+Ka->w,Ka->y+1,Ka->h-1,LCD_DIR_VERTICAL,col_RightBot);	//right
-	UiLcdHy28_DrawStraightLine(Ka->x+1,Ka->y+Ka->h,Ka->w,LCD_DIR_HORIZONTAL,col_RightBot); //bottom
+	UiLcdHy28_DrawStraightLine(Ka->x,Ka->y,Ka->h+1,LCD_DIR_VERTICAL,col_LeftUP);	//左侧
+	UiLcdHy28_DrawStraightLine(Ka->x+1,Ka->y,Ka->w,LCD_DIR_HORIZONTAL,col_LeftUP);	//顶部
+	UiLcdHy28_DrawStraightLine(Ka->x+Ka->w,Ka->y+1,Ka->h-1,LCD_DIR_VERTICAL,col_RightBot);	//右侧
+	UiLcdHy28_DrawStraightLine(Ka->x+1,Ka->y+Ka->h,Ka->w,LCD_DIR_HORIZONTAL,col_RightBot); //底部
 }
 
 /**
- * @brief Function draws button, with described state and text
- * @param Btn_area rectangle describing button position and size
- * @param Warning 1=Warning sign
- * @param Vbtn_State see @ref Vbtn_State_
- * @param txt Text to be printed on button
- * @param text_color_NotPressed text colour of not pressed button
- * @param text_color_Pressed text colour of pressed (normal) button
+ * @brief 按指定状态和文本绘制按钮
+ * @param Btn_area 描述按钮位置和大小的矩形
+ * @param Warning 1 表示警告标志
+ * @param Vbtn_State 参见 @ref Vbtn_State_
+ * @param txt 要显示在按钮上的文本
+ * @param text_color_NotPressed 未按下按钮的文本颜色
+ * @param text_color_Pressed 已按下（正常）按钮的文本颜色
  */
 static void UiVk_DrawButton(UiArea_t* Btn_area, bool Warning, uint8_t Vbtn_State, const char* txt, uint16_t text_color_NotPressed, uint16_t text_color_Pressed, uint8_t font)
 {
@@ -104,8 +104,8 @@ static void UiVk_DrawButton(UiArea_t* Btn_area, bool Warning, uint8_t Vbtn_State
 }
 
 /**
- * @brief Returns dimension of virtual keyboard draw area
- * @param KeybArea pointer to virtual keypad draw area
+ * @brief 返回虚拟键盘绘制区域的尺寸
+ * @param KeybArea 指向虚拟键盘绘制区域的指针
  */
 static void UiVk_GetKeybArea(UiArea_t* KeybArea)
 {
@@ -121,9 +121,9 @@ static void UiVk_GetKeybArea(UiArea_t* KeybArea)
 }
 
 /**
- * @brief Returns dimension and location of selected key
- * @param Key number of key in keypad to locate
- * @param bp returned pointer to key area
+ * @brief 返回所选按键的尺寸和位置
+ * @param Key 要定位的键盘按键编号
+ * @param bp 返回的按键区域指针
  */
 static void UiVk_GetButtonRgn(uint8_t Key, UiArea_t *bp)
 {
@@ -144,7 +144,7 @@ static void UiVk_GetButtonRgn(uint8_t Key, UiArea_t *bp)
 }
 
 /**
- * @brief Draws Virtual keypad
+ * @brief 绘制虚拟键盘
  */
 static void UiVk_DrawVKeypad()
 {
@@ -178,14 +178,13 @@ static void UiVk_DrawVKeypad()
 }
 
 /**
- * @brief Main touch respose processing function
- * @param is_long_press
- * @return
+ * @brief 处理虚拟键盘的触摸输入
+ * @param is_long_press 当前触摸是否为长按
+ * @return 当整个键盘区域消费了该触摸时返回 true
  */
-
 bool UiVk_Process_VirtualKeypad(bool is_long_press)
 {
-	bool TouchProcessed=UiDriver_CheckTouchRegion(&sd.Slayout->full);	//if the area of virtual keys pressed, mark as processed for other actions
+	bool TouchProcessed=UiDriver_CheckTouchRegion(&sd.Slayout->full);	//若按下虚拟按键区域，则标记为已处理，供其他操作使用
 
 	UiArea_t bp;
 	for(int i=0;i<ts.VirtualKeyPad->NumberOfKeys;i++)
@@ -208,13 +207,13 @@ bool UiVk_Process_VirtualKeypad(bool is_long_press)
 }
 
 /**
- * @brief Draws Background of virtual keyboard
- * @param X_enlarge Keyboard background enlarge in pixels (real X size is enlarged by this value multiplied by 2)
- * @param Y_enlarge Keyboard background enlarge in pixels (real Y size is enlarged by this value multiplied by 2)
+ * @brief 绘制虚拟键盘背景
+ * @param X_enlarge 键盘背景在 X 方向的扩展像素数（实际 X 尺寸扩大该值的两倍）
+ * @param Y_enlarge 键盘背景在 Y 方向的扩展像素数（实际 Y 尺寸扩大该值的两倍）
  */
 static void UiVk_DrawBackGround()
 {
-	UiArea_t Ka;//drawing the background
+	UiArea_t Ka;//绘制背景
 	UiVk_GetKeybArea(&Ka);
 
 	Ka.x-=ts.VirtualKeyPad->Backgr_Wnlarge;
@@ -227,7 +226,7 @@ static void UiVk_DrawBackGround()
 }
 
 /**
- * @brief Redraws virtual keyboard (refresh with potential changed parameters)
+ * @brief 重绘可见的虚拟键盘
  */
 void UiVk_Redraw()
 {
@@ -236,16 +235,17 @@ void UiVk_Redraw()
 		ts.VirtualKeyPad->RedrawFunct();
 	}
 }
-//End of main body of virtual keyboard
+//虚拟键盘主体结束
 //---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
-//The real definitions of virtual keypads starts here
+//虚拟键盘的实际定义从此处开始
 
 
-//DSP box VKeypad=================================================================
-uint32_t prev_dsp_functions_active;	//used for virtual DSP keys redraw detections
-//this array is needed because different bit definitions are used for ts.dsp.mode and ts.dsp.active, so we cannot simply pass the CallBackShort parameter
+//DSP 框虚拟键盘=================================================================
+uint32_t prev_dsp_functions_active;	//用于检测虚拟 DSP 按键是否需要重绘
+//由于 ts.dsp.mode 与 ts.dsp.active 使用不同的位定义，因此不能直接传递 CallBackShort 参数，需要此数组
 const uint32_t dsp_functions[]={0, DSP_NR_ENABLE, DSP_NOTCH_ENABLE, DSP_NOTCH_ENABLE|DSP_NR_ENABLE, DSP_MNOTCH_ENABLE, DSP_MPEAK_ENABLE};
 
+/** @brief 处理 DSP 按键的短按回调。 */
 static void UiVk_DSPVKeyCallBackShort(uint8_t KeyNum, uint32_t param)
 {
     uint8_t new_dsp_mode = ts.dsp.mode;
@@ -254,21 +254,22 @@ static void UiVk_DSPVKeyCallBackShort(uint8_t KeyNum, uint32_t param)
 		new_dsp_mode=param;
 	}
 
-	// try to enable the selected dsp mode
+	//尝试启用所选 DSP 模式
 	UiDriver_UpdateDSPmode(new_dsp_mode);
 }
 
+/** @brief 处理 DSP 按键的长按回调。 */
 static void UiVk_DSPVKeyCallBackLong(uint8_t KeyNum, uint32_t param)
 {
 	ts.dsp.mode_mask^=1<<KeyNum;
-	// mask out this dsp function, to make it no longer available
+	//屏蔽此 DSP 功能，使其不再可用
 	prev_dsp_functions_active=-1;
-	// now find a new valid mode starting from the current one
-	// this switches mode only if the current active mode is the
-	// one we just disabled
+	//从当前模式开始查找新的有效模式
+	//仅当当前激活模式正是刚刚禁用的模式时才切换模式
 	UiDriver_UpdateDSPmode(ts.dsp.mode);
 }
 
+/** @brief 返回 DSP 按键警告状态。 */
 static uint8_t UiVk_DSPVKeyCallBackWarning(uint8_t KeyNum, uint32_t param)
 {
 	uint8_t result=0;
@@ -279,6 +280,7 @@ static uint8_t UiVk_DSPVKeyCallBackWarning(uint8_t KeyNum, uint32_t param)
 	return result;
 }
 
+/** @brief 返回 DSP 按键的绘制状态。 */
 static uint8_t UiVk_DSPVKeyInitTypeDraw(uint8_t KeyNum, uint32_t param)
 {
 	uint8_t Keystate=Vbtn_State_Normal;
@@ -295,8 +297,8 @@ static uint8_t UiVk_DSPVKeyInitTypeDraw(uint8_t KeyNum, uint32_t param)
 	return Keystate;
 }
 
-#define col_Keys_DSP_pr RGB(0xff,0xff,0xff)		//text color when pressed
-#define col_Keys_DSP_npr Black		//text color when in normal state
+#define col_Keys_DSP_pr RGB(0xff,0xff,0xff)		//按下时的文本颜色
+#define col_Keys_DSP_npr Black		//正常状态下的文本颜色
 
 const VKey Keys_DSP[]={
 		{.ShortFnc=UiVk_DSPVKeyCallBackShort, .ShortPar=DSP_SWITCH_OFF, .KeyText="DSP\nOFF", .TextColor=Black, .PressedTextColor=RGB(0,0xff,0xff)},
@@ -335,6 +337,7 @@ const VKeypad Keypad_DSP320x240={
 	.RedrawFunct=UiVk_RedrawDSPVirtualKeys
 };
 
+/** @brief 重绘 DSP 虚拟键盘。 */
 void UiVk_RedrawDSPVirtualKeys()
 {
 	if(ts.VirtualKeysShown_flag)
@@ -348,6 +351,7 @@ void UiVk_RedrawDSPVirtualKeys()
 	}
 }
 
+/** @brief 显示或隐藏 DSP 虚拟键盘。 */
 void UiVk_DSPVirtualKeys()
 {
 	if(ts.VirtualKeysShown_flag && ((ts.VirtualKeyPad==&Keypad_DSP320x240) || (ts.VirtualKeyPad==&Keypad_DSP480x320)))
@@ -369,15 +373,16 @@ void UiVk_DSPVirtualKeys()
 		UiVk_RedrawDSPVirtualKeys();
 	}
 }
-//DSP box VKeypad END=================================================================
+//DSP 框虚拟键盘结束===============================================================
 
-//Band selection VKeypad==============================================================
+//波段选择虚拟键盘==============================================================
 uint8_t prev_BndSel;
+/** @brief 处理波段选择按键的短按回调。 */
 static void UiVk_BndSelVKeyCallBackShort(uint8_t KeyNum, uint32_t param)
 {
 	if(param==255)
 	{
-		UiVk_BndFreqSetVirtualKeys();		//direct frequency set pressed
+		UiVk_BndFreqSetVirtualKeys();		//按下直接设置频率
 	}
 	else
 	{
@@ -388,6 +393,7 @@ static void UiVk_BndSelVKeyCallBackShort(uint8_t KeyNum, uint32_t param)
 	}
 }
 
+/** @brief 返回波段选择按键的绘制状态。 */
 static uint8_t UiVk_BndSelVKeyInitTypeDraw(uint8_t KeyNum, uint32_t param)
 {
 	uint8_t Keystate=Vbtn_State_Normal;
@@ -403,8 +409,8 @@ static uint8_t UiVk_BndSelVKeyInitTypeDraw(uint8_t KeyNum, uint32_t param)
 	return Keystate;
 }
 
-#define col_Keys_BndSel_pr RGB(0xff,0xff,0xff)		//text color when pressed
-#define col_Keys_BndSel_npr Black		//text color when in normal state
+#define col_Keys_BndSel_pr RGB(0xff,0xff,0xff)		//按下时的文本颜色
+#define col_Keys_BndSel_npr Black		//正常状态下的文本颜色
 
 const VKey Keys_BndSel480x320[]={
 		{.ShortFnc=UiVk_BndSelVKeyCallBackShort, .ShortPar=14, .KeyText="2200m", .TextColor=col_Keys_BndSel_npr, .PressedTextColor=col_Keys_BndSel_pr},
@@ -466,6 +472,7 @@ const VKeypad Keypad_BndSel320x240={
 	.RedrawFunct=UiVk_RedrawBndSelVirtualKeys
 };
 
+/** @brief 重绘波段选择虚拟键盘。 */
 void UiVk_RedrawBndSelVirtualKeys()
 {
 	if((ts.VirtualKeysShown_flag)  &&
@@ -479,6 +486,7 @@ void UiVk_RedrawBndSelVirtualKeys()
 	}
 }
 
+/** @brief 显示或隐藏波段选择虚拟键盘。 */
 void UiVk_BndSelVirtualKeys()
 {
 	if(ts.VirtualKeysShown_flag &&
@@ -496,13 +504,13 @@ void UiVk_BndSelVirtualKeys()
 
 		prev_BndSel=255;
 		UiSpectrum_Clear();
-		ts.VirtualKeysShown_flag=true;	//always after UiSpectrum_Clear, because it is cleared there
+		ts.VirtualKeysShown_flag=true;	//必须在 UiSpectrum_Clear 之后设置，因为该函数会清除此标志
 		UiVk_DrawBackGround();
 		UiVk_RedrawBndSelVirtualKeys();
 	}
 }
 
-//Band selection direct frequency enter keypad========================================
+//波段选择直接输入频率键盘========================================
 #define UiVk_MaxFreqText 12
 char UiVk_FreqEditText[UiVk_MaxFreqText];
 uint8_t UiVk_FreqEditTextCntr=0;
@@ -513,6 +521,7 @@ uint8_t UiVk_EnableFrequencySet=0;
 #define BackSpaceChar 8
 #define EscChar 0x1b
 
+/** @brief 更新频率输入键的显示。 */
 static void UiVk_FSetNumKeyUpdate()
 {
 	UiArea_t KeybArea;
@@ -530,7 +539,7 @@ static void UiVk_FSetNumKeyUpdate()
 		if( RadioManagement_FreqIsInBand(ts.band,freq) == false)
 		{
 			textColor=RGB(0xff,0xff,0x00);
-			UiVk_EnableFrequencySet=0;		//disable frequency setting because out of current band is not allowed
+			UiVk_EnableFrequencySet=0;		//不允许设置当前波段范围之外的频率
 			sprintf(txtInfo,"Out of range");
 		}
 	}
@@ -570,6 +579,7 @@ static void UiVk_FSetNumKeyUpdate()
 	UiLcdHy28_PrintText(KeybArea.x+4,KeybArea.y+4,txtInfo,RGB(0xff,0xff,0x00),Col_BtnForeCol,4);
 }
 
+/** @brief 擦除频率显示区域。 */
 static void UiVk_FSetEraseFreqArea()
 {
 	UiArea_t KeybArea;
@@ -577,6 +587,7 @@ static void UiVk_FSetEraseFreqArea()
 	UiLcdHy28_DrawFullRect(KeybArea.x+2+UiVk_InfoWindowWidth,KeybArea.y+4,28,KeybArea.w-UiVk_InfoWindowWidth-4,Col_BtnForeCol);
 }
 
+/** @brief 处理频率输入键的长按回调。 */
 static void UiVk_FSetNumKeyVKeyCallBackLong(uint8_t KeyNum, uint32_t param)
 {
 	switch(param)
@@ -590,6 +601,7 @@ static void UiVk_FSetNumKeyVKeyCallBackLong(uint8_t KeyNum, uint32_t param)
 	}
 }
 
+/** @brief 处理频率输入键的短按回调。 */
 static void UiVk_FSetNumKeyVKeyCallBackShort(uint8_t KeyNum, uint32_t param)
 {
 	bool valueChanged=false;
@@ -642,17 +654,16 @@ static void UiVk_FSetNumKeyVKeyCallBackShort(uint8_t KeyNum, uint32_t param)
 			{
 				const BandInfo* bi = RadioManagement_GetBand(freq);
 
-				// are we in a known band AND the related band memory is enabled ? -> we change to the related band memory idx,
-				// otherwise we stay in current band memory
+				//若处于已知波段且相关波段记忆已启用，则切换到相关波段记忆索引；
+				//否则保持当前波段记忆
 				if(RadioManagement_IsGenericBand(bi) == false && band_enabled[bi->band_mode] == true)
 				{
 					band_scan= bi->band_mode;
 				}
 			}
 
-			// we change the frequency stored in the band memory and then
-			// switch to this band memory (which implicitly
-			// changes the frequency).
+			//修改波段记忆中存储的频率，然后
+			//切换到该波段记忆（这会隐式改变频率）。
             uint16_t vfo_sel = get_active_vfo();
 			vfo[vfo_sel].band[band_scan].dial_value=freq;
 			UiDriver_SelectBandMemory(vfo_sel, band_scan);
@@ -673,6 +684,7 @@ static void UiVk_FSetNumKeyVKeyCallBackShort(uint8_t KeyNum, uint32_t param)
 	}
 }
 
+/** @brief 返回直接频率输入键的绘制状态。 */
 static uint8_t UiVk_BndFreqSetVKeyInitTypeDraw(uint8_t KeyNum, uint32_t param)
 {
 	uint8_t Keystate=Vbtn_State_Normal;
@@ -723,6 +735,7 @@ const VKeypad Keypad_BndFreqSet480x320={
 	.RedrawFunct=UiVk_RedrawBndFreqSetVirtualKeys
 };
 
+/** @brief 重绘直接频率输入虚拟键盘。 */
 void UiVk_RedrawBndFreqSetVirtualKeys()
 {
 	if(ts.VirtualKeysShown_flag)
@@ -733,6 +746,7 @@ void UiVk_RedrawBndFreqSetVirtualKeys()
 }
 
 
+/** @brief 显示或隐藏直接频率输入虚拟键盘。 */
 void UiVk_BndFreqSetVirtualKeys()
 {
 	if(ts.VirtualKeysShown_flag && (ts.VirtualKeyPad==&Keypad_BndFreqSet480x320))
@@ -754,14 +768,15 @@ void UiVk_BndFreqSetVirtualKeys()
 		UiVk_prevFreqEditTextCntr=0xff;
 
 		UiSpectrum_Clear();
-		ts.VirtualKeysShown_flag=true;	//always after UiSpectrum_Clear, because it is cleared there
+		ts.VirtualKeysShown_flag=true;	//必须在 UiSpectrum_Clear 之后设置，因为该函数会清除此标志
 		UiVk_DrawBackGround();
 		UiVk_RedrawBndFreqSetVirtualKeys();
 	}
 }
-//Band selection VKeypad END==========================================================
+//波段选择虚拟键盘结束==========================================================
 
-//Modulation selection VKeypad========================================================
+//调制方式选择虚拟键盘========================================================
+/** @brief 处理调制方式选择按键的短按回调。 */
 static void UiVk_ModSelVKeyCallBackShort(uint8_t KeyNum, uint32_t param)
 {
 	if(UiVk_KeyState[KeyNum]!=Vbtn_State_Disabled)
@@ -788,6 +803,7 @@ static void UiVk_ModSelVKeyCallBackShort(uint8_t KeyNum, uint32_t param)
 	}
 }
 
+/** @brief 切换 CW 模式的启用状态。 */
 static void UiVk_ModSelVKeyToggleCW(uint8_t KeyNum, uint32_t param)
 {
 	ts.demod_mode_disable^=DEMOD_CW_DISABLE;
@@ -796,6 +812,7 @@ static void UiVk_ModSelVKeyToggleCW(uint8_t KeyNum, uint32_t param)
 	UiVk_DrawVKeypad();
 }
 
+/** @brief 切换 AM 模式的启用状态。 */
 static void UiVk_ModSelVKeyToggleAM(uint8_t KeyNum, uint32_t param)
 {
 	ts.demod_mode_disable^=DEMOD_AM_DISABLE;
@@ -804,6 +821,7 @@ static void UiVk_ModSelVKeyToggleAM(uint8_t KeyNum, uint32_t param)
 	UiVk_DrawVKeypad();
 }
 
+/** @brief 切换数字模式的启用状态。 */
 static void UiVk_ModSelVKeyToggleDIGI(uint8_t KeyNum, uint32_t param)
 {
 	ts.demod_mode_disable^=DEMOD_DIGI_DISABLE;
@@ -812,6 +830,7 @@ static void UiVk_ModSelVKeyToggleDIGI(uint8_t KeyNum, uint32_t param)
 	UiVk_DrawVKeypad();
 }
 
+/** @brief 切换 SAM 模式的启用状态。 */
 static void UiVk_ModSelVKeyToggleSAM(uint8_t KeyNum, uint32_t param)
 {
 	ts.flags1^=FLAGS1_SAM_ENABLE;
@@ -820,6 +839,7 @@ static void UiVk_ModSelVKeyToggleSAM(uint8_t KeyNum, uint32_t param)
 	UiVk_DrawVKeypad();
 }
 
+/** @brief 切换 FM 模式的启用状态。 */
 static void UiVk_ModSelVKeyToggleFM(uint8_t KeyNum, uint32_t param)
 {
 	ts.flags2^=FLAGS2_FM_MODE_ENABLE;
@@ -828,6 +848,7 @@ static void UiVk_ModSelVKeyToggleFM(uint8_t KeyNum, uint32_t param)
 	UiVk_DrawVKeypad();
 }
 
+/** @brief 返回调制方式按键的绘制状态。 */
 static uint8_t UiVk_ModSelVKeyInitTypeDraw(uint8_t KeyNum, uint32_t param)
 {
 	uint8_t Keystate=Vbtn_State_Normal;
@@ -874,7 +895,7 @@ static uint8_t UiVk_ModSelVKeyInitTypeDraw(uint8_t KeyNum, uint32_t param)
 			Keystate=Vbtn_State_Disabled;
 		break;
 	case DEMOD_FM:
-		if(!(ts.flags2&FLAGS2_FM_MODE_ENABLE))		//TODO: demodulation flags FM and SAM needs refactor (move to demod_mode_disable)
+		if(!(ts.flags2&FLAGS2_FM_MODE_ENABLE))		//TODO: 调制标志 FM 和 SAM 需要重构（移至 demod_mode_disable）
 			Keystate=Vbtn_State_Disabled;
 		break;
 	case DEMOD_SAM:
@@ -925,6 +946,7 @@ const VKeypad Keypad_ModSel480x320={
 	.RedrawFunct=UiVk_RedrawModSelVirtualKeys
 };
 
+/** @brief 重绘调制方式选择虚拟键盘。 */
 void UiVk_RedrawModSelVirtualKeys()
 {
 	if((ts.VirtualKeysShown_flag) && (ts.VirtualKeyPad==&Keypad_ModSel480x320))
@@ -934,6 +956,7 @@ void UiVk_RedrawModSelVirtualKeys()
 	}
 }
 
+/** @brief 显示或隐藏调制方式选择虚拟键盘。 */
 void UiVk_ModSelVirtualKeys()
 {
 	if(ts.VirtualKeysShown_flag && (ts.VirtualKeyPad==&Keypad_ModSel480x320))
@@ -947,9 +970,9 @@ void UiVk_ModSelVirtualKeys()
 			ts.VirtualKeyPad=&Keypad_ModSel480x320;
 
 		UiSpectrum_Clear();
-		ts.VirtualKeysShown_flag=true;	//always after UiSpectrum_Clear, because it is cleared there
+		ts.VirtualKeysShown_flag=true;	//必须在 UiSpectrum_Clear 之后设置，因为该函数会清除此标志
 		UiVk_DrawBackGround();
 		UiVk_RedrawModSelVirtualKeys();
 	}
 }
-//Modulation selection VKeypad END====================================================
+//调制方式选择虚拟键盘结束====================================================

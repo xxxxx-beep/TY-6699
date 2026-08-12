@@ -1,43 +1,44 @@
 /*  -*-  mode: c; tab-width: 4; indent-tabs-mode: t; c-basic-offset: 4; coding: utf-8  -*-  */
 /************************************************************************************
 **                                                                                 **
-**                               mcHF QRP Transceiver                              **
+**                               mcHF QRP 收发信机                                  **
 **                             K Atanassov - M0NKA 2014                            **
 **                                                                                 **
 **---------------------------------------------------------------------------------**
 **                                                                                 **
-**  File name:                                                                     **
-**  Description:                                                                   **
-**  Last Modified:                                                                 **
-**  Licence:		GNU GPLv3                                                      **
+**  文件名:                                                                        **
+**  描述:                                                                          **
+**  最后修改:                                                                      **
+**  许可证:		GNU GPLv3                                                      **
 ************************************************************************************/
 
 #include "filters.h"
 
 /**************************************************************
 
-KA7OEI, November, 2014
+KA7OEI，2014 年 11 月
 
-IMPORTANT NOTE:
+重要说明：
 
-This low-pass filter is designed to remove aliasing artifacts from the interpolated output.
+该低通滤波器用于消除插值输出中的混叠伪影。
 
-Response (15th order FIR, Least Pth-norm:  Fpass = 4000 Hz, Fstop = 8600 Hz Fsamp = 12000 Hz):
+响应特性（15 阶 FIR，最小 P 范数：通带 Fpass = 4000 Hz，
+阻带 Fstop = 8600 Hz，采样率 Fsamp = 12000 Hz）：
 
-	-6dB:  5075 Hz
-	-10dB: 5841 Hz
-	-20dB: 7034 Hz
-	-40dB: 8270 Hz
-	-50dB:  >8550 Hz
+	-6dB：  5075 Hz
+	-10dB： 5841 Hz
+	-20dB： 7034 Hz
+	-40dB： 8270 Hz
+	-50dB： >8550 Hz
 
-Because the Nyquist Frequency is 6 kHz with the 12 kHz input sample rate, with filtered
-audio limited to <3 kHz by the normal SSB audio filters, there will be NO aliased
-content <9 kHz so the response of this low-pass filter may be relaxed to provide
-a higher degree of filtering (e.g. >50dB) >8550 Hz.
+由于 12 kHz 输入采样率下奈奎斯特频率为 6 kHz，
+而经过常规 SSB 音频滤波器后的音频被限制在 3 kHz 以下，
+因此 9 kHz 以下不会存在混叠分量，该低通滤波器的响应可以适当放宽，
+以便在 8550 Hz 以上提供更高的滤波程度（例如 >50dB）。
 
-In the case of the 3.6 kHz filter, the aliasing extends down no farther than 8200 Hz where the
-attenuation is still at least 40dB where this, plus the effects of psychoacoustic masking
-should make these artifacts inaudible.
+对于 3.6 kHz 滤波器，混叠最低延伸至 8200 Hz，
+此处衰减仍至少为 40dB，再加上心理声学掩蔽效应，
+应可使这些伪影不可闻。
 
 ***************************************************************/
 
@@ -68,17 +69,17 @@ const arm_fir_interpolate_instance_f32 FirRxInterpolate=
 
 /*#####################################################
  *
- * Interpolation filter with 4 taps
- * 4 taps minimum for the ARM function to work
- * two versions:
- * 1.) for filter bandwidths between 3k4 and 4k8
- * 		--> 5kHz stop frequency
- * 2.) for filter bandwidths between 8k0 and 10k
- * 		--> 10kHz stop frequency
+ * 4 抽头插值滤波器
+ * ARM 库函数至少需要 4 抽头才能工作
+ * 两个版本：
+ * 1.）适用于带宽在 3.4k 至 4.8k 之间的滤波器
+ * 		--> 5kHz 阻带频率
+ * 2.）适用于带宽在 8.0k 至 10k 之间的滤波器
+ * 		--> 10kHz 阻带频率
  *
- * these "filters" do not filter much with 4 taps . . .
- * FIR 4 taps, Fstop 5kHz / 10kHz, Rectangular
- * designed with Iowa Hills FIR Filter Designer
+ * 这些只有 4 抽头的"滤波器"滤波能力有限……
+ * FIR 4 抽头，阻带 5kHz / 10kHz，矩形窗
+ * 使用 Iowa Hills FIR 滤波器设计工具设计
  * DD4WH 2016_03_11
  *
  * ####################################################
@@ -110,9 +111,9 @@ const arm_fir_interpolate_instance_f32 FirRxInterpolate_4_10k=
     .pState = NULL
 };
 
-// FIXME: Is this the right file for a FreeDV TX filter?
-// this is meant to be an interpolation filter for FreeDV
-// cutoff 2.4kHz (30 Taps)
+// 待确认：FreeDV 发射滤波器放在此文件中是否合适？
+// 该滤波器用于 FreeDV 的插值滤波
+// 截止频率 2.4kHz（30 抽头）
 
 const arm_fir_instance_f32 Fir_TxFreeDV_Interpolate =
 {
@@ -154,10 +155,9 @@ const arm_fir_instance_f32 Fir_TxFreeDV_Interpolate =
 };
 /*
 
-// And here for you to try the same filter with 60 taps
-// this is meant to be an interpolation filter for FreeDV
-// cutoff 2.4kHz
-
+// 以下为 60 抽头版本的同一滤波器，供测试使用
+// 该滤波器用于 FreeDV 的插值滤波
+// 截止频率 2.4kHz
 const arm_fir_instance_f32 FirFreeDVInterpolate=
 {
     .numTaps = 30,

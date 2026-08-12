@@ -4,31 +4,28 @@
   AUTHOR......: David Rowe
   DATE CREATED: February 2015
 
-  Functions that implement analog FM modulation and demodulation, see
-  also octave/fm.m.
+  实现模拟 FM 调制与解调的函数，另参见 octave/fm.m。
 
 \*---------------------------------------------------------------------------*/
 
 /*
   Copyright (C) 2015 David Rowe
 
-  All rights reserved.
+  版权所有。
 
-  This program is free software; you can redistribute it and/or modify
-  it under the terms of the GNU Lesser General Public License version 2.1, as
-  published by the Free Software Foundation.  This program is
-  distributed in the hope that it will be useful, but WITHOUT ANY
-  WARRANTY; without even the implied warranty of MERCHANTABILITY or
-  FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public
-  License for more details.
+  本程序是自由软件；您可以按照自由软件基金会发布的
+  GNU 宽通用公共许可证 2.1 版的条款重新分发和/或修改它。
+  本程序的分发是希望它对您有用，但没有任何担保；
+  甚至没有对适销性或特定用途适用性的默示担保。
+  有关更多详细信息，请参阅 GNU 通用公共许可证。
 
-  You should have received a copy of the GNU Lesser General Public License
-  along with this program; if not, see <http://www.gnu.org/licenses/>.
+  您应当已随本程序收到一份 GNU 宽通用公共许可证的副本；
+  如果没有，请参阅 <http://www.gnu.org/licenses/>。
 */
 
 /*---------------------------------------------------------------------------*\
 
-                               DEFINES
+                               宏定义
 
 \*---------------------------------------------------------------------------*/
 
@@ -36,7 +33,7 @@
 
 /*---------------------------------------------------------------------------*\
 
-                               INCLUDES
+                               头文件
 
 \*---------------------------------------------------------------------------*/
 
@@ -52,7 +49,7 @@
 
 /*---------------------------------------------------------------------------*\
 
-                               FUNCTIONS
+                               函数
 
 \*---------------------------------------------------------------------------*/
 
@@ -62,11 +59,17 @@
   AUTHOR......: David Rowe
   DATE CREATED: 24 Feb 2015
 
-  Create and initialise an instance of the "modem".  Returns a pointer
-  to the modem states or NULL on failure.  One set of states is
-  sufficient for a full duplex modem.
+  创建并初始化一个"调制解调器"实例。成功时返回指向调制解调器
+  状态结构的指针，失败时返回 NULL。一组状态即可满足
+  全双工调制解调器的需要。
 
 \*---------------------------------------------------------------------------*/
+
+/**
+ * @brief 创建并初始化一个 FM 调制解调器实例
+ * @param nsam 每批处理的样本数
+ * @return 指向 FM 状态结构的指针；内存分配失败时返回 NULL
+ */
 
 struct FM *fm_create(int nsam)
 {
@@ -94,6 +97,10 @@ struct FM *fm_create(int nsam)
 }
 
 
+/**
+ * @brief 销毁 FM 调制解调器实例并释放其占用的全部内存
+ * @param fm_states 待销毁的 FM 状态结构指针
+ */
 void fm_destroy(struct FM *fm_states)
 {
     free(fm_states->rx_bb);
@@ -107,9 +114,16 @@ void fm_destroy(struct FM *fm_states)
   AUTHOR......: David Rowe
   DATE CREATED: 24 Feb 2015
 
-  Demodulate a FM signal to baseband audio.
+  将 FM 信号解调为基带音频。
 
 \*---------------------------------------------------------------------------*/
+
+/**
+ * @brief 将 FM 信号解调为基带音频
+ * @param fm_states FM 状态结构（须已设置 Fs/fc/fd/nsam 等参数）
+ * @param rx_out 输出基带音频样本数组（长度 nsam）
+ * @param rx 输入 FM 信号样本数组（长度 nsam）
+ */
 
 void fm_demod(struct FM *fm_states, float rx_out[], float rx[])
 {
@@ -133,12 +147,12 @@ void fm_demod(struct FM *fm_states, float rx_out[], float rx[])
 
   for(i=0; i<nsam; i++) {
 
-      /* down to complex baseband */
+      /* 下变频到复数基带 */
 
       fm_states->lo_phase = cmult(fm_states->lo_phase, wc_rect);
       rx_bb[i] = fcmult(rx[i], fm_states->lo_phase);
 
-      /* input FIR filter */
+      /* 输入 FIR 滤波 */
 
       rx_bb_filt.real = 0.0; rx_bb_filt.imag = 0.0;
 
@@ -153,9 +167,8 @@ void fm_demod(struct FM *fm_states, float rx_out[], float rx[])
       //printf("%f %f %f\n", rx[i], rx_bb[i].real, rx_bb[i].imag);
       //printf("%f %f\n", rx_bb_filt.real, rx_bb_filt.imag);
       /*
-         Differentiate first, in rect domain, then find angle, this
-         puts signal on the positive side of the real axis and helps
-         atan2() behaive.
+         先在复数域内做差分，再求相角，这样可将信号置于
+         实轴的正半侧，有助于 atan2() 正确工作。
       */
 
       rx_bb_diff = cmult(rx_bb_filt, cconj(fm_states->rx_bb_filt_prev));
@@ -163,7 +176,7 @@ void fm_demod(struct FM *fm_states, float rx_out[], float rx[])
 
       rx_dem = atan2f(rx_bb_diff.imag, rx_bb_diff.real);
 
-      /* limit maximum phase jumps, to remove static type noise at low SNRs */
+      /* 限制最大相位跳变，以消除低信噪比下的噪声杂音 */
 
       if (rx_dem > wd)
           rx_dem = wd;
@@ -182,7 +195,7 @@ void fm_demod(struct FM *fm_states, float rx_out[], float rx[])
       rx_out[i] = rx_dem;
   }
 
-  /* update filter memories */
+  /* 更新滤波器历史存储区 */
 
   rx_bb      -= FILT_MEM;
   rx_dem_mem -= FILT_MEM;
@@ -191,7 +204,7 @@ void fm_demod(struct FM *fm_states, float rx_out[], float rx[])
       rx_dem_mem[i] = rx_dem_mem[i+nsam];
   }
 
-  /* normalise digital oscillator as the magnitude can drift over time */
+  /* 对数字振荡器归一化，因为其幅度会随时间漂移 */
 
   mag = cabsolute(fm_states->lo_phase);
   fm_states->lo_phase.real /= mag;
@@ -205,40 +218,47 @@ void fm_demod(struct FM *fm_states, float rx_out[], float rx[])
   AUTHOR......: Brady O'Brien
   DATE CREATED: Sept. 10 2015
 
-  Modulate an FM signal from a baseband modulating signal
+  由基带调制信号调制出 FM 信号
 
-  struct FM *fm - FM state structure. Can be reused from fm_demod.
-  float tx_in[] - nsam baseband samples to be modulated
-  float tx_out[] - nsam samples in which to place the modulated FM
+  struct FM *fm - FM 状态结构，可从 fm_demod 复用
+  float tx_in[] - 待调制的 nsam 个基带样本
+  float tx_out[] - 存放调制后 FM 信号的 nsam 个样本输出数组
 
 \*---------------------------------------------------------------------------*/
 
+/**
+ * @brief 由基带调制信号调制出实数 FM 信号
+ * @param fm_states FM 状态结构（可与 fm_demod 复用）
+ * @param tx_in 待调制的 nsam 个基带样本
+ * @param tx_out 存放调制后 FM 信号的 nsam 个样本输出数组
+ */
+
 void fm_mod(struct FM *fm_states, float tx_in[], float tx_out[]) {
-  float  Fs = fm_states->Fs;    //Sampling freq
-  float  fc = fm_states->fc;    //Center freq
-  float  wc = 2*M_PI*fc/Fs;     //Center freq in rads/samp
-  float  fd = fm_states->fd;    //Max deviation in cycles/samp
-  float  wd = 2*M_PI*fd/Fs;     //Max deviation in rads/samp
-  int  nsam = fm_states->nsam;  //Samples per batch of modulation
-  float tx_phase = fm_states->tx_phase; //Transmit phase in rads
-  float w;			//Temp variable for phase of VFO during loop
+  float  Fs = fm_states->Fs;    // 采样频率
+  float  fc = fm_states->fc;    // 中心频率
+  float  wc = 2*M_PI*fc/Fs;     // 中心频率（弧度/样本）
+  float  fd = fm_states->fd;    // 最大频偏（周期/样本）
+  float  wd = 2*M_PI*fd/Fs;     // 最大频偏（弧度/样本）
+  int  nsam = fm_states->nsam;  // 每批调制的样本数
+  float tx_phase = fm_states->tx_phase; // 发射相位（弧度）
+  float w;			// 循环过程中 VFO 相位的临时变量
   int i;
 
-  //Go through the samples, spin the oscillator, and generate some FM
+  // 遍历各样本，旋转振荡器，生成 FM 信号
   for(i=0; i<nsam; i++){
-      w = wc + wd*tx_in[i];   //Calculate phase of VFO
-      tx_phase += w;          //Spin TX oscillator
+      w = wc + wd*tx_in[i];   // 计算 VFO 相位
+      tx_phase += w;          // 旋转发射振荡器
 
-      //TODO: Add pre-emphasis and pre-emph AGC for voice
+      // TODO: 为语音添加预加重和预加重 AGC
 
-      //Make sure tx_phase stays from 0 to 2PI.
-      //If tx_phase goes above 4PI, It's because fc+fd*tx_in[i] is way too large for the sample
-      // rate.
+      // 确保 tx_phase 保持在 0 到 2PI 之间。
+      // 若 tx_phase 超过 4PI，说明 fc+fd*tx_in[i] 相对于采样率而言
+      // 过大。
       if(tx_phase > 2*M_PI)
           tx_phase -= 2*M_PI;
       tx_out[i] = cosf(tx_phase);
   }
-  //Save phase back into state struct
+  // 将相位保存回状态结构
   fm_states->tx_phase = tx_phase;
 }
 
@@ -248,43 +268,49 @@ void fm_mod(struct FM *fm_states, float tx_in[], float tx_out[]) {
   AUTHOR......: Brady O'Brien
   DATE CREATED: Sept. 10 2015
 
-  Modulate an FM signal from a baseband modulating signal. Output signal is
-   in complex domain
+  由基带调制信号调制出 FM 信号。输出信号位于复数域
 
-  struct FM *fm - FM state structure. Can be reused from fm_demod.
-  float tx_in[] - nsam baseband samples to be modulated
-  COMP tx_out[] - nsam samples in which to place the modulated FM
+  struct FM *fm - FM 状态结构，可从 fm_demod 复用
+  float tx_in[] - 待调制的 nsam 个基带样本
+  COMP tx_out[] - 存放调制后 FM 信号的 nsam 个样本输出数组
 
 \*---------------------------------------------------------------------------*/
 
+/**
+ * @brief 由基带调制信号调制出复数（I/Q）FM 信号
+ * @param fm_states FM 状态结构（可与 fm_demod 复用）
+ * @param tx_in 待调制的 nsam 个基带样本
+ * @param tx_out 存放调制后 FM 信号的 nsam 个复数样本输出数组
+ */
+
 void fm_mod_comp(struct FM *fm_states, float tx_in[], COMP tx_out[]){
-  float  Fs = fm_states->Fs;    //Sampling freq
-  float  fc = fm_states->fc;    //Center freq
-  float  wc = 2*M_PI*fc/Fs;     //Center freq in rads/samp
-  float  fd = fm_states->fd;    //Max deviation in cycles/samp
-  float  wd = 2*M_PI*fd/Fs;     //Max deviation in rads/samp
-  int  nsam = fm_states->nsam;  //Samples per batch of modulation
-  float tx_phase = fm_states->tx_phase; //Transmit phase in rads
-  float w;			//Temp variable for phase of VFO during loop
+  float  Fs = fm_states->Fs;    // 采样频率
+  float  fc = fm_states->fc;    // 中心频率
+  float  wc = 2*M_PI*fc/Fs;     // 中心频率（弧度/样本）
+  float  fd = fm_states->fd;    // 最大频偏（周期/样本）
+  float  wd = 2*M_PI*fd/Fs;     // 最大频偏（弧度/样本）
+  int  nsam = fm_states->nsam;  // 每批调制的样本数
+  float tx_phase = fm_states->tx_phase; // 发射相位（弧度）
+  float w;			// 循环过程中 VFO 相位的临时变量
   int i;
 
-  //Go through the samples, spin the oscillator, and generate some FM
+  // 遍历各样本，旋转振荡器，生成 FM 信号
   for(i=0; i<nsam; i++){
-      w = wc + wd*tx_in[i];   //Calculate phase of VFO
-      tx_phase += w;          //Spin TX oscillator
+      w = wc + wd*tx_in[i];   // 计算 VFO 相位
+      tx_phase += w;          // 旋转发射振荡器
       
-      //TODO: Add pre-emphasis and pre-emph AGC for voice
+      // TODO: 为语音添加预加重和预加重 AGC
 
-      //Make sure tx_phase stays from 0 to 2PI.
-      //If tx_phase goes above 4PI, It's because fc+fd*tx_in[i] is way too large for the sample
-      // rate.
+      // 确保 tx_phase 保持在 0 到 2PI 之间。
+      // 若 tx_phase 超过 4PI，说明 fc+fd*tx_in[i] 相对于采样率而言
+      // 过大。
       if(tx_phase > 2*M_PI)
           tx_phase -= 2*M_PI;
 
       tx_out[i].real = cosf(tx_phase);
       tx_out[i].imag = sinf(tx_phase);
   }
-  //Save phase back into state struct
+  // 将相位保存回状态结构
   fm_states->tx_phase = tx_phase;
 }
 

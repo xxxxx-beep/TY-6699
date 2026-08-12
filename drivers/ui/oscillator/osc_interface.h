@@ -2,14 +2,14 @@
 /************************************************************************************
  **                                                                                 **
  **                                        UHSDR                                    **
- **               a powerful firmware for STM32 based SDR transceivers              **
+ **               一款功能强大的、面向基于 STM32 的 SDR 收发信机的固件              **
  **                                                                                 **
  **---------------------------------------------------------------------------------**
  **                                                                                 **
- **  File name:                                                                     **
- **  Description:                                                                   **
- **  Last Modified:                                                                 **
- **  Licence:		GNU GPLv3                                                      **
+ **  文件名:                                                                        **
+ **  描述:                                                                          **
+ **  最后修改时间:                                                                  **
+ **  许可证:		GNU GPLv3                                                       **
  ************************************************************************************/
 
 #ifndef __OSC_INTERFACE
@@ -17,17 +17,19 @@
 
 #include "uhsdr_types.h"
 
+/** 振荡器调谐操作结果代码 */
 typedef enum
 {
-    OSC_OK = 0, // tuning ok
-    OSC_TUNE_LIMITED, // tuning to freq close to desired freq, still ok
-    OSC_TUNE_IMPOSSIBLE, // did not tune, tune freq unknown
-    OSC_COMM_ERROR, // could not talk to Si570, tune freq unknown
-    OSC_ERROR_VERIFY, // register do not match, tune freq unknown
-    OSC_LARGE_STEP, // did not tune, just checking
+    OSC_OK = 0, // 调谐成功
+    OSC_TUNE_LIMITED, // 调谐到接近目标频率的频率，仍属正常
+    OSC_TUNE_IMPOSSIBLE, // 未调谐，目标频率状态未知
+    OSC_COMM_ERROR, // 无法与 Si570 通信，目标频率状态未知
+    OSC_ERROR_VERIFY, // 寄存器校验不一致，目标频率状态未知
+    OSC_LARGE_STEP, // 未调谐，仅为探测性检查
 
 } Oscillator_ResultCodes_t;
 
+/** 支持的振荡器类型 */
 typedef enum
 {
     OSC_UNKNOWN,
@@ -36,19 +38,20 @@ typedef enum
     OSC_SI5351A,
 } Oscillator_Type_t;
 
+/** 振荡器抽象接口：定义振荡器驱动统一实现的操作集合 */
 typedef struct
 {
-	// startup handling
+	// 启动处理
 	void  (*init)(void);
 
-	// presence information
+	// 存在状态信息
 	bool  (*isPresent)(void);
-	// startup/runtime reconfiguration
+	// 启动/运行时重新配置
 	void  (*setPPM)(float32_t ppm);
 
-	// normal operations interface
-	// freq is given in Hz, is QSD mixing frequency,
-	// internally multiplied by 4 for Johnson Counter clock counters if needed by circuit
+	// 常规操作接口
+	// freq 以 Hz 为单位，为 QSD 混频频率，
+	// 若电路需要，内部会将其乘以 4 供约翰逊计数器时钟计数器使用
 	Oscillator_ResultCodes_t (*prepareNextFrequency)(ulong freq, int temp_factor);
 	Oscillator_ResultCodes_t (*changeToNextFrequency)(void);
 	bool 			  (*isNextStepLarge)(void);
@@ -60,7 +63,9 @@ typedef struct
 
 } OscillatorInterface_t;
 
+/** 当前振荡器接口指针，由 Osc_Init() 设置 */
 extern const OscillatorInterface_t *osc;
 
+/** @brief 初始化振荡器子系统：按 Si5351A、Si570 顺序探测硬件，均未检测到时回退为虚拟振荡器，最后初始化软件 TCXO */
 void Osc_Init(void);
 #endif

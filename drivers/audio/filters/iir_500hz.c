@@ -1,38 +1,40 @@
 /*  -*-  mode: c; tab-width: 4; indent-tabs-mode: t; c-basic-offset: 4; coding: utf-8  -*-  */
-/************************************************************************************
-**                                                                                 **
-**                               mcHF QRP Transceiver                              **
-**                             K Atanassov - M0NKA 2014                            **
-**                                                                                 **
-**---------------------------------------------------------------------------------**
-**                                                                                 **
-**  File name:                                                                     **
-**  Description:                                                                   **
-**  Last Modified:                                                                 **
-**  Licence:		GNU GPLv3                                                      **
-************************************************************************************/
+/**
+ ******************************************************************************
+ * @file    iir_500hz.c
+ * @author  K Atanassov - M0NKA 2014
+ * @brief   mcHF QRP 收发信机音频 IIR 滤波器系数定义
+ * @note    采用 Lattice ARMA（格型自回归滑动平均）结构
+ *          ARM CMSIS-DSP 库要求系数按时间倒序排列
+ * @version GNU GPLv3
+ ******************************************************************************
+ */
 
 #include "filters.h"
 //
-// Filter designed 20141202 by C. Turner, KA7OEI using MatLAB fdatools
+// 滤波器由 C. Turner (KA7OEI) 于 20141202 使用 MatLAB fdatools 设计
 //
-// NOTE:
-//	- IIR structure is Lattice Autoregressive Moving-Average (ARMA)
-//	- ARM FIR/IIR algorithms require time reverse-order coefficients!!!
+// 说明：
+//	- IIR 结构为 Lattice ARMA（格型自回归滑动平均）
+//	- ARM FIR/IIR 算法要求系数按时间倒序排列！！！
 //
-//	Nominal 750 Hz center-frequency Filter:
+//	标称中心频率 750 Hz 滤波器：
 //
-// *** 12 KSPS Sample Rate!
+// *** 采样率 12 KSPS！
 //
-//	10th order Least p-th Norm. bandpass filter
-//	Fstop:  320, 1185 Hz
-//	Fpass:  525, 975 Hz
-//	-6dB points:  500, 998  480, 1034 Hz
-//	-20dB points: 454, 1041    410, 1084 Hz
-//	-40dB points: 370, 1125     <304, 1184 Hz
-//	-55dB point:  <320Hz  -60 dB:  >1283 Hz
+//	10 阶最小 p 范数带通滤波器
+//	阻带频率：320, 1185 Hz
+//	通带频率：525, 975 Hz
+//	-6 dB 点：500, 998  480, 1034 Hz
+//	-20 dB 点：454, 1041    410, 1084 Hz
+//	-40 dB 点：370, 1125     <304, 1184 Hz
+//	-55 dB 点：<320 Hz  -60 dB 点：>1283 Hz
 //
 #define IIR_500hz_numStages 10
+
+/**
+ * @brief 500 Hz 频段 IIR 带通滤波器，中心频率 750 Hz
+ */
 const arm_iir_lattice_instance_f32 IIR_500hz_750 =
 {
     .numStages = IIR_500hz_numStages,
@@ -66,7 +68,7 @@ const arm_iir_lattice_instance_f32 IIR_500hz_750 =
     }
 };
 //
-// 850 Hz center
+// 中心频率 850 Hz
 //
 const arm_iir_lattice_instance_f32 IIR_500hz_850 =
 {
@@ -101,7 +103,7 @@ const arm_iir_lattice_instance_f32 IIR_500hz_850 =
     }
 };
 //
-// 950 Hz center
+// 中心频率 950 Hz
 //
 const arm_iir_lattice_instance_f32 IIR_500hz_950 =
 {
@@ -136,7 +138,7 @@ const arm_iir_lattice_instance_f32 IIR_500hz_950 =
     }
 };
 //
-// 650 Hz center
+// 中心频率 650 Hz
 //
 const arm_iir_lattice_instance_f32 IIR_500hz_650 =
 {
@@ -171,7 +173,7 @@ const arm_iir_lattice_instance_f32 IIR_500hz_650 =
     }
 };
 //
-// 550 Hz center
+// 中心频率 550 Hz
 //
 const arm_iir_lattice_instance_f32 IIR_500hz_550 =
 {

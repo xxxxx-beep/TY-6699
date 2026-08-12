@@ -4,25 +4,23 @@
   AUTHOR......: David Rowe
   DATE CREATED: 23/4/93
 
-  Defines and structures used throughout the codec.
+  整个编解码器中使用的宏定义和结构体。
 
 \*---------------------------------------------------------------------------*/
 
 /*
-  Copyright (C) 2009 David Rowe
+  版权所有 (C) 2009 David Rowe
 
-  All rights reserved.
+  保留所有权利。
 
-  This program is free software; you can redistribute it and/or modify
-  it under the terms of the GNU Lesser General Public License version 2.1, as
-  published by the Free Software Foundation.  This program is
-  distributed in the hope that it will be useful, but WITHOUT ANY
-  WARRANTY; without even the implied warranty of MERCHANTABILITY or
-  FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public
-  License for more details.
+  本程序是自由软件；您可以按照自由软件基金会发布的
+  GNU 宽通用公共许可证 2.1 版的条款重新分发和/或修改它。
+  分发本程序是希望它有用，但没有任何担保；甚至没有对
+  适销性或特定用途适用性的默示担保。有关更多详细信息，
+  请参阅 GNU 通用公共许可证。
 
-  You should have received a copy of the GNU Lesser General Public License
-  along with this program; if not, see <http://www.gnu.org/licenses/>.
+  您应该已随本程序收到一份 GNU 宽通用公共许可证副本；
+  如果没有，请参阅 <http://www.gnu.org/licenses/>。
 */
 
 #ifndef __DEFINES__
@@ -30,71 +28,71 @@
 
 /*---------------------------------------------------------------------------*\
 
-				DEFINES
+				宏定义
 
 \*---------------------------------------------------------------------------*/
 
-/* General defines */
+/* 通用宏定义 */
 
-#define N_S        0.01         /* internal proc frame length in secs   */
-#define TW_S       0.005        /* trapezoidal synth window overlap     */
-#define MAX_AMP    160		/* maximum number of harmonics          */
+#define N_S        0.01         /* 内部处理帧长度（秒）               */
+#define TW_S       0.005        /* 梯形合成窗重叠量                   */
+#define MAX_AMP    160		/* 最大谐波数量                         */
 #ifndef PI
-#define PI         3.141592654	/* mathematical constant                */
+#define PI         3.141592654	/* 数学常数                           */
 #endif
-#define TWO_PI     6.283185307	/* mathematical constant                */
-#define MAX_STR    2048         /* maximum string size                  */
+#define TWO_PI     6.283185307	/* 数学常数                           */
+#define MAX_STR    2048         /* 最大字符串长度                     */
 
-#define FFT_ENC    512		/* size of FFT used for encoder         */
-#define FFT_DEC    512	    	/* size of FFT used in decoder          */
-#define V_THRESH   6.0          /* voicing threshold in dB              */
-#define LPC_ORD    10		/* LPC order                            */
-#define LPC_ORD_LOW 6		/* LPC order for lower rates            */
+#define FFT_ENC    512		/* 编码器所用 FFT 的大小              */
+#define FFT_DEC    512	    	/* 解码器所用 FFT 的大小              */
+#define V_THRESH   6.0          /* 清/浊音判决门限（dB）              */
+#define LPC_ORD    10		/* LPC 阶数                           */
+#define LPC_ORD_LOW 6		/* 低速率模式下的 LPC 阶数            */
 
-/* Pitch estimation defines */
+/* 基音估计相关宏定义 */
 
-#define M_PITCH_S  0.0400       /* pitch analysis window in s           */
-#define P_MIN_S    0.0025	/* minimum pitch period in s            */
-#define P_MAX_S    0.0200	/* maximum pitch period in s            */
+#define M_PITCH_S  0.0400       /* 基音分析窗长度（秒）               */
+#define P_MIN_S    0.0025	/* 最小基音周期（秒）                 */
+#define P_MAX_S    0.0200	/* 最大基音周期（秒）                 */
 
 /*---------------------------------------------------------------------------*\
 
-				TYPEDEFS
+				类型定义
 
 \*---------------------------------------------------------------------------*/
 
-/* Structure to hold constants calculated at run time based on sample rate */
+/* 保存运行时根据采样率计算得到的常数的结构体 */
 
 typedef struct {
-    int   Fs;            /* sample rate of this instance             */
-    int   n_samp;        /* number of samples per 10ms frame at Fs   */
-    int   max_amp;       /* maximum number of harmonics              */
-    int   m_pitch;       /* pitch estimation window size in samples  */
-    int   p_min;         /* minimum pitch period in samples          */
-    int   p_max;         /* maximum pitch period in samples          */
+    int   Fs;            /* 本实例的采样率                         */
+    int   n_samp;        /* 采样率 Fs 下每 10ms 帧的样本数         */
+    int   max_amp;       /* 最大谐波数量                           */
+    int   m_pitch;       /* 基音估计窗大小（样本数）               */
+    int   p_min;         /* 最小基音周期（样本数）                 */
+    int   p_max;         /* 最大基音周期（样本数）                 */
     float Wo_min;        
     float Wo_max;  
-    int   nw;            /* analysis window size in samples          */      
-    int   tw;            /* trapezoidal synthesis window overlap     */
+    int   nw;            /* 分析窗大小（样本数）                   */      
+    int   tw;            /* 梯形合成窗重叠量                       */
 } C2CONST;
 
-/* Structure to hold model parameters for one frame */
+/* 保存一帧模型参数的结构体 */
 
 typedef struct {
-    float Wo;		  /* fundamental frequency estimate in radians  */
-    int   L;		  /* number of harmonics                        */
-    float A[MAX_AMP+1];	  /* amplitiude of each harmonic                */
-    float phi[MAX_AMP+1]; /* phase of each harmonic                     */
-    int   voiced;	  /* non-zero if this frame is voiced           */
+    float Wo;		  /* 基频估计值（弧度）                       */
+    int   L;		  /* 谐波数量                                 */
+    float A[MAX_AMP+1];	  /* 每个谐波的幅度                         */
+    float phi[MAX_AMP+1]; /* 每个谐波的相位                         */
+    int   voiced;	  /* 本帧为浊音时非零                         */
 } MODEL;
 
-/* describes each codebook  */
+/* 描述每个码本 */
 
 struct lsp_codebook {
-    int			k;        /* dimension of vector	*/
-    int			log2m;    /* number of bits in m	*/
-    int			m;        /* elements in codebook	*/
-    const float	*	cb;	  /* The elements		*/
+    int			k;        /* 向量维度		*/
+    int			log2m;    /* m 的比特数		*/
+    int			m;        /* 码本元素个数	*/
+    const float	*	cb;	  /* 码本元素		*/
 };
 
 extern const struct lsp_codebook lsp_cb[];

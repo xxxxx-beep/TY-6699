@@ -1,13 +1,13 @@
-/* THIS IS A GENERATED FILE. Edit generate_codebook.c and its input */
+/* 这是一个自动生成的文件。请修改 generate_codebook.c 及其输入文件以重新生成 */
 
 /*
- * This intermediary file and the files that used to create it are under 
- * The LGPL. See the file COPYING.
+ * 本中间文件以及用于生成它的文件均遵循
+ * LGPL 许可协议。详见 COPYING 文件。
  */
 
 #include "defines.h"
 
-  /* /home/danilo/MCHF/my-sw/codec2-dev/src/codebook/gecb.txt */
+  /* 码本来源: /home/danilo/MCHF/my-sw/codec2-dev/src/codebook/gecb.txt */
 static const float codes0[] = {
   2.71,  12.0184,
   0.04675,  -2.73881,
@@ -268,7 +268,7 @@ static const float codes0[] = {
 };
 
 const struct lsp_codebook ge_cb[] = {
-  /* /home/danilo/MCHF/my-sw/codec2-dev/src/codebook/gecb.txt */
+  /* 码本来源: /home/danilo/MCHF/my-sw/codec2-dev/src/codebook/gecb.txt */
   {
     2,
     8,

@@ -1,29 +1,27 @@
 /*
-  Copyright (C) 2018 James C. Ahlstrom
+  版权所有 (C) 2018 James C. Ahlstrom
 
-  All rights reserved.
+  保留所有权利。
 
-  This program is free software; you can redistribute it and/or modify
-  it under the terms of the GNU Lesser General Public License version 2.1, as
-  published by the Free Software Foundation.  This program is
-  distributed in the hope that it will be useful, but WITHOUT ANY
-  WARRANTY; without even the implied warranty of MERCHANTABILITY or
-  FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public
-  License for more details.
+  本程序是自由软件；您可以按照自由软件基金会发布的
+  GNU 宽通用公共许可证 2.1 版的条款重新分发和/或修改它。
+  分发本程序是希望它有用，但没有任何担保；甚至没有对
+  适销性或特定用途适用性的默示担保。有关更多详细信息，
+  请参阅 GNU 通用公共许可证。
 
-  You should have received a copy of the GNU Lesser General Public License
-  along with this program; if not, see <http://www.gnu.org/licenses/>.
+  您应该已随本程序收到一份 GNU 宽通用公共许可证副本；
+  如果没有，请参阅 <http://www.gnu.org/licenses/>。
 */
 
 /*
-  These are the coefficients for various FIR filters.  A declaration of these filter coefficients is in filter.h.
-  Multiple filters can use these coefficients because they are read-only.
+  以下是各种 FIR 滤波器的系数。这些滤波器系数的声明位于 filter.h 中。
+  多个滤波器可以使用这些系数，因为它们是只读的。
 
-  Although a sample rate is specified, the filters may be used at other sample rates. For example, if
-  filtP750S1040 is used at 48000 sps, the pass and stop frequencies are 4500 and 6240 hz.
+  虽然标注了某个采样率，但这些滤波器也可以用于其他采样率。例如，若
+  filtP750S1040 在 48000 sps 下使用，其通带和阻带频率分别为 4500 Hz 和 6240 Hz。
 */
 
-// Low pass filter, sample rate 8000 hz, 0.2 dB ripple, 100 dB atten, pass 550 hz, stop 750 hz.
+// 低通滤波器，采样率 8000 Hz，0.2 dB 纹波，100 dB 衰减，通带 550 Hz，阻带 750 Hz。
 float filtP550S750[160]={
  0.000001500540125945, 0.000020553368071006, 0.000052842049763802, 0.000112071233638701,
  0.000202565299657164, 0.000325476960438197, 0.000474396686568771, 0.000633746562372497, 0.000778858561033731,
@@ -60,8 +58,8 @@ float filtP550S750[160]={
  0.000001500540125945
 };
 
-// FIR filter suitable for changing rates 7500 to/from 8000
-// Sample 120000 Hz, pass 2700, stop 3730, ripple 0.1dB, atten 100 dB.  Stop 0.03108.
+// 适用于在 7500 与 8000 Hz 采样率之间转换的 FIR 滤波器
+// 采样率 120000 Hz，通带 2700，阻带 3730，纹波 0.1 dB，衰减 100 dB。阻带 0.03108。
 float quiskFilt120t480[480] = { -0.000005050567303837, -0.000000267011791999, 0.000000197734700398, 0.000001038946634000,
  0.000002322193058869, 0.000004115682735322, 0.000006499942123311, 0.000009551098482930, 0.000013350669444763,
  0.000017966192635412, 0.000023463361155584, 0.000029885221425020, 0.000037271082107518, 0.000045630720487935,

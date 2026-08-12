@@ -2,11 +2,11 @@
 /************************************************************************************
  **                                                                                 **
  **                                        UHSDR                                    **
- **               a powerful firmware for STM32 based SDR transceivers              **
+ **               适用于基于 STM32 的 SDR 收发信机的强大固件                      **
  **                                                                                 **
  **---------------------------------------------------------------------------------**
  **                                                                                 **
- **  Licence:       GNU GPLv3                                                       **
+ **  许可:          GNU GPLv3                                                       **
  ************************************************************************************/
 #include <malloc.h>
 #include <string.h>
@@ -14,14 +14,14 @@
 #include "uhsdr_math.h"
 
 /**
- * Fast algorithm for log10
+ * @brief log10 的快速算法
  *
- * This is a fast approximation to log2()
+ * 这是 log2() 的快速近似:
  * Y = C[0]*F*F*F + C[1]*F*F + C[2]*F + C[3] + E;
- * log10f is exactly log2(x)/log2(10.0f)
+ * log10f 恰好等于 log2(x)/log2(10.0f)
  * Math_log10f_fast(x) =(log2f_approx(x)*0.3010299956639812f)
  *
- * @param X number want log10 for
+ * @param X 需要求 log10 的数值
  * @return log10(x)
  */
 float32_t Math_log10f_fast(float32_t X) {
@@ -40,26 +40,26 @@ float32_t Math_log10f_fast(float32_t X) {
 }
 
 /**
- * Find the absolute (i.e. ignoring the sign) maximum value
- * @param float32_t buffer to be searched
- * @param size how many elements
- * @return the actual maxium value of the size elements in buffer
+ * @brief 查找绝对值最大值(即忽略符号的最大值)
+ * @param buffer 要搜索的 float32_t 缓冲区
+ * @param size 元素个数
+ * @return 缓冲区中 size 个元素的实际绝对值最大值
  */
 float32_t Math_absmax(float32_t* buffer, int size)
 {
     float32_t min, max;
     uint32_t  pindex;
 
-    arm_max_f32(buffer, size, &max, &pindex);      // find absolute value of audio in buffer after gain applied
+    arm_max_f32(buffer, size, &max, &pindex);      // 查找施加增益后缓冲区中音频的绝对值
     arm_min_f32(buffer, size, &min, &pindex);
 
     return -min>max?-min:max;
 }
 
 /**
- * get the sign of a float number
- * @param x the number to test
- * @return -1 if below zero, 0 if zero, 1 if above zero
+ * @brief 获取浮点数的符号
+ * @param x 要测试的数值
+ * @return 小于零返回 -1,等于零返回 0,大于零返回 1
  */
 float32_t Math_sign_new (float32_t x) {
     return (x < 0) ? -1.0 : ( (x > 0) ? 1.0 : 0.0);

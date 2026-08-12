@@ -22,11 +22,11 @@
 #include "uhsdr_hw_i2c.h"
 #include "codec.h"
 
-// I2C addresses
-#define W8731_ADDR_0                    0x1A        // CS = 0, MODE to GND
-#define W8731_ADDR_1                    0x1B        // CS = 1, MODE to GND
+// I2C 地址
+#define W8731_ADDR_0                    0x1A        // CS = 0，MODE 接地
+#define W8731_ADDR_1                    0x1B        // CS = 1，MODE 接地
 
-// The 7 bits Codec address (sent through I2C interface)
+// 通过 I2C 接口发送的 7 位编解码器地址
 #define CODEC_ADDRESS                   (W8731_ADDR_0<<1)
 
 // Registers
@@ -44,8 +44,8 @@
 
 // -------------------------------------------------
 
-//#define W8731_DEEMPH_CNTR                 0x06        // WM8731 codec De-emphasis enabled
-#define W8731_DEEMPH_CNTR               0x00        // WM8731 codec De-emphasis disabled
+//#define W8731_DEEMPH_CNTR                 0x06        // WM8731 编解码器去加重已启用
+#define W8731_DEEMPH_CNTR               0x00        // WM8731 编解码器去加重已禁用
 
 
 #define W8731_HEADPH_OUT_ZCEN     0x0080      // bit 7 W8731_LEFT_HEADPH_OUT / W8731_RIGHT_HEADPH_OUT
@@ -86,7 +86,7 @@
 #define W8731_VOL_MAX 0x50
 
 #define W8731_POWER_DOWN_CNTR_MCHF_ALL_ON    (W8731_POWER_DOWN_CNTR_CLKOUTPD|W8731_POWER_DOWN_CNTR_OSCPD)
-// all on but osc and out, since we don't need it, clock comes from STM
+// 除振荡器和输出外全部开启，因为不需要它们，时钟来自 STM
 
 #define W8731_POWER_DOWN_CNTR_MCHF_MIC_OFF    (W8731_POWER_DOWN_CNTR_CLKOUTPD|W8731_POWER_DOWN_CNTR_OSCPD|W8731_POWER_DOWN_CNTR_MICPD)
 
@@ -98,9 +98,8 @@ typedef struct
 
 __IO mchf_codec_t mchf_codecs[CODEC_NUM];
 
-// FIXME: for now we use 32bits transfer size, does not change the ADC/DAC resolution
-// which is 24 bits in any case. We should reduce finally to 24bits (which requires also the I2S/SAI peripheral to
-// use 24bits)
+// FIXME：目前使用 32 位传输大小，但不会改变 ADC/DAC 分辨率，后者无论如何都是 24 位。
+// 最终应减小到 24 位（这还要求 I2S/SAI 外设使用 24 位）。
 
 #if defined(USE_32_IQ_BITS)
     #define IQ_WORD_SIZE WORD_SIZE_32
@@ -117,8 +116,8 @@ __IO mchf_codec_t mchf_codecs[CODEC_NUM];
 #ifdef UI_BRD_OVI40
 #include "dac.h"
 /**
- * @brief controls volume on "external" PA via DAC
- * @param vol volume in range of 0 to CODEC_SPEAKER_MAX_VOLUME
+ * @brief 通过 DAC 控制外部功放音量。
+ * @param vol 音量，范围为 0 到 CODEC_SPEAKER_MAX_VOLUME。
  */
 static void AudioPA_Volume(uint8_t vol)
 {
@@ -126,8 +125,8 @@ static void AudioPA_Volume(uint8_t vol)
     HAL_DAC_SetValue(&hdac,DAC_CHANNEL_1,DAC_ALIGN_12B_R, (lv * 4095)/CODEC_SPEAKER_MAX_VOLUME);
 }
 /**
- * @brief controls sound delivery on "external" PA via DAC
- * @param enable  true == amplification, false == powerdown
+ * @brief 通过 DAC 控制外部功放的声音输出。
+ * @param enable true 表示启用放大，false 表示关断电源。
  */
 static void AudioPA_Enable(bool enable)
 {
@@ -142,56 +141,63 @@ static void AudioPA_Enable(bool enable)
 }
 #endif
 /**
- * @brief writes 16 bit data word to codec register
- * @returns I2C error code
+ * @brief 向编解码器寄存器写入 16 位数据字。
+ * @return I2C 错误码。
  */
 static uint32_t Codec_WriteRegister(I2C_HandleTypeDef* hi2c, uint8_t RegisterAddr, uint16_t RegisterValue)
 {
-    // Assemble 2-byte data in WM8731 format
+    // 按 WM8731 格式组装 2 字节数据
     uint8_t Byte1 = ((RegisterAddr<<1)&0xFE) | ((RegisterValue>>8)&0x01);
     uint8_t Byte2 = RegisterValue&0xFF;
     return UhsdrHw_I2C_WriteRegister(hi2c, CODEC_ADDRESS, Byte1, 1, Byte2);
 }
 
+/**
+ * @brief 复位并配置 WM8731 编解码器。
+ * @param hi2c 连接到编解码器的 I2C 外设。
+ * @param AudioFreq 音频采样率，单位为 Hz。
+ * @param word_size 串行音频字长。
+ * @return 复位事务返回的 HAL 状态。
+ */
 static uint32_t Codec_ResetCodec(I2C_HandleTypeDef* hi2c, uint32_t AudioFreq, CodecSampleWidth_t word_size)
 {
     uint32_t retval = HAL_OK;
 
     retval = Codec_WriteRegister(hi2c, W8731_RESET, 0);
-    // Reset register
+    // 复位寄存器
     if( retval == HAL_OK)
     {
-        // Reg 00: Left Line In (0dB, mute off)
+        // 寄存器 00：左线路输入（0 dB，取消静音）
         Codec_WriteRegister(hi2c, W8731_LEFT_LINE_IN,0x001F);
 
-        // Reg 01: Right Line In (0dB, mute off)
+        // 寄存器 01：右线路输入（0 dB，取消静音）
         Codec_WriteRegister(hi2c, W8731_RIGHT_LINE_IN,0x001F);
 
-        // Reg 02: Left Headphone out (0dB)
+        // 寄存器 02：左耳机输出（0 dB）
         //Codec_WriteRegister(0x02,0x0079);
-        // Reg 03: Right Headphone out (0dB)
+        // 寄存器 03：右耳机输出（0 dB）
         //Codec_WriteRegister(0x03,0x0079);
 
 
-        // Reg 04: Analog Audio Path Control (DAC sel, ADC line, Mute Mic)
+        // 寄存器 04：模拟音频路径控制（选择 DAC、ADC 线路输入、静音麦克风）
         Codec_WriteRegister(hi2c, W8731_ANLG_AU_PATH_CNTR,
                 W8731_ANLG_AU_PATH_CNTR_DACSEL |
                 W8731_ANLG_AU_PATH_CNTR_INSEL_LINE |
                 W8731_ANLG_AU_PATH_CNTR_MUTEMIC);
 
-        // Reg 05: Digital Audio Path Control(all filters disabled)
+        // 寄存器 05：数字音频路径控制（禁用所有滤波器）
         // De-emphasis control, bx11x - 48kHz
-        //                      bx00x - off
-        // DAC soft mute        b1xxx - mute on
-        //                      b0xxx - mute off
+        //                      bx00x - 关闭
+        // DAC 软静音：b1xxx - 开启静音
+        //             b0xxx - 关闭静音
         //
         Codec_WriteRegister(hi2c, W8731_DIGI_AU_PATH_CNTR,W8731_DEEMPH_CNTR);
 
-        // Reg 06: Power Down Control (Clk off, Osc off, Mic off))
+        // 寄存器 06：掉电控制（关闭时钟、振荡器和麦克风）
         Codec_WriteRegister(hi2c, W8731_POWER_DOWN_CNTR,W8731_POWER_DOWN_CNTR_MCHF_MIC_OFF);
 
 
-        // Reg 07: Digital Audio Interface Format (i2s, 16/32 bit, slave)
+        // 寄存器 07：数字音频接口格式（I2S、16/32 位、从模式）
         uint16_t size_reg_val;
 
         switch(word_size)
@@ -211,8 +217,8 @@ static uint32_t Codec_ResetCodec(I2C_HandleTypeDef* hi2c, uint32_t AudioFreq, Co
         Codec_WriteRegister(hi2c, W8731_DIGI_AU_INTF_FORMAT,W8731_DIGI_AU_INTF_FORMAT_I2S_PROTO|size_reg_val);
 
 
-        // Reg 08: Sampling Control (Normal, 256x, 48k ADC/DAC)
-        // master clock: 12.288 Mhz
+        // 寄存器 08：采样控制（正常、256 倍、48 kHz ADC/DAC）
+        // 主时钟：12.288 MHz
         uint16_t samp_reg_val;
 
         switch (AudioFreq)
@@ -234,8 +240,8 @@ static uint32_t Codec_ResetCodec(I2C_HandleTypeDef* hi2c, uint32_t AudioFreq, Co
 
         Codec_WriteRegister(hi2c, W8731_SAMPLING_CNTR,samp_reg_val);
 
-        // Reg 09: Active Control
-        // and now we start the Codec Digital Interface
+        // 寄存器 09：激活控制
+        // 现在启动编解码器数字接口
         Codec_WriteRegister(hi2c, W8731_ACTIVE_CNTR,0x0001);
     }
     return retval;
@@ -243,9 +249,9 @@ static uint32_t Codec_ResetCodec(I2C_HandleTypeDef* hi2c, uint32_t AudioFreq, Co
 }
 
 /**
- * @brief initializes codec
- * @param AudioFreq sample rate in Hertz
- * @param word_size should be set to WORD_SIZE_16, since we have not yet implemented any other word_size
+ * @brief 初始化编解码器
+ * @param AudioFreq 音频采样率，单位为 Hz
+ * @param word_size 应设置为 WORD_SIZE_16，因为尚未实现其他字长
  */
 uint32_t Codec_Reset(uint32_t AudioFreq)
 {
@@ -269,8 +275,8 @@ uint32_t Codec_Reset(uint32_t AudioFreq)
         AudioPA_Enable(true);
 #endif
 
-        Codec_VolumeSpkr(0); // mute speaker
-        Codec_VolumeLineOut(ts.txrx_mode); // configure lineout according to mode
+        Codec_VolumeSpkr(0); // 静音扬声器
+        Codec_VolumeLineOut(ts.txrx_mode); // 根据模式配置线路输出
 
 
     }
@@ -278,37 +284,37 @@ uint32_t Codec_Reset(uint32_t AudioFreq)
 }
 
 /**
- * @brief Call this if the twin peaks happen, this restarts the I2S audio stream and it may fix the issue
+ * @brief 双峰出现时调用此函数；它会重启 I2S 音频流，可能修复该问题
  */
 void Codec_RestartI2S()
 {
-    // Reg 09: Active Control
+    // 寄存器 09：激活控制
     Codec_WriteRegister(CODEC_IQ_I2C, W8731_ACTIVE_CNTR,0x0000);
-    non_os_delay(); // we can't use HAL_Delay here, since our audio interrupt has higher priority which stops the ticks.
-    // Reg 09: Active Control
+    non_os_delay(); // 此处不能使用 HAL_Delay，因为音频中断优先级更高，会阻止时钟节拍。
+    // 寄存器 09：激活控制
     Codec_WriteRegister(CODEC_IQ_I2C, W8731_ACTIVE_CNTR,0x0001);
 }
 
 /**
- * @brief This enables the microphone if in TX and sets gain, does nothing in RX or if audio_source is not microphone
- * @param txrx_mode the mode for which it should be configured
+ * @brief 在发送模式且选择麦克风时启用麦克风并设置增益；接收模式或音频源不是麦克风时不执行任何操作。
+ * @param txrx_mode 要配置的收发模式。
  */
 void Codec_SwitchMicTxRxMode(uint8_t txrx_mode)
 {
-    // only adjust the hardware if in TX txrx_mode with mic selected (it will kill RX otherwise!)
+    // 仅当处于发送模式且选择麦克风时调整硬件（否则会破坏接收）
     if(txrx_mode == TRX_MODE_TX && ts.tx_audio_source == TX_AUDIO_MIC)
     {
-        // Set up microphone gain and adjust mic boost accordingly
-        // Reg 04: Analog Audio Path Control (DAC sel, ADC Mic, Mic on)
+        // 设置麦克风增益并相应调整麦克风增强
+        // 寄存器 04：模拟音频路径控制（选择 DAC、ADC 麦克风输入、启用麦克风）
 
         // non_os_delay();
 
-        if(ts.tx_gain[TX_AUDIO_MIC] > 50)	 		// actively adjust microphone gain and microphone boost
+        if(ts.tx_gain[TX_AUDIO_MIC] > 50)	 		// 主动调整麦克风增益和麦克风增强
         {
             Codec_WriteRegister(CODEC_ANA_I2C, W8731_ANLG_AU_PATH_CNTR,
                     W8731_ANLG_AU_PATH_CNTR_DACSEL |
                     W8731_ANLG_AU_PATH_CNTR_INSEL_MIC|
-                    W8731_ANLG_AU_PATH_CNTR_MICBBOOST); // mic boost on
+                    W8731_ANLG_AU_PATH_CNTR_MICBBOOST); // 开启麦克风增强
 
             ts.tx_mic_gain_mult = (ts.tx_gain[TX_AUDIO_MIC] - 35)/3;			// above 50, rescale software amplification
         }
@@ -316,155 +322,162 @@ void Codec_SwitchMicTxRxMode(uint8_t txrx_mode)
         {
             Codec_WriteRegister(CODEC_ANA_I2C, W8731_ANLG_AU_PATH_CNTR,
                     W8731_ANLG_AU_PATH_CNTR_DACSEL |
-                    W8731_ANLG_AU_PATH_CNTR_INSEL_MIC);	// mic boost off
+                    W8731_ANLG_AU_PATH_CNTR_INSEL_MIC);	// 关闭麦克风增强
 
             ts.tx_mic_gain_mult = ts.tx_gain[TX_AUDIO_MIC];
         }
     }
 }
 
+/**
+ * @brief 报告麦克风是否为当前模拟发送源。
+ * @return 当语音模式选择麦克风输入时返回 true。
+ */
 static bool is_microphone_active()
 {
 	return ts.tx_audio_source == TX_AUDIO_MIC && (ts.dmod_mode != DEMOD_CW && is_demod_rtty() == false && is_demod_psk() == false);
 }
 
 /**
- * @brief sets certain settings in preparation for smooth TX switching, call before actual switch function is called
- * @param current_txrx_mode the current mode, not the future mode (this is assumed to be TRX_MODE_TX)
+ * @brief 为平滑切换发送模式设置相关参数；应在调用实际切换函数前调用
+ * @param current_txrx_mode 当前模式，而非目标模式（此处假定为 TRX_MODE_TX）
  */
 void Codec_PrepareTx(uint8_t current_txrx_mode)
 {
-	Codec_LineInGainAdj(0); // yes - momentarily mute LINE IN audio if in LINE IN mode until we have switched to TX
+	Codec_LineInGainAdj(0); // 如果处于线路输入模式，暂时静音线路输入音频，直到切换到发送模式
 
 	bool uses_mic_input = is_microphone_active();
 
-	if (uses_mic_input)  // we are in MIC IN mode
+	if (uses_mic_input)  // 当前处于麦克风输入模式
 	{
-		ts.tx_mic_gain_mult = 0; // momentarily set the mic gain to zero while we go to TX
+		ts.tx_mic_gain_mult = 0; // 切换到发送模式期间暂时将麦克风增益设为零
 		Codec_WriteRegister(CODEC_ANA_I2C, W8731_ANLG_AU_PATH_CNTR,
 				W8731_ANLG_AU_PATH_CNTR_DACSEL
 						| W8731_ANLG_AU_PATH_CNTR_INSEL_LINE
 						| W8731_ANLG_AU_PATH_CNTR_MUTEMIC);
-		// Mute the microphone with the CODEC (this does so without a CLICK) and  remain/switch line in on
+		// 使用编解码器静音麦克风（不会产生咔嗒声），并保持或切换线路输入开启
 		Codec_WriteRegister(CODEC_ANA_I2C, W8731_POWER_DOWN_CNTR,
 				W8731_POWER_DOWN_CNTR_MCHF_ALL_ON);
-		// now we power on all amps including the mic preamp and bias
+		// 现在开启包括麦克风前置放大器和偏置在内的所有放大器
 	}
 
-	// Is translate mode active and we have NOT already muted the audio output?
+	// 平移模式是否启用，且我们尚未静音音频输出？
 	if ((ts.iq_freq_mode) && (current_txrx_mode == TRX_MODE_RX))
 	{
 		Codec_VolumeSpkr(0);
-		Codec_VolumeLineOut(TRX_MODE_TX); // yes - mute the audio codec to suppress an approx. 6 kHz chirp when going in to TX mode
+		Codec_VolumeLineOut(TRX_MODE_TX); // 静音音频编解码器，以抑制切换到发送模式时约 6 kHz 的啁啾声
 	}
 
 
 	if (uses_mic_input)
 	{
 		HAL_Delay(10);
-		// pause an instant because the codec chip has its own delay before tasks complete when we use the microphone input!
-		// otherwise audible noise will be transmitted
+		// 暂停片刻，因为使用麦克风输入时编解码器芯片在任务完成前有自身的延迟！
+		// 否则会发送可听噪声
 	}
 }
 
 
 /**
- * @brief setups up the codec according to tx/rx mode and selected sources
- * @param txrx_mode the mode for which it should be configured
- *
+ * @brief 根据收发模式和选定音频源配置编解码器。
+ * @param txrx_mode 要配置的收发模式。
  */
 void Codec_SwitchTxRxMode(uint8_t txrx_mode)
 {
-    // First step - mute sound
+    // 第一步：静音
     Codec_VolumeSpkr(0);
     Codec_VolumeLineOut(txrx_mode);
 
     if(txrx_mode == TRX_MODE_RX)
     {
-        // Mute line input
+        // 静音线路输入
         Codec_LineInGainAdj(0);
 
-        // Reg 04: Analog Audio Path Control (DAC sel, ADC line, Mute Mic)
+        // 寄存器 04：模拟音频路径控制（选择 DAC、ADC 线路输入、静音麦克风）
         Codec_WriteRegister(CODEC_ANA_I2C, W8731_ANLG_AU_PATH_CNTR,
                 W8731_ANLG_AU_PATH_CNTR_DACSEL|
                 W8731_ANLG_AU_PATH_CNTR_INSEL_LINE|
                 W8731_ANLG_AU_PATH_CNTR_MUTEMIC);
 
-        // Reg 06: Power Down Control (Clk off, Osc off, Mic Off)
+        // 寄存器 06：掉电控制（关闭时钟、振荡器和麦克风）
         // COMMENT:  It would be tempting to set bit 1 "MICPD" of "W8731_POWER_DOWN_CTR" to zero to disable mic power down
         // and maintain microphone bias during receive, but this seems to cause problems on receive (e.g. deafness) even
         // if the microphone is muted and "mic boost" is disabled.  (KA7OEI 20151030)
 
-        Codec_WriteRegister(CODEC_ANA_I2C, W8731_POWER_DOWN_CNTR,W8731_POWER_DOWN_CNTR_MCHF_MIC_OFF);	// turn off mic bias
+        Codec_WriteRegister(CODEC_ANA_I2C, W8731_POWER_DOWN_CNTR,W8731_POWER_DOWN_CNTR_MCHF_MIC_OFF);	// 关闭麦克风偏置
     }
-    else		// It is transmit
+    else		// 当前为发送模式
     {
         if(RadioManagement_UsesTxSidetone())
         {
-            Codec_TxSidetoneSetgain(txrx_mode);	// set sidetone level
+            Codec_TxSidetoneSetgain(txrx_mode);	// 设置侧音电平
         }
-        else	 	// Not CW or TUNE mode
+        else	 	// 非 CW 或 TUNE 模式
         {
 
-            // Select source or leave it as it is
-            // PHONE out is muted, normal exit routed to TX modulator
-            // input audio is routed via 4066 switch
+            // 选择音频源，或保持当前设置
+            // PHONE 输出静音，普通输出路径连接到发送调制器
+            // 输入音频通过 4066 开关进行路由
 
             if(ts.tx_audio_source == TX_AUDIO_MIC)
             {
-                // now enabled the analog path according to gain settings
-                // with or without boost
+                // 现在根据增益设置启用模拟路径
+                // 可选择启用或不启用增强
                 Codec_SwitchMicTxRxMode(txrx_mode);
             }
             else if (ts.tx_audio_source != TX_AUDIO_DIG || ts.tx_audio_source != TX_AUDIO_DIGIQ)
             {
-                // we change gain only if it is not a digital tx input source
+                // 仅当不是数字发送输入源时才调整增益
                 Codec_LineInGainAdj(ts.tx_gain[ts.tx_audio_source]);
-                // set LINE input gain if in LINE in mode
+                // 在线路输入模式下设置线路输入增益
             }
         }
     }
 }
 
 /**
- * @brief calculates and sets sidetone gain based on tx power factor
+ * @brief 根据发送功率因子计算并设置侧音增益
  *
- * This calculates the relative level of the sidetone and sets the headphone gain appropriately
- * to keep the sidetone level more or less the same.
- * This seems to be slightly "off", particularly at the extremes of high and low
- * transmit power levels - this needs to be looked into...
+ * 该函数计算侧音的相对电平，并适当设置耳机增益
+ * 以使侧音电平大致保持不变。
+ * 结果似乎略有偏差，尤其是在发送功率极高或极低时
+ * 的情况下；需要进一步研究。
  *
  */
 
+/**
+ * @brief 设置发送模式下的扬声器侧音电平。
+ * @param txrx_mode 当前收发模式。
+ */
 void Codec_TxSidetoneSetgain(uint8_t txrx_mode)
 {
-// Note that this function is called from places OTHER than Codec_RX_TX(), above!
+// 注意：此函数也会从上方 Codec_RX_TX() 之外的位置调用！
 
-    if(txrx_mode == TRX_MODE_TX)  		// bail out if not in transmit mode
+    if(txrx_mode == TRX_MODE_TX)  		// 不处于发送模式时直接返回
     {
         float32_t vcalc = 0;
 
-        if(ts.cw_sidetone_gain)	 	// calculate if the sidetone gain is non-zero
+        if(ts.cw_sidetone_gain)	 	// 仅当侧音增益非零时计算
         {
-            float32_t pf = ts.tx_power_factor;	// get TX scaling power factor
+            float32_t pf = ts.tx_power_factor;	// 获取发送缩放功率因子
             if ( pf == 0 )
             {
-                pf = 0.001; // Almost zero but prevent from NoNe (1/0) in the next equation.
+                pf = 0.001; // 接近零，但可防止下一公式出现除零（1/0）。
             }
 
             float32_t signal_level_db = 10* log10f(1/(pf*pf));
-            // we invert the square of power_factor (aka the signal energy)
+            // 对功率因子平方（即信号能量）取反
             // since we are calculating attenuation of the original signal (assuming normalization to 1.0)
-            // get the log
-            // and multiple with 10 to convert to deciBels
+            // 取对数
+            // 再乘以 10 转换为分贝
 
             float32_t sidetone_level_db = 6.0 *((float32_t)ts.cw_sidetone_gain-5);
-            // get the sidetone gain (level) setting
-            // offset by # of dB the desired sidetone gain
+            // 获取侧音增益（电平）设置
+            // 加上所需侧音增益的分贝偏移
 
-            vcalc = signal_level_db + sidetone_level_db;		// add the calculated gain to the desired sidetone gain
+            vcalc = signal_level_db + sidetone_level_db;		// 将计算得到的增益加到所需侧音增益上
 
-            if(vcalc > 127)  			// enforce limits of calculation to range of attenuator
+            if(vcalc > 127)  			// 将计算结果限制在衰减器的范围内
             {
                 vcalc = 127;
             }
@@ -474,7 +487,7 @@ void Codec_TxSidetoneSetgain(uint8_t txrx_mode)
             }
         }
 
-        Codec_VolumeSpkr(vcalc/5); // divide by 5 to convert decibel to volume control steps
+        Codec_VolumeSpkr(vcalc/5); // 除以 5，将分贝转换为音量控制步进
     }
 }
 
@@ -488,14 +501,14 @@ void Codec_VolumeSpkr(uint8_t vol)
 {
 #ifdef UI_BRD_MCHF
     uint32_t lv = vol*5>W8731_VOL_MAX?W8731_VOL_MAX:vol*5;
-    // limit max value to 80
+    // 将最大值限制为 80
 
-    lv += 0x2F; // volume offset, all lower values including 0x2F represent muting
-    // Reg 02: Speaker - variable volume, change at zero crossing in order to prevent audible clicks
+    lv += 0x2F; // 音量偏移；包括 0x2F 在内的所有更低值均表示静音
+    // 寄存器 02：扬声器可变音量，在过零点改变以防止可听咔嗒声
     //    Codec_WriteRegister(W8731_LEFT_HEADPH_OUT,lv); // (lv | W8731_HEADPH_OUT_ZCEN));
     Codec_WriteRegister(CODEC_ANA_I2C, W8731_LEFT_HEADPH_OUT,(lv | W8731_HEADPH_OUT_ZCEN));
 #else
-    // external PA Control
+    // 外部功放控制
     AudioPA_Volume(vol);
 #endif
 }
@@ -512,46 +525,46 @@ void Codec_VolumeLineOut(uint8_t txrx_mode)
 {
 
     uint16_t lov =  ts.lineout_gain + 0x2F;
-    // Selectively mute "Right Headphone" output (LINE OUT) depending on transceiver configuration
+    // 根据收发器配置选择性地静音“右耳机”输出（线路输出）
 
 #ifdef UI_BRD_MCHF
-    // only needed if we have MCHF_UI which shares IQ and Audio on same codec
-    // we can only "listen to the transmit output if we are send
+    // 仅当使用 MCHF_UI（IQ 和音频共用同一编解码器）时需要
+    // 仅在发送时才能监听发送输出
     if (
             (txrx_mode == TRX_MODE_TX)
             &&
             ((ts.flags1 & FLAGS1_MUTE_LINEOUT_TX) || (ts.iq_freq_mode && ts.dmod_mode != DEMOD_CW))
        )
     {
-        // at CW we transmit without translation, no matter what the iq_freq_mode for RX is
-        // is translate mode active OR translate mode OFF but LINE OUT to be muted during transmit
-        Codec_WriteRegister(CODEC_ANA_I2C, W8731_RIGHT_HEADPH_OUT,0);  // yes - mute LINE OUT during transmit
+        // CW 始终在无平移的情况下发送，不受接收 iq_freq_mode 影响
+        // 平移模式启用，或平移模式关闭但发送期间应静音线路输出
+        Codec_WriteRegister(CODEC_ANA_I2C, W8731_RIGHT_HEADPH_OUT,0);  // 发送期间静音线路输出
     }
-    else    // receive mode - LINE OUT always enabled
+    else    // 接收模式：线路输出始终启用
     {
-        Codec_WriteRegister(CODEC_ANA_I2C, W8731_RIGHT_HEADPH_OUT,lov);   // value selected for 0.5VRMS at AGC setting
+        Codec_WriteRegister(CODEC_ANA_I2C, W8731_RIGHT_HEADPH_OUT,lov);   // 在 AGC 设置下选择 0.5 VRMS 对应的值
     }
 #elif defined(UI_BRD_OVI40)
     UNUSED(txrx_mode);
-    // we have a special shared lineout/headphone on the OVI40.
-    // And since we have a dedidacted IQ codec, there is no need to switch of the lineout or headphones here
-    Codec_WriteRegister(CODEC_ANA_I2C, W8731_RIGHT_HEADPH_OUT, lov | W8731_HEADPH_OUT_ZCEN | W8731_HEADPH_OUT_HPBOTH );   // value selected for 0.5VRMS at AGC setting
+    // OVI40 上线路输出和耳机使用特殊的共用接口。
+    // 由于配备独立的 IQ 编解码器，因此无需在此切换线路输出或耳机
+    Codec_WriteRegister(CODEC_ANA_I2C, W8731_RIGHT_HEADPH_OUT, lov | W8731_HEADPH_OUT_ZCEN | W8731_HEADPH_OUT_HPBOTH );   // 在 AGC 设置下选择 0.5 VRMS 对应的值
 #endif
 }
 
 /**
- * @brief mute the Codecs Digital to Analog Converter Output
- * @param state true -> mute, false -> unmute
+ * @brief 静音或取消静音编解码器的数模转换器输出。
+ * @param state true 表示静音，false 表示取消静音。
  */
 void Codec_MuteDAC(bool state)
 {
     if(state)
     {
-        Codec_WriteRegister(CODEC_ANA_I2C, W8731_DIGI_AU_PATH_CNTR,(W8731_DEEMPH_CNTR|0x08));	// mute
+        Codec_WriteRegister(CODEC_ANA_I2C, W8731_DIGI_AU_PATH_CNTR,(W8731_DEEMPH_CNTR|0x08));	// 静音
     }
     else
     {
-        Codec_WriteRegister(CODEC_ANA_I2C, W8731_DIGI_AU_PATH_CNTR,(W8731_DEEMPH_CNTR));		// mute off
+        Codec_WriteRegister(CODEC_ANA_I2C, W8731_DIGI_AU_PATH_CNTR,(W8731_DEEMPH_CNTR));		// 取消静音
     }
 }
 
@@ -559,9 +572,14 @@ void Codec_MuteDAC(bool state)
  * @brief Sets the Codec WM8371 line input gain for both channels
  * @param gain in range of [0-255]
  */
+/**
+ * @brief Sets line-input gain on both codec channels.
+ * @param hi2c I2C peripheral connected to the codec.
+ * @param gain Line-input gain value.
+ */
 static void Codec_InGainAdj(I2C_HandleTypeDef* hi2c, uint16_t gain)
 {
-    // Use Reg 00: Left Line In, set flag to adjust gain of both channels simultaneously
+    // 使用寄存器 00：左线路输入，并设置标志以同时调整两个通道
     Codec_WriteRegister(hi2c, W8731_LEFT_LINE_IN, gain | W8731_LINE_IN_LRBOTH);
 }
 

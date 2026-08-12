@@ -1,71 +1,80 @@
 /*
   Copyright (C) 2010 Perens LLC <bruce@perens.com>
 
-  All rights reserved.
+  版权所有。
 
-  This program is free software; you can redistribute it and/or modify
-  it under the terms of the GNU Lesser General Public License version 2.1, as
-  published by the Free Software Foundation.  This program is
-  distributed in the hope that it will be useful, but WITHOUT ANY
-  WARRANTY; without even the implied warranty of MERCHANTABILITY or
-  FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public
-  License for more details.
+  本程序是自由软件；您可以按照自由软件基金会发布的 GNU 宽通用
+  公共许可证 2.1 版的条款重新分发和/或修改它。本程序的分发是希望
+  它能有用，但没有任何担保；甚至没有对适销性或特定用途适用性的
+  默示担保。有关更多详细信息，请参阅 GNU 通用公共许可证。
 
-  You should have received a copy of the GNU Lesser General Public License
-  along with this program; if not, see <http://www.gnu.org/licenses/>.
+  您应该已经随本程序收到了一份 GNU 宽通用公共许可证的副本；
+  如果没有，请参阅 <http://www.gnu.org/licenses/>。
 */
 
 #include "defines.h"
 #include "quantise.h"
 #include <stdio.h>
 
-/* Compile-time constants */
-/* Size of unsigned char in bits. Assumes 8 bits-per-char. */
+/* 编译时常量 */
+/* unsigned char 的大小（以位为单位）。假设每个字符为 8 位。 */
 static const unsigned int	WordSize = 8;
 
-/* Mask to pick the bit component out of bitIndex. */
+/* 用于从 bitIndex 中取出位分量的掩码。 */
 static const unsigned int	IndexMask = 0x7;
 
-/* Used to pick the word component out of bitIndex. */
+/* 用于从 bitIndex 中取出字（字节）分量。 */
 static const unsigned int	ShiftRight = 3;
 
-/** Pack a bit field into a bit string, encoding the field in Gray code.
+/** 将一个位字段打包进位串，并以格雷码对该字段进行编码。
  *
- * The output is an array of unsigned char data. The fields are efficiently
- * packed into the bit string. The Gray coding is a naive attempt to reduce
- * the effect of single-bit errors, we expect to do a better job as the
- * codec develops.
+ * @brief 将位字段以格雷码编码打包进位串
  *
- * This code would be simpler if it just set one bit at a time in the string,
- * but would hit the same cache line more often. I'm not sure the complexity
- * gains us anything here.
+ * 输出是一个 unsigned char 数据数组。各字段被高效地打包进位串中。
+ * 格雷码编码是一种降低单比特错误影响的朴素尝试，我们期望随着编解码器
+ * 的发展能做得更好。
  *
- * Although field is currently of int type rather than unsigned for
- * compatibility with the rest of the code, indices are always expected to
- * be >= 0.
+ * 如果这段代码只是逐位地设置位串中的每一位，会更简单一些，
+ * 但会更频繁地命中同一条缓存行。我不确定这种复杂度在这里能带来什么好处。
+ *
+ * 尽管 field 目前为了与代码其余部分兼容而采用 int 类型而非无符号类型，
+ * 但始终期望索引 >= 0。
+ *
+ * @param bitArray 输出位串。
+ * @param bitIndex 指向位串的索引，单位是位（BIT）而不是字节。
+ * @param field 要打包的位字段。
+ * @param fieldWidth 字段的宽度，单位是位（BIT）而不是字节。
  */
 void
 pack(
- unsigned char *	bitArray, /* The output bit string. */
- unsigned int *		bitIndex, /* Index into the string in BITS, not bytes.*/
- int			field,	  /* The bit field to be packed. */
- unsigned int		fieldWidth/* Width of the field in BITS, not bytes. */
+ unsigned char *	bitArray, /* 输出位串。 */
+ unsigned int *		bitIndex, /* 指向位串的索引，单位是位（BIT）而不是字节。 */
+ int			field,	  /* 要打包的位字段。 */
+ unsigned int		fieldWidth/* 字段的宽度，单位是位（BIT）而不是字节。 */
  )
 {
     pack_natural_or_gray(bitArray, bitIndex, field, fieldWidth, 1);
 }
 
+/** @brief 将一个位字段打包进位串，可选择自然码或格雷码编码
+ *
+ * @param bitArray 输出位串。
+ * @param bitIndex 指向位串的索引，单位是位（BIT）而不是字节。
+ * @param field 要打包的位字段。
+ * @param fieldWidth 字段的宽度，单位是位（BIT）而不是字节。
+ * @param gray 非零表示使用格雷码编码
+ */
 void
 pack_natural_or_gray(
- unsigned char *	bitArray,  /* The output bit string. */
- unsigned int *		bitIndex,  /* Index into the string in BITS, not bytes.*/
- int			field,	   /* The bit field to be packed. */
- unsigned int		fieldWidth,/* Width of the field in BITS, not bytes. */
- unsigned int           gray       /* non-zero for gray coding */
+ unsigned char *	bitArray,  /* 输出位串。 */
+ unsigned int *		bitIndex,  /* 指向位串的索引，单位是位（BIT）而不是字节。 */
+ int			field,	   /* 要打包的位字段。 */
+ unsigned int		fieldWidth,/* 字段的宽度，单位是位（BIT）而不是字节。 */
+ unsigned int           gray       /* 非零表示使用格雷码编码 */
  )
 {
   if (gray) {
-    /* Convert the field to Gray code */
+    /* 将字段转换为格雷码 */
     field = (field >> 1) ^ field;
   }
 
@@ -85,29 +94,42 @@ pack_natural_or_gray(
   } while ( fieldWidth != 0 );
 }
 
-/** Unpack a field from a bit string, converting from Gray code to binary.
+/** 从位串中解包一个字段，并从格雷码转换为二进制。
  *
+ * @brief 从位串中解包一个字段，并将格雷码转换为二进制
+ *
+ * @param bitArray 输入位串。
+ * @param bitIndex 指向位串的索引，单位是位（BIT）而不是字节。
+ * @param fieldWidth 字段的宽度，单位是位（BIT）而不是字节。
+ * @return 解包出的字段值（二进制）
  */
 int
 unpack(
- const unsigned char *	bitArray, /* The input bit string. */
- unsigned int *		bitIndex, /* Index into the string in BITS, not bytes.*/
- unsigned int		fieldWidth/* Width of the field in BITS, not bytes. */
+ const unsigned char *	bitArray, /* 输入位串。 */
+ unsigned int *		bitIndex, /* 指向位串的索引，单位是位（BIT）而不是字节。 */
+ unsigned int		fieldWidth/* 字段的宽度，单位是位（BIT）而不是字节。 */
  )
 {
     return unpack_natural_or_gray(bitArray, bitIndex, fieldWidth, 1);
 }
 
-/** Unpack a field from a bit string, to binary, optionally using
- * natural or Gray code.
+/** 从位串中解包一个字段，转换为二进制，可选择使用
+ * 自然码或格雷码。
  *
+ * @brief 从位串中解包一个字段为二进制，可选择自然码或格雷码
+ *
+ * @param bitArray 输入位串。
+ * @param bitIndex 指向位串的索引，单位是位（BIT）而不是字节。
+ * @param fieldWidth 字段的宽度，单位是位（BIT）而不是字节。
+ * @param gray 非零表示使用格雷码编码
+ * @return 解包出的字段值（二进制）
  */
 int
 unpack_natural_or_gray(
- const unsigned char *	bitArray,  /* The input bit string. */
- unsigned int *		bitIndex,  /* Index into the string in BITS, not bytes.*/
- unsigned int		fieldWidth,/* Width of the field in BITS, not bytes. */
- unsigned int           gray       /* non-zero for Gray coding */
+ const unsigned char *	bitArray,  /* 输入位串。 */
+ unsigned int *		bitIndex,  /* 指向位串的索引，单位是位（BIT）而不是字节。 */
+ unsigned int		fieldWidth,/* 字段的宽度，单位是位（BIT）而不是字节。 */
+ unsigned int           gray       /* 非零表示使用格雷码编码 */
  )
 {
   unsigned int	field = 0;
@@ -126,7 +148,7 @@ unpack_natural_or_gray(
   } while ( fieldWidth != 0 );
 
   if (gray) {
-    /* Convert from Gray code to binary. Works for maximum 8-bit fields. */
+    /* 从格雷码转换为二进制。最多适用于 8 位字段。 */
     t = field ^ (field >> 8);
     t ^= (t >> 4);
     t ^= (t >> 2);

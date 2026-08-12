@@ -4,27 +4,26 @@
   * @author  MCD Application Team
   * @version V3.2.2
   * @date    07-July-2015
-  * @brief   This file is the HID Layer Handlers for USB Host HID class.
+  * @brief   本文件为 USB 主机 HID 类的 HID 报告解析器。
   ******************************************************************************
   * @attention
   *
   * <h2><center>&copy; COPYRIGHT 2015 STMicroelectronics</center></h2>
   *
-  * Licensed under MCD-ST Liberty SW License Agreement V2, (the "License");
-  * You may not use this file except in compliance with the License.
-  * You may obtain a copy of the License at:
+  * 根据 MCD-ST Liberty 软件许可协议 V2("许可")授权使用;
+  * 除非遵守本许可,否则您不得使用本文件。
+  * 您可以在以下地址获取本许可副本:
   *
   *        http://www.st.com/software_license_agreement_liberty_v2
   *
-  * Unless required by applicable law or agreed to in writing, software 
-  * distributed under the License is distributed on an "AS IS" BASIS, 
-  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-  * See the License for the specific language governing permissions and
-  * limitations under the License.
+  * 除非适用法律要求或经书面同意,根据本许可分发的软件
+  * 按"原样"分发,不附带任何明示或暗示的担保或条件。
+  * 有关本许可下的具体权限与限制,
+  * 请参见本许可。
   *
   ******************************************************************************
   */
-/* Includes ------------------------------------------------------------------*/
+/* 头文件包含 ------------------------------------------------------------------*/
 #include "usbh_hid_parser.h"
 
 
@@ -41,7 +40,7 @@
   */
   
 /** @defgroup USBH_HID_PARSER 
-  * @brief    This file includes HID parsers for USB Host HID class.
+  * @brief    本文件包含 USB 主机 HID 类的 HID 解析器。
   * @{
   */ 
 
@@ -91,11 +90,11 @@
   */ 
 
 /**
-  * @brief  HID_ReadItem 
-  *         The function read a report item.
-  * @param  ri: report item
-  * @param  ndx: report index
-* @retval status (0 : fail / otherwise: item value)
+  * @brief  HID_ReadItem
+  *         读取一个报告数据项。
+  * @param  ri: 报告数据项
+  * @param  ndx: 报告索引
+* @retval 状态(0:失败/其他值:数据项的值)
   */
 uint32_t HID_ReadItem(HID_Report_ItemTypedef *ri, uint8_t ndx)
 {
@@ -105,25 +104,25 @@ uint32_t HID_ReadItem(HID_Report_ItemTypedef *ri, uint8_t ndx)
   uint8_t *data=ri->data;
   uint8_t shift=ri->shift;
   
-  /* get the logical value of the item */
-  
-  /* if this is an array, wee may need to offset ri->data.*/
+  /* Obtain the logical value of this data item. */
+
+  /* For an array, ri->data may require an offset. */
   if (ri->count > 0)
   { 
-    /* If app tries to read outside of the array. */
+    /* Reject attempts to read beyond the array. */
     if (ri->count <= ndx)
     {
       return(0);
     }
     
-    /* calculate bit offset */
+    /* Calculate the bit offset. */
     bofs = ndx*ri->size;
     bofs += shift;
-    /* calculate byte offset + shift pair from bit offset. */    
+    /* Derive the byte offset and bit shift from the bit offset. */
     data+=bofs/8;
     shift=(uint8_t)(bofs%8);
   }
-  /* read data bytes in little endian order */
+  /* Read data bytes in little-endian order. */
   for(x=0; x < ((ri->size & 0x7) ? (ri->size/8)+1 : (ri->size/8)); x++)
   {
     val=(uint32_t)(*data << (x*8));
@@ -135,11 +134,11 @@ uint32_t HID_ReadItem(HID_Report_ItemTypedef *ri, uint8_t ndx)
     return(0);
   }
   
-  /* convert logical value to physical value */
-  /* See if the number is negative or not. */
+  /* Convert the logical value to a physical value. */
+  /* Determine whether the value is negative. */
   if ((ri->sign) && (val & (1<<(ri->size-1))))
   {
-    /* yes, so sign extend value to 32 bits. */
+    /* Sign-extend the negative value to 32 bits. */
     int vs=(int)((-1 & ~((1<<(ri->size))-1)) | val);
     
     if(ri->resolution == 1)
@@ -159,11 +158,12 @@ uint32_t HID_ReadItem(HID_Report_ItemTypedef *ri, uint8_t ndx)
 }
 
 /**
-  * @brief  HID_WriteItem 
-  *         The function write a report item.
-  * @param  ri: report item
-  * @param  ndx: report index
-  * @retval status (1: fail/ 0 : Ok)
+  * @brief  HID_WriteItem
+  *         写入一个报告数据项。
+  * @param  ri: 报告数据项
+  * @param  value: 要写入的物理值
+  * @param  ndx: 报告索引
+  * @retval 状态(1:失败/ 0:成功)
   */
 uint32_t HID_WriteItem(HID_Report_ItemTypedef *ri, uint32_t value, uint8_t ndx)
 {
@@ -178,30 +178,30 @@ uint32_t HID_WriteItem(HID_Report_ItemTypedef *ri, uint32_t value, uint8_t ndx)
     return(1);
   }
   
-    /* if this is an array, wee may need to offset ri->data.*/
+    /* For an array, ri->data may require an offset. */
   if (ri->count > 0)
-  { 
-    /* If app tries to read outside of the array. */
+  {
+    /* Reject attempts to read beyond the array. */
     if (ri->count >= ndx)
     {
       return(0);
     }
-    /* calculate bit offset */
+    /* 计算位偏移 */
     bofs = ndx*ri->size;
     bofs += shift;
-    /* calculate byte offset + shift pair from bit offset. */    
+    /* 由位偏移计算字节偏移与位移。 */
     data+=bofs/8;
     shift=(uint8_t)(bofs%8);
 
   }
 
-  /* Convert physical value to logical value. */  
+  /* 将物理值转换为逻辑值。 */
   if (ri->resolution != 1)
   {
     value=value/ri->resolution;
   }
 
-  /* Write logical value to report in little endian order. */
+  /* 按小端字节序将逻辑值写入报告。 */
   mask=(uint32_t)((1<<ri->size)-1);
   value = (value & mask) << shift;
   

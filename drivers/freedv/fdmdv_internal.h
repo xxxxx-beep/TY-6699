@@ -4,26 +4,24 @@
   AUTHOR......: David Rowe
   DATE CREATED: April 16 2012
 
-  Header file for FDMDV internal functions, exposed via this header
-  file for testing.
+  FDMDV 内部函数的头文件，通过本头文件暴露内部函数
+  以便于测试。
 
 \*---------------------------------------------------------------------------*/
 
 /*
-  Copyright (C) 2012 David Rowe
+  版权所有 (C) 2012 David Rowe
 
-  All rights reserved.
+  保留所有权利。
 
-  This program is free software; you can redistribute it and/or modify
-  it under the terms of the GNU Lesser General Public License version 2.1, as
-  published by the Free Software Foundation.  This program is
-  distributed in the hope that it will be useful, but WITHOUT ANY
-  WARRANTY; without even the implied warranty of MERCHANTABILITY or
-  FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public
-  License for more details.
+  本程序是自由软件；您可以按照自由软件基金会发布的
+  GNU 宽通用公共许可证 2.1 版的条款重新分发和/或修改它。
+  分发本程序是希望它有用，但没有任何担保；甚至没有对
+  适销性或特定用途适用性的默示担保。有关更多详细信息，
+  请参阅 GNU 通用公共许可证。
 
-  You should have received a copy of the GNU Lesser General Public License
-  along with this program; if not, see <http://www.gnu.org/licenses/>.
+  您应该已随本程序收到一份 GNU 宽通用公共许可证副本；
+  如果没有，请参阅 <http://www.gnu.org/licenses/>。
 */
 
 #ifndef __FDMDV_INTERNAL__
@@ -35,49 +33,49 @@
 
 /*---------------------------------------------------------------------------*\
 
-                               DEFINES
+                               宏定义
 
 \*---------------------------------------------------------------------------*/
 
 #ifndef PI
 #define PI             3.141592654
 #endif
-#define FS                    8000  /* sample rate in Hz                                                    */
-#define T                 (1.0/FS)  /* sample period in seconds                                             */
-#define RS                      50  /* symbol rate in Hz                                                    */
-#define NC                      20  /* max number of data carriers (plus one pilot in the centre)           */
-#define NB                       2  /* Bits/symbol for QPSK modulation                                      */
-#define RB              (NC*RS*NB)  /* bit rate                                                             */
-#define M_FAC                  (FS/RS)  /* oversampling factor                                                  */
-#define NSYM                     6  /* number of symbols to filter over                                     */
-#define NFILTER            (NSYM*M_FAC) /* size of tx/rx filters at sample rate M                               */
+#define FS                    8000  /* 采样率（Hz）                                                        */
+#define T                 (1.0/FS)  /* 采样周期（秒）                                                      */
+#define RS                      50  /* 符号率（Hz）                                                        */
+#define NC                      20  /* 数据载波的最大数量（外加中心的一个导频载波）                        */
+#define NB                       2  /* QPSK 调制每符号的比特数                                             */
+#define RB              (NC*RS*NB)  /* 比特率                                                              */
+#define M_FAC                  (FS/RS)  /* 过采样因子                                                      */
+#define NSYM                     6  /* 滤波所跨越的符号数                                                  */
+#define NFILTER            (NSYM*M_FAC) /* 采样率为 M 时发射/接收滤波器的尺寸                              */
 
-#define FSEP                    75  /* Default separation between carriers (Hz)                             */
+#define FSEP                    75  /* 载波之间的默认间隔（Hz）                                            */
 
-#define NT                       5  /* number of symbols we estimate timing over                            */
-#define P                        4  /* oversample factor used for initial rx symbol filtering output        */
-#define Q                     (M_FAC/4) /* oversample factor used for initial rx symbol filtering input         */
-#define NRXDEC                  31  /* number of taps in the rx decimation filter                           */
+#define NT                       5  /* 用于估计定时的符号数                                                */
+#define P                        4  /* 初始接收符号滤波输出所用的过采样因子                                */
+#define Q                     (M_FAC/4) /* 初始接收符号滤波输入所用的过采样因子                            */
+#define NRXDEC                  31  /* 接收抽取滤波器的抽头数                                              */
 
-#define NPILOT_LUT                 (4*M_FAC)    /* number of pilot look up table samples                 */
-#define NPILOTCOEFF                   30    /* number of FIR filter coeffs in LP filter              */
-#define NPILOTBASEBAND (NPILOTCOEFF+M_FAC+M_FAC/P)  /* number of pilot baseband samples reqd for pilot LPF   */
-#define NPILOTLPF                  (4*M_FAC)    /* number of samples we DFT pilot over, pilot est window */
+#define NPILOT_LUT                 (4*M_FAC)    /* 导频查找表的样本数                                      */
+#define NPILOTCOEFF                   30    /* 低通滤波器中的 FIR 滤波器系数个数                           */
+#define NPILOTBASEBAND (NPILOTCOEFF+M_FAC+M_FAC/P)  /* 导频低通滤波所需的导频基带样本数                    */
+#define NPILOTLPF                  (4*M_FAC)    /* 对导频做 DFT 所用的样本数，即导频估计窗长度             */
 #define MPILOTFFT                    256
 
 #define NSYNC_MEM                6
 
-#define NRX_FDM_MEM (NFILTER+M_FAC+M_FAC/P)           /* size of rx filter memory            */
-#define NRXDECMEM   (NRXDEC+M_FAC+M_FAC/P)            /* size of rx decimation filter memory */
+#define NRX_FDM_MEM (NFILTER+M_FAC+M_FAC/P)           /* 接收滤波器内存的尺寸          */
+#define NRXDECMEM   (NRXDEC+M_FAC+M_FAC/P)            /* 接收抽取滤波器内存的尺寸      */
 
-/* averaging filter coeffs */
+/* 平均滤波器系数 */
 
 #define TRACK_COEFF              0.5
-#define SNR_COEFF                0.9       /* SNR est averaging filter coeff */
+#define SNR_COEFF                0.9       /* SNR 估计平均滤波器系数 */
 
 /*---------------------------------------------------------------------------*\
 
-                               STRUCT for States
+                               状态结构体
 
 \*---------------------------------------------------------------------------*/
 
@@ -86,13 +84,13 @@ struct FDMDV {
     int   Nc;
     float fsep;
 
-    /* test data (test frame) states */
+    /* 测试数据（测试帧）状态 */
 
     int  ntest_bits;
     int  current_test_bit;
     int *rx_test_bits_mem;
 
-    /* Modulator */
+    /* 调制器 */
 
     int   old_qpsk_mapping;
     int   tx_pilot_bit;
@@ -102,13 +100,13 @@ struct FDMDV {
     COMP  freq[NC+1];
     float freq_pol[NC+1];
 
-    /* Pilot generation at demodulator */
+    /* 解调器侧的导频生成 */
 
     COMP pilot_lut[NPILOT_LUT];
     int  pilot_lut_index;
     int  prev_pilot_lut_index;
 
-    /* freq offset estimation states */
+    /* 频偏估计状态 */
 
     codec2_fft_cfg fft_pilot_cfg;
     COMP pilot_baseband1[NPILOTBASEBAND];
@@ -118,20 +116,20 @@ struct FDMDV {
     COMP S1[MPILOTFFT];
     COMP S2[MPILOTFFT];
 
-    /* baseband to low IF carrier states */
+    /* 基带至低中频载波状态 */
 
     COMP  fbb_rect;
     float fbb_pol;
     COMP  fbb_phase_tx;
     COMP  fbb_phase_rx;
 
-    /* freq offset correction states */
+    /* 频偏校正状态 */
 
     float foff;
     COMP foff_phase_rect;
     float foff_filt;
 
-    /* Demodulator */
+    /* 解调器 */
 
     COMP  rxdec_lpf_mem[NRXDECMEM];
     COMP  rx_fdm_mem[NRX_FDM_MEM];
@@ -141,26 +139,26 @@ struct FDMDV {
     COMP  phase_difference[NC+1];
     COMP  prev_rx_symbols[NC+1];
 
-    /* sync state machine */
+    /* 同步状态机 */
 
     int  sync_mem[NSYNC_MEM];
     int  fest_state;
     int  sync;
     int  timer;
 
-    /* SNR estimation states */
+    /* SNR 估计状态 */
 
     float sig_est[NC+1];
     float noise_est[NC+1];
 
-    /* channel simulation */
+    /* 信道仿真 */
 
     float sig_pwr_av;
 };
 
 /*---------------------------------------------------------------------------*\
 
-                              FUNCTION PROTOTYPES
+                              函数原型
 
 \*---------------------------------------------------------------------------*/
 

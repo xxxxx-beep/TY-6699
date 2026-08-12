@@ -17,22 +17,23 @@
 
 #include "dds_table.h"
 
-// we use a 32 bit accumulator
-#define SOFTDDS_ACC_SHIFT       (32-DDS_TBL_BITS)
+#define SOFTDDS_ACC_SHIFT       (32-DDS_TBL_BITS) // 使用 32 位累加器
 
-// Soft DDS public structure
+// 软 DDS 公共结构体
 typedef struct
 {
-	// DDS accumulator
+    // DDS 累加器
 	uint32_t   acc;
 
-	// DDS step - not working if part of the structure
+    // DDS 步进值（若作为结构体成员则无法正常工作）
 	uint32_t   step;
 } soft_dds_t;
 
 
 /**
- * Execute a single step in the sinus generation
+ * @brief 执行一次正弦生成步骤并返回样本索引
+ * @param dds DDS 配置指针
+ * @return 正弦表索引
  */
 static inline uint32_t softdds_nextSampleIndex(soft_dds_t* dds)
 {
@@ -40,25 +41,26 @@ static inline uint32_t softdds_nextSampleIndex(soft_dds_t* dds)
 
 	dds->acc += dds->step;
 
-	// now scale down precision and  make sure that
-	// index wraps around properly
+    // 降低精度，并确保索引正确回绕
 	return retval;
 }
 
-/*
- * Get the index which represents a -90 degree shift compared to
- * k, i.e. get  k = sin(a) => cos(a)
+/**
+ * @brief 获取相对于 k 相移 -90 度的正弦表索引
+ * @param k 当前正弦表索引
+ * @return 对应余弦值的索引
  */
 static inline uint32_t softdds_phase_shift90(uint32_t k)
 {
-    // make sure that
-    // index wraps around properly
+    // 确保索引正确回绕
     return (k+(3*DDS_TBL_SIZE/4))%DDS_TBL_SIZE;
 }
 
 
 /**
- * Execute a single step in the sinus generation and return actual sample value
+ * @brief 执行一次正弦生成步骤并返回实际样本值
+ * @param dds DDS 配置指针
+ * @return 实际正弦样本值
  */
 static inline int16_t softdds_nextSample(soft_dds_t* dds)
 {

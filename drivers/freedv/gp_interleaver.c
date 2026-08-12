@@ -4,8 +4,8 @@
   AUTHOR......: David Rowe
   DATE CREATED: April 2018
 
-  Golden Prime Interleaver. My interpretation of "On the Analysis and
-  Design of Good Algebraic Interleavers", Xie et al,eq (5).
+  Gold prime interleaver. This is my interpretation and implementation of equation (5) from Xie et al., "On the Analysis and
+  Design of Good Algebraic Interleavers".
 
   See also octave/gp_interleaver.m
 
@@ -14,18 +14,16 @@
 /*
   Copyright (C) 2018 David Rowe
 
-  All rights reserved.
+  版权所有。
 
-  This program is free software; you can redistribute it and/or modify
-  it under the terms of the GNU Lesser General Public License version 2.1, as
-  published by the Free Software Foundation.  This program is
-  distributed in the hope that it will be useful, but WITHOUT ANY
-  WARRANTY; without even the implied warranty of MERCHANTABILITY or
-  FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public
-  License for more details.
+  本程序是自由软件；您可以根据自由软件基金会发布的
+  GNU 宽通用公共许可证 2.1 版的条款重新分发和/或修改它。
+  本程序的发布是希望它有用，但不提供任何担保；
+  甚至没有对适销性或特定用途适用性的默示担保。
+  有关更多详细信息，请参阅 GNU 通用公共许可证。
 
-  You should have received a copy of the GNU Lesser General Public License
-  along with this program; if not, see <http://www.gnu.org/licenses/>.
+  您应已随本程序收到 GNU 宽通用公共许可证的副本；
+  如果没有，请参见 <http://www.gnu.org/licenses/>。
 */
 
 #include <assert.h>
@@ -33,13 +31,11 @@
 #include "gp_interleaver.h"
 
 /*
-  Choose b for Golden Prime Interleaver.  b is chosen to be the
-  closest integer, which is relatively prime to N, to the Golden
-  section of N.
+  Select parameter b for the gold prime interleaver. b is chosen as the integer closest to the golden-section point of N
+  that is relatively prime to N.
 
-  Implemented with a LUT in C for convenience, Octave version
-  has a more complete implementation.  If you find you need some more
-  numbers head back to the Octave choose_interleaver_b() function.
+  For convenience, the C implementation uses a lookup table; the Octave version is more complete. For additional values,
+  refer to the Octave choose_interleaver_b() function.
 */
 
 int b_table[] = {
@@ -66,6 +62,12 @@ int b_table[] = {
   3584,2213
 };
 
+/**
+ * @brief 根据帧比特数 Nbits 从查找表中选择交织参数 b
+ *
+ * @param Nbits 帧的比特数
+ * @return int 对应的交织参数 b；若查找表中不存在该 Nbits 则触发断言失败
+ */
 int choose_interleaver_b(int Nbits)
 {
     int i;
@@ -76,7 +78,7 @@ int choose_interleaver_b(int Nbits)
         }
     }
 
-    /* if we get to here it means a Nbits we don't have in our table so choke */
+    /* Reaching here means Nbits was not found in the lookup table; terminate. */
     
     fprintf(stderr, "Nbits: %d, b not found!\n", Nbits);
     assert(0);
@@ -84,6 +86,14 @@ int choose_interleaver_b(int Nbits)
 }
 
 
+/**
+ * @brief 对复数帧执行黄金素数交织
+ *
+ * @param interleaved_frame 输出的交织后帧
+ * @param frame 输入的原始帧
+ * @param Nbits 帧长度（元素个数）
+ * @return void
+ */
 void gp_interleave_comp(COMP interleaved_frame[], COMP frame[], int Nbits) {
   int b = choose_interleaver_b(Nbits);
   int i,j;
@@ -93,6 +103,14 @@ void gp_interleave_comp(COMP interleaved_frame[], COMP frame[], int Nbits) {
   }
 }
 
+/**
+ * @brief 对复数帧执行黄金素数解交织
+ *
+ * @param frame 输出的解交织后帧
+ * @param interleaved_frame 输入的交织后帧
+ * @param Nbits 帧长度（元素个数）
+ * @return void
+ */
 void gp_deinterleave_comp(COMP frame[], COMP interleaved_frame[], int Nbits) {
   int b = choose_interleaver_b(Nbits);
   int i,j;
@@ -102,6 +120,14 @@ void gp_deinterleave_comp(COMP frame[], COMP interleaved_frame[], int Nbits) {
   }
 }
 
+/**
+ * @brief 对浮点数帧执行黄金素数交织
+ *
+ * @param interleaved_frame 输出的交织后帧
+ * @param frame 输入的原始帧
+ * @param Nbits 帧长度（元素个数）
+ * @return void
+ */
 void gp_interleave_float(float interleaved_frame[], float frame[], int Nbits) {
   int b = choose_interleaver_b(Nbits);
   int i,j;
@@ -112,6 +138,14 @@ void gp_interleave_float(float interleaved_frame[], float frame[], int Nbits) {
   }
 }
 
+/**
+ * @brief 对浮点数帧执行黄金素数解交织
+ *
+ * @param frame 输出的解交织后帧
+ * @param interleaved_frame 输入的交织后帧
+ * @param Nbits 帧长度（元素个数）
+ * @return void
+ */
 void gp_deinterleave_float(float frame[], float interleaved_frame[], int Nbits) {
   int b = choose_interleaver_b(Nbits);
   int i,j;
@@ -121,4 +155,3 @@ void gp_deinterleave_float(float frame[], float interleaved_frame[], int Nbits) 
     frame[i] = interleaved_frame[j];
   }
 }
-

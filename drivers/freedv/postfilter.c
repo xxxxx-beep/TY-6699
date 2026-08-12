@@ -1,12 +1,11 @@
 /*---------------------------------------------------------------------------*\
 
-  FILE........: postfilter.c
-  AUTHOR......: David Rowe
-  DATE CREATED: 13/09/09
+  文件........: postfilter.c
+  作者........: David Rowe
+  创建日期....: 2009年9月13日
 
-  Postfilter to improve sound quality for speech with high levels of
-  background noise.  Unlike mixed-excitation models requires no bits
-  to be transmitted to handle background noise.
+  后滤波器，用于改善高背景噪声下语音的音质。与混合激励模型不同，
+  处理背景噪声无需传输任何比特。
 
 \*---------------------------------------------------------------------------*/
 
@@ -40,64 +39,59 @@
 
 /*---------------------------------------------------------------------------*\
 
-                                DEFINES
+                                宏定义
 
 \*---------------------------------------------------------------------------*/
 
-#define BG_THRESH 40.0     /* only consider low levels signals for bg_est */
-#define BG_BETA    0.1     /* averaging filter constant                   */
-#define BG_MARGIN  6.0     /* harmonics this far above BG noise are
-			      randomised.  Helped make bg noise less
-			      spikey (impulsive) for mmt1, but speech was
-                              perhaps a little rougher.
+#define BG_THRESH 40.0     /* 仅将低电平信号纳入bg_est估计 */
+#define BG_BETA    0.1     /* 平均滤波器常数                       */
+#define BG_MARGIN  6.0     /* 高于背景噪声此值的谐波会被随机化。
+			      有助于降低mmt1背景噪声的尖峰（脉冲性），
+                              但语音可能会稍微粗糙一些。
 			   */
 
 /*---------------------------------------------------------------------------*\
 
   postfilter()
 
-  The post filter is designed to help with speech corrupted by
-  background noise.  The zero phase model tends to make speech with
-  background noise sound "clicky".  With high levels of background
-  noise the low level inter-formant parts of the spectrum will contain
-  noise rather than speech harmonics, so modelling them as voiced
-  (i.e. a continuous, non-random phase track) is inaccurate.
+  后滤波器旨在帮助处理被背景噪声污染的语音。零相位模型倾向于
+  使带有背景噪声的语音听起来有"咔嗒"声。在高背景噪声水平下，
+  频谱中低电平的共振峰间部分将包含噪声而非语音谐波，因此将它们
+  建模为浊音（即连续的、非随机的相位轨迹）是不准确的。
 
-  Some codecs (like MBE) have a mixed voicing model that breaks the
-  spectrum into voiced and unvoiced regions.  Several bits/frame
-  (5-12) are required to transmit the frequency selective voicing
-  information.  Mixed excitation also requires accurate voicing
-  estimation (parameter estimators always break occasionally under
-  exceptional conditions).
+  某些编解码器（如MBE）具有混合浊音模型，将频谱划分为浊音和
+  清音区域。需要每帧数比特（5-12比特）来传输频率选择性浊音
+  信息。混合激励还需要准确的浊音估计（参数估计器在异常条件下
+  总会偶尔失效）。
 
-  In our case we use a post filter approach which requires no
-  additional bits to be transmitted.  The decoder measures the average
-  level of the background noise during unvoiced frames.  If a harmonic
-  is less than this level it is made unvoiced by randomising it's
-  phases.
+  在我们的方案中，我们使用后滤波器方法，不需要传输额外的比特。
+  解码器在清音帧期间测量背景噪声的平均电平。如果某个谐波低于
+  此电平，则通过随机化其相位将其变为清音。
 
-  This idea is rather experimental.  Some potential problems that may
-  happen:
+  这个想法还处于实验阶段。一些可能出现的问题：
 
-  1/ If someone says "aaaaaaaahhhhhhhhh" will background estimator track
-     up to speech level?  This would be a bad thing.
+  1/ 如果有人说"啊——"，背景估计器会不会跟踪上升到语音电平？
+     这将是一件坏事。
 
-  2/ If background noise suddenly dissapears from the source speech does
-     estimate drop quickly?  What is noise suddenly re-appears?
+  2/ 如果背景噪声突然从源语音中消失，估计值会快速下降吗？
+     如果噪声突然再次出现怎么办？
 
-  3/ Background noise with a non-flat sepctrum.  Current algorithm just
-     comsiders scpetrum as a whole, but this could be broken up into
-     bands, each with their own estimator.
+  3/ 具有非平坦频谱的背景噪声。当前算法只是将频谱作为整体考虑，
+     但可以将其划分为多个频段，每个频段有自己的估计器。
 
-  4/ Males and females with the same level of background noise.  Check
-     performance the same.  Changing Wo affects width of each band, may
-     affect bg energy estimates.
+  4/ 男性和女性在相同背景噪声水平下的表现是否相同。检查性能
+     是否一致。改变基音频率会影响每个频段的宽度，可能影响
+     背景能量估计。
 
-  5/ Not sure what happens during long periods of voiced speech
-     e.g. "sshhhhhhh"
+  5/ 不确定在长时段浊音语音期间会发生什么，例如"嘶——"
 
 \*---------------------------------------------------------------------------*/
 
+/**
+ * @brief 对语音模型应用后滤波以减少背景噪声影响
+ * @param model 指向语音模型结构的指针（包含谐波幅度和相位信息）
+ * @param bg_est 指向背景噪声估计值的指针（单位：dB）
+ */
 void postfilter(
   MODEL *model,
   float *bg_est
@@ -106,7 +100,7 @@ void postfilter(
   int   m, uv;
   float e, thresh;
 
-  /* determine average energy across spectrum */
+  /* 计算整个频谱的平均能量 */
 
   e = 1E-12;
   for(m=1; m<=model->L; m++)
@@ -115,15 +109,14 @@ void postfilter(
   assert(e > 0.0);
   e = 10.0*log10f(e/model->L);
 
-  /* If beneath threhold, update bg estimate.  The idea
-     of the threshold is to prevent updating during high level
-     speech. */
+  /* 如果低于阈值，则更新背景估计。阈值的作用是防止
+     在高电平语音期间更新估计。 */
 
   if ((e < BG_THRESH) && !model->voiced)
       *bg_est =  *bg_est*(1.0 - BG_BETA) + e*BG_BETA;
 
-  /* now mess with phases during voiced frames to make any harmonics
-     less then our background estimate unvoiced.
+  /* 现在在浊音帧期间调整相位，使任何低于背景估计的
+     谐波变为清音。
   */
 
   uv = 0;

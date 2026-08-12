@@ -1,15 +1,15 @@
 /*  -*-  mode: c; tab-width: 4; indent-tabs-mode: t; c-basic-offset: 4; coding: utf-8  -*-  */
 /************************************************************************************
 **                                                                                 **
-**                               mcHF QRP Transceiver                              **
+**                               mcHF QRP 收发信机                                  **
 **                             K Atanassov - M0NKA 2014                            **
 **                                                                                 **
 **---------------------------------------------------------------------------------**
 **                                                                                 **
-**  File name:                                                                     **
-**  Description:                                                                   **
-**  Last Modified:                                                                 **
-**  Licence:		GNU GPLv3                                                      **
+**  文件名:                                                                        **
+**  描述:                                                                          **
+**  最后修改:                                                                      **
+**  许可证:		GNU GPLv3                                                      **
 ************************************************************************************/
 
 #ifndef __I_TX_FILTER_H
@@ -19,13 +19,13 @@
 #define IQ_TX_NUM_TAPS			89
 
 /*
- 	 * Hilbert 0 Degree, "Phase-added" bandpass filter
-     * Kaiser Window FIR Filter, Beta = 3.25, Raised Cosine = 9.30
-     * Fc = 5.23 kHz
-     * BW = 9.50 kHz
-     * 89 Taps
+ 	 * 希尔伯特 0 度，"相位叠加" 带通滤波器
+     * 凯泽窗 FIR 滤波器，Beta = 3.25，升余弦 = 9.30
+     * 截止频率 Fc = 5.23 kHz
+     * 带宽 BW = 9.50 kHz
+     * 89 抽头
      *
-     * 20140926 by KA7OEI using Iowa Hills Hilbert Filter Designer
+     * 20140926 由 KA7OEI 使用 Iowa Hills 希尔伯特滤波器设计工具生成
 */
 
 const float i_tx_coeffs[I_NUM_TAPS] =
@@ -121,7 +121,7 @@ const float i_tx_coeffs[I_NUM_TAPS] =
     0.000101250517153702
 };
 
-//static float32_t 		FirState_I_TX[128];
-//arm_fir_instance_f32 	FIR_I_TX;
+//static float32_t 		FirState_I_TX[128];   // I 路发射滤波器状态缓冲区（静态，已禁用）
+//arm_fir_instance_f32 	FIR_I_TX;             // I 路发射 FIR 滤波器实例（已禁用）
 
 #endif

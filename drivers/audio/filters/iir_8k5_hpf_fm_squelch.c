@@ -1,33 +1,37 @@
 /*  -*-  mode: c; tab-width: 4; indent-tabs-mode: t; c-basic-offset: 4; coding: utf-8  -*-  */
 /************************************************************************************
 **                                                                                 **
-**                               mcHF QRP Transceiver                              **
+**                               mcHF QRP 收发信机                                 **
 **                             K Atanassov - M0NKA 2014                            **
 **                                                                                 **
 **---------------------------------------------------------------------------------**
 **                                                                                 **
-**  File name:                                                                     **
-**  Description:                                                                   **
-**  Last Modified:                                                                 **
-**  Licence:		GNU GPLv3                                                      **
+**  文件名: iir_8k5_hpf_fm_squelch.c                                               **
+**  描述:   8.5kHz 高通 IIR 滤波器（FM 静噪用）系数                                **
+**  最后修改:                                                                      **
+**  许可证: GNU GPLv3                                                              **
 ************************************************************************************/
 
 #include "filters.h"
 //
-// Filter designed 20151022 by C. Turner, KA7OEI using MatLAB fdatools
+// 滤波器由 C. Turner (KA7OEI) 于 2015-10-22 使用 MatLAB fdatools 设计
 //
-// NOTE:
-//	- IIR structure is Lattice Autoregressive Moving-Average (ARMA)
-//	- ARM FIR/IIR algorithms require time reverse-order coefficients!!!
+// 注意：
+//	- IIR 结构为格型自回归滑动平均（ARMA）
+//	- ARM FIR/IIR 算法要求系数按时间倒序排列！
 //
-//	6th order Elliptic highpass filter
+//	6 阶椭圆高通滤波器
 //
 //
-//	-6dB point:  8.4 kHz
-//	-20dB point:  8.0 kHz
-//	-40dB point:  7.4 kHz
-//	-60dB point:  <7.0 kHz
+//	-6dB 截止点：  8.4 kHz
+//	-20dB 点：     8.0 kHz
+//	-40dB 点：     7.4 kHz
+//	-60dB 点：     <7.0 kHz
 //
+
+/// @brief 8.5kHz 高通 IIR 滤波器实例（FM 静噪用）
+/// 6 阶椭圆高通滤波器，-6dB 截止频率 8.4kHz，阻带衰减大于 60dB（<7.0kHz），
+/// 采用格型 ARMA 结构，系数为倒序排列。
 //#define NCoef 8
 #define IIR_8k5_numStages  6
 const arm_iir_lattice_instance_f32 IIR_8k5_hpf =

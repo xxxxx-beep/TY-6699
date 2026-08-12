@@ -2,14 +2,14 @@
 /************************************************************************************
  **                                                                                **
  **                                        UHSDR                                   **
- **               a powerful firmware for STM32 based SDR transceivers             **
+ **               基于 STM32 的强大 SDR 收发机固件                            **
  **                                                                                **
  **--------------------------------------------------------------------------------**
  **                                                                                **
- **  File name:		ui_lcd_layouts.h                                               **
- **  Description:   Layout definitions header file                                 **
- **  Licence:		GNU GPLv3                                                      **
- **  Author: 		Slawomir Balon/SP9BSL                                          **
+ **  文件名：		ui_lcd_layouts.h                                               **
+ **  描述：		布局定义头文件                                                 **
+ **  许可证：		GNU GPLv3                                                      **
+ **  作者：		Slawomir Balon/SP9BSL                                          **
  ************************************************************************************/
 
 #ifndef UI_LCD_LAYOUTS_H_
@@ -17,14 +17,14 @@
 
 
 #define COL_SPECTRUM_GRAD					0x40
-#define Grid                RGB(COL_SPECTRUM_GRAD,COL_SPECTRUM_GRAD,COL_SPECTRUM_GRAD)      // COL_SPECTRUM_GRAD = 0x40
+#define Grid                RGB(COL_SPECTRUM_GRAD,COL_SPECTRUM_GRAD,COL_SPECTRUM_GRAD)      // 频谱网格颜色；COL_SPECTRUM_GRAD = 0x40
 #define WATERFALL_HEIGHT 70
 #define SPECTRUM_MAX_MARKER 3
 #define SPECTRUM_SCOPE_GRID_VERT_COUNT  8
 #define SPECTRUM_SCOPE_GRID_HORIZ 16
 
 
-//#define LEFTBOX_WIDTH 58 // used for the lower left side controls
+//#define LEFTBOX_WIDTH 58 // 左下方控件使用的宽度
 //#define LEFTBOX_ROW_H  (28)
 //#define LEFTBOX_ROW_2ND_OFF  (13)
 
@@ -32,8 +32,8 @@
 #define ENC_ROW_H (30)
 #define ENC_ROW_2ND_OFF (14)
 #define Xspacing 5
-#define ui_txt_msg_buffer_size 51		//this defines the buffer size for text line in maximum possible configuration.
-										//Please adjust it to maximum value+1 of ts.Layout->TextMsg_buffer_max
+#define ui_txt_msg_buffer_size 51		// 定义最大配置下文本消息行缓冲区的大小。
+										// 请将其设为比 ts.Layout->TextMsg_buffer_max 大一。
 typedef enum
 {
     RESOLUTION_320_240,
@@ -68,57 +68,57 @@ typedef struct
 } UiCoord_t ;
 
 typedef struct {
-	UiCoord_t Size;					// Lcd dimension
+	UiCoord_t Size;					// LCD 尺寸
 
 	UiCoord_t StartUpScreen_START;
 
-	UiArea_t SpectrumWindow;		// Definition of spectrum window parameters
+	UiArea_t SpectrumWindow;		// 频谱窗口参数
 
-	UiCoord_t TUNE_FREQ;			// Frequency display control
+	UiCoord_t TUNE_FREQ;			// 调谐频率显示控件
 
-	uint16_t TUNE_SPLIT_FREQ_X; 	//Shift with a small split to the right to close the frequency digits
+	uint16_t TUNE_SPLIT_FREQ_X;	// 遮盖频率数字的分隔符偏移量
 	uint16_t TUNE_SPLIT_MARKER_X;
 	uint16_t TUNE_SPLIT_FREQ_Y_TX;
 
-	UiCoord_t TUNE_SFREQ;			// Second frequency display control
+	UiCoord_t TUNE_SFREQ;			// 次频率显示控件
 
-	UiCoord_t BAND_MODE;			// Band selection control
+	UiCoord_t BAND_MODE;			// 波段选择控件
 	UiArea_t BAND_MODE_MASK;
 
-	UiArea_t DEMOD_MODE_MASK;		// Demodulator mode control
+	UiArea_t DEMOD_MODE_MASK;		// 解调器模式控件
 
-	UiArea_t AGC_MASK;				//AGC display mask
+	UiArea_t AGC_MASK;			// AGC 显示掩码
 
-	UiArea_t TUNE_STEP; 			// Tunning step control
+	UiArea_t TUNE_STEP;			// 调谐步进控件
 
-	UiArea_t BOTTOM_BAR;			// Bottom bar
+	UiArea_t BOTTOM_BAR;			// 底栏
 
-	UiCoord_t ENCODER_IND;			// Encoder controls indicator
-	uint8_t ENCODER_MODE;			//horizontal/vertical draw order
+	UiCoord_t ENCODER_IND;			// 编码器控件指示器
+	uint8_t ENCODER_MODE;			// 水平/垂直绘制顺序
 
-	UiArea_t LEFTBOXES_IND;			// Lower DSP box
+	UiArea_t LEFTBOXES_IND;			// DSP 底部区域
 	uint16_t LEFTBOXES_ROW_2ND_OFF;
 	uint8_t LEFTBOXES_MODE;
 
-	UiArea_t PW_IND;				// Power level
+	UiArea_t PW_IND;				// 功率电平
 
-	UiArea_t DIGMODE;				// Digimode item
-	UiArea_t SM_IND;				// S meter position
-	UiCoord_t PWR_IND;				// Supply Voltage indicator
-	UiCoord_t TEMP_IND;				// Temperature Indicator
+	UiArea_t DIGMODE;				// 数字模式元素
+	UiArea_t SM_IND;				// S 表位置
+	UiCoord_t PWR_IND;				// 电源电压指示器
+	UiCoord_t TEMP_IND;				// 温度指示器
 	UiCoord_t RTC_IND;				// RTC
 
 	UiCoord_t CW_DECODER_WPM;
 
-	UiCoord_t TextMsgLine;			// coordinates for text line (CW decoder or freedv output)
-	uint16_t TextMsg_buffer_max;	// Text message buffer size
+	UiCoord_t TextMsgLine;			// 文本消息行坐标（CW 解码器或 FreeDV 输出）
+	uint16_t TextMsg_buffer_max;	// 文本消息缓冲区大小
 	uint8_t  TextMsg_font;
 
-	UiCoord_t SNAP_CARRIER;		// central position of variable freq marker
+	UiCoord_t SNAP_CARRIER;		// 可变频率标记的中心位置
 
-	UiCoord_t PWR_NUM_IND;	// Location of numerical FWD/REV power indicator
+	UiCoord_t PWR_NUM_IND;	// 正向/反向功率数值指示器位置
 
-	UiCoord_t FREEDV_SNR;	//freeDV coordinates for status display
+	UiCoord_t FREEDV_SNR;	// 显示状态的 FreeDV 坐标
 	UiCoord_t FREEDV_BER;
 	uint16_t FREEDV_FONT;
 
@@ -131,12 +131,12 @@ typedef struct {
 	uint16_t LOAD_X;
 	uint16_t SpectrumWindowPadding;
 
-	uint16_t MENUSIZE;				// number of menu items per page/screen
+	uint16_t MENUSIZE;				// 每页/屏显示的菜单项数量
 
-	UiCoord_t MENU_IND;       	// X position of description of menu item being changed
-	uint16_t MENU_CHANGE_X;     // Position of variable being changed
-	uint16_t MENU_CURSOR_X;     // Position of cursor used to indicate selected item
-	uint8_t MENU_TEXT_SIZE_MAX;	// One line maximum length
+	UiCoord_t MENU_IND;		// 正在修改的菜单项描述的 X 坐标
+	uint16_t MENU_CHANGE_X;     // 正在修改的变量位置
+	uint16_t MENU_CURSOR_X;     // 指示所选项目的光标位置
+	uint8_t MENU_TEXT_SIZE_MAX;	// 单行最大长度
 
 	const touchaction_list_descr_t* touchaction_list;
 } LcdLayout;
@@ -150,7 +150,7 @@ enum LcdLayout_{
 	LcdLayout_320x240=0,
 	LcdLayout_480x320,
 	LcdLayout_800x480,
-	LcdLayoutsCount		//this is last position enumerated used for layout array definition. Insert new layout name before this one
+	LcdLayoutsCount		// 用于确定布局数组的最后一个枚举项；请在其前添加新名称
 };
 
 extern const LcdLayout LcdLayouts[LcdLayoutsCount];

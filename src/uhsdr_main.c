@@ -2,63 +2,68 @@
 /************************************************************************************
  **                                                                                 **
  **                                        UHSDR                                    **
- **               a powerful firmware for STM32 based SDR transceivers              **
+ **                基于 STM32 的 SDR 收发信机的功能强大的固件                         **
  **                                                                                 **
  **---------------------------------------------------------------------------------**
  **                                                                                 **
- **  File name:                                                                     **
- **  Description:                                                                   **
- **  Last Modified:                                                                 **
- **  Licence:		GNU GPLv3                                                      **
+ **  文件名:                                                                        **
+ **  描述:                                                                          **
+ **  最后修改:                                                                      **
+ **  许可:		GNU GPLv3                                                            **
  ************************************************************************************/
 
-// Common
+// 公共部分
 #include "uhsdr_board.h"
 #include <stdio.h>
-#include "uhsdr_rtc.h"
-#include "ui_spectrum.h"
+//#include "uhsdr_rtc.h"
+//#include "ui_spectrum.h"
 
 #include "ui_configuration.h"
 #include "config_storage.h"
 
-// serial EEPROM driver
+// 串行 EEPROM 驱动
 #include "uhsdr_hw_i2c.h"
 #include "uhsdr_hw_i2s.h"
-#include "uhsdr_hmc1023.h"
+//#include "uhsdr_hmc1023.h"
 
-// Audio Driver
+// 音频驱动
 #include "drivers/audio/audio_driver.h"
-#include "drivers/audio/audio_management.h"
+//#include "drivers/audio/audio_management.h"
 #include "drivers/audio/cw/cw_gen.h"
 #include "drivers/audio/freedv_uhsdr.h"
-#include "drivers/audio/audio_nr.h"
+//#include "drivers/audio/audio_nr.h"
 
-//cat
-#include "drivers/cat/cat_driver.h"
+// CAT 控制驱动
+//#include "drivers/cat/cat_driver.h"
 
-// UI Driver
+// 用户界面驱动
 #include "drivers/ui/ui_driver.h"
 #include "drivers/ui/lcd/ui_lcd_hy28.h"
-#include "drivers/ui/menu/ui_menu.h"
-#include "drivers/ui/oscillator/osc_interface.h"
-#include "drivers/ui/oscillator/osc_si5351a.h"
-#include "drivers/ui/oscillator/osc_si570.h"
+//#include "drivers/ui/menu/ui_menu.h"
+//#include "drivers/ui/oscillator/osc_interface.h"
+//#include "drivers/ui/oscillator/osc_si5351a.h"
+//#include "drivers/ui/oscillator/osc_si570.h"
 #include "drivers/audio/codec/codec.h"
 #include "misc/profiling.h"
 #include "uhsdr_canary.h"
-#include "audio_agc.h"
-// Keyboard Driver
+//#include "audio_agc.h"
+// 键盘驱动
 // #include "keyb_driver.h"
 
-// Misc
-#include "drivers/audio/softdds/softdds.h"
+// 杂项
+//#include "drivers/audio/softdds/softdds.h"
 
-#include "uhsdr_flash.h" // only for EEPROM_START_ADDRESS
+#include "uhsdr_flash.h" // 仅用于 EEPROM_START_ADDRESS
 #include "drivers/ui/radio_management.h"
-//
 
-#include "misc/TestCPlusPlusInterface.h"
 
+
+
+/**
+ * @brief GPIO 外部中断回调函数,处理手键桨和 PTT 按键输入
+ *
+ * @param GPIO_Pin 触发中断的 GPIO 引脚标识
+ */
 void HAL_GPIO_EXTI_Callback (uint16_t GPIO_Pin)
 {
     if (ts.paddles_active != false)
@@ -68,13 +73,13 @@ void HAL_GPIO_EXTI_Callback (uint16_t GPIO_Pin)
         case BUTTON_PWR:
             break;
         case PADDLE_DAH:
-            // Call handler
+            // 呼叫处理程序
             if (Board_PttDahLinePressed() && RadioManagement_IsTxDisabledBy(TX_DISABLE_RXMODE) == false)
-            {  // was PTT line low? Is it not a RX only mode
-                RadioManagement_Request_TxOn();     // yes - ONLY then do we activate PTT!  (e.g. prevent hardware bug from keying PTT!)
+            {  // PTT 线是否为低电平?是否不是纯接收模式
+                RadioManagement_Request_TxOn();     // 是 - 仅在此情况下才激活 PTT!(例如防止硬件缺陷导致误触发 PTT!)
                 if(ts.dmod_mode == DEMOD_CW || is_demod_rtty() || is_demod_psk() || ts.cw_text_entry)
                 {
-                    CwGen_DahIRQ();     // Yes - go to CW state machine
+                    CwGen_DahIRQ();     // 是 - 进入 CW 状态机
                 }
             }
             break;
@@ -93,12 +98,13 @@ void HAL_GPIO_EXTI_Callback (uint16_t GPIO_Pin)
 }
 
 /**
- * Detects if a special bootloader is used and configures some settings
- * Used for debugging and testing purposes only
+ * @brief 检测是否使用了特殊引导加载程序并据此配置部分设置
+ *
+ * 仅用于调试和测试目的
  */
 void Main_DetectSpecialBootloader()
 {
-    // detection routine for special bootloader version strings which do enable debug or development functions
+    // 检测特殊引导加载程序版本字符串的例程,用于启用调试或开发功能
     char out[14];
     for(uint8_t* begin = (uint8_t*)0x8000000; begin < (uint8_t*)EEPROM_START_ADDRESS-8; begin++)
     {
@@ -126,176 +132,176 @@ void Main_DetectSpecialBootloader()
 }
 
 /**
- * All data inside the ts data structure which needs a non-zero value set at startup AND
- * is either used before the configuration has been loaded OR which is not loaded from the persistent configuration
- * should be initialized here.
- * Values which are initialized by other init functions before use should not be initialized here.
- * We try to initialize a single variable only once, to avoid confusion.
+ * @brief 初始化收发信机状态结构体 ts 中所有需要非零初值的成员
  *
+ * 凡是在配置加载之前就被使用、或者不会从持久化配置中加载的成员,
+ * 都应在此处初始化。
+ * 已由其他初始化函数在使用前完成初始化的变量不应在此重复初始化。
+ * 为避免混淆,我们尽量让每个变量只被初始化一次。
  */
 void TransceiverStateInit(void)
 {
-    // Defaults always
-    ts.txrx_mode 		= TRX_MODE_RX;				// start in RX
-    ts.samp_rate		= IQ_SAMPLE_RATE;			// set sampling rate
+    // 始终需要的默认值
+    ts.txrx_mode 		= TRX_MODE_RX;				// 以接收模式启动
+    ts.samp_rate		= IQ_SAMPLE_RATE;			// 设置采样率
 
-    //CONFIG LOADED: ts.band		  		= BAND_MODE_20;			// band from eeprom
-    ts.rx_temp_mute		= false;					// used in muting audio during band change
-    ts.filter_band		= FILTER_BAND_UNKNOWN;	// used to indicate the bpf filter selection for power detector coefficient selection
-    ts.dmod_mode 		= DEMOD_USB;				// demodulator mode
-    //CONFIG LOADED: ts.rx_gain[RX_AUDIO_SPKR].value = AUDIO_GAIN_DEFAULT;
+    //配置已加载: ts.band		  		= BAND_MODE_20;			// 波段来自 eeprom
+    ts.rx_temp_mute		= false;					// 用于波段切换期间静音音频
+    ts.filter_band		= FILTER_BAND_UNKNOWN;	// 用于指示带通滤波器选择,以便选取功率检测器系数
+    ts.dmod_mode 		= DEMOD_USB;				// 解调器模式
+    //配置已加载: ts.rx_gain[RX_AUDIO_SPKR].value = AUDIO_GAIN_DEFAULT;
     ts.rx_gain[RX_AUDIO_DIG].value		= DIG_GAIN_DEFAULT;
 
-    //CONFIG LOADED:ts.rx_gain[RX_AUDIO_SPKR].max	= MAX_VOLUME_DEFAULT;		// Set max volume default
-    ts.rx_gain[RX_AUDIO_DIG].max   =  DIG_GAIN_MAX;			// Set max volume default
+    //配置已加载:ts.rx_gain[RX_AUDIO_SPKR].max	= MAX_VOLUME_DEFAULT;		// 设置最大音量默认值
+    ts.rx_gain[RX_AUDIO_DIG].max   =  DIG_GAIN_MAX;			// 设置最大音量默认值
 
-    ts.rx_gain[RX_AUDIO_SPKR].active_value = 1;			// this variable is used in the active RX audio processing function
-    ts.rx_gain[RX_AUDIO_DIG].active_value = 1;			// this variable is used in the active RX audio processing function
-    //CONFIG LOADED:ts.lineout_gain     = LINEOUT_GAIN_DEFAULT;
-    //CONFIG LOADED:ts.rf_codec_gain	= DEFAULT_RF_CODEC_GAIN_VAL;		// Set default RF gain (0 = lowest, 8 = highest, 9 = "Auto")
-    ts.rit_value		= 0;					// RIT value
+    ts.rx_gain[RX_AUDIO_SPKR].active_value = 1;			// 该变量被当前激活的接收音频处理函数使用
+    ts.rx_gain[RX_AUDIO_DIG].active_value = 1;			// 该变量被当前激活的接收音频处理函数使用
+    //配置已加载:ts.lineout_gain     = LINEOUT_GAIN_DEFAULT;
+    //配置已加载:ts.rf_codec_gain	= DEFAULT_RF_CODEC_GAIN_VAL;		// 设置默认射频增益(0 = 最低,8 = 最高,9 = "自动")
+    ts.rit_value		= 0;					// RIT 值
 
-    //CONFIG LOADED:ts.cw_sidetone_gain			= DEFAULT_SIDETONE_GAIN;	// Sidetone gain
+    //配置已加载:ts.cw_sidetone_gain			= DEFAULT_SIDETONE_GAIN;	// 侧音增益
 
-    //CONFIG LOADED:ts.cw_keyer_mode		= CW_KEYER_MODE_IAM_B;			// CW keyer mode
-    //CONFIG LOADED:ts.cw_keyer_speed		= CW_KEYER_SPEED_DEFAULT;			// CW keyer speed
-    //CONFIG LOADED:ts.cw_sidetone_freq	= CW_SIDETONE_FREQ_DEFAULT;		// CW sidetone and TX offset frequency
-    //CONFIG LOADED:ts.cw_paddle_reverse	= 0;					// Paddle defaults to NOT reversed
-    //CONFIG LOADED:ts.cw_rx_delay		= CW_TX2RX_DELAY_DEFAULT;			// Delay of TX->RX turnaround
-    //CONFIG LOADED:ts.cw_keyer_weight        = CW_KEYER_WEIGHT_DEFAULT;
+    //配置已加载:ts.cw_keyer_mode		= CW_KEYER_MODE_IAM_B;			// CW 电键模式
+    //配置已加载:ts.cw_keyer_speed		= CW_KEYER_SPEED_DEFAULT;			// CW 电键速度
+    //配置已加载:ts.cw_sidetone_freq	= CW_SIDETONE_FREQ_DEFAULT;		// CW 侧音与发射偏移频率
+    //配置已加载:ts.cw_paddle_reverse	= 0;					// 手键桨默认不交换
+    //配置已加载:ts.cw_rx_delay		= CW_TX2RX_DELAY_DEFAULT;			// 发->收切换延迟
+    //配置已加载:ts.cw_keyer_weight        = CW_KEYER_WEIGHT_DEFAULT;
 
-    ts.audio_spkr_unmute_delay_count		= VOICE_TX2RX_DELAY_DEFAULT;			// TX->RX delay turnaround
+    ts.audio_spkr_unmute_delay_count		= VOICE_TX2RX_DELAY_DEFAULT;			// 发->收切换延迟
 
     ts.tune_freq		= 0;
 
-    ts.menu_mode		= 0;					// menu mode
-    ts.menu_item		= 0;					// menu item selection
-    ts.menu_var			= 0;					// menu item change variable
-    ts.menu_var_changed	        = 0;				// TRUE if a menu variable was changed and that an EEPROM save should be done
+    ts.menu_mode		= 0;					// 菜单模式
+    ts.menu_item		= 0;					// 菜单项选择
+    ts.menu_var			= 0;					// 菜单项变更变量
+    ts.menu_var_changed	        = 0;				// 为 TRUE 时表示某个菜单变量已更改,需要保存到 EEPROM
 
-    //NO INIT NEEDED? SET BEFORE USE? ts.tx_mic_boost             = MIC_BOOST_DEFAULT;		// no extra gain. electret element assumed
+    //无需初始化?使用前已设置? ts.tx_mic_boost             = MIC_BOOST_DEFAULT;		// 无额外增益,假定为驻极体麦克风
 
-    //CONFIG LOADED:ts.tx_audio_source	= TX_AUDIO_MIC;				// default source is microphone
-    //NO INIT NEEDED, SET BEFORE USE: ts.tx_mic_gain_mult	= MIC_GAIN_DEFAULT;			// actual operating value for microphone gain
+    //配置已加载:ts.tx_audio_source	= TX_AUDIO_MIC;				// 默认音源为麦克风
+    //无需初始化,使用前已设置: ts.tx_mic_gain_mult	= MIC_GAIN_DEFAULT;			// 麦克风增益的实际工作值
 
-    //CONFIG LOADED:ts.tx_gain[TX_AUDIO_MIC]		= MIC_GAIN_DEFAULT;	// default line gain
-    //CONFIG LOADED:ts.tx_gain[TX_AUDIO_LINEIN_L]	= LINE_GAIN_DEFAULT;	// default line gain
-    ts.tx_gain[TX_AUDIO_LINEIN_R]	= LINE_GAIN_DEFAULT;	// default line gain
-    ts.tx_gain[TX_AUDIO_DIG]		= LINE_GAIN_DEFAULT;	// default line gain
-    ts.tx_gain[TX_AUDIO_DIGIQ]		= LINE_GAIN_DEFAULT;	// default line gain
+    //配置已加载:ts.tx_gain[TX_AUDIO_MIC]		= MIC_GAIN_DEFAULT;	// 默认线路增益
+    //配置已加载:ts.tx_gain[TX_AUDIO_LINEIN_L]	= LINE_GAIN_DEFAULT;	// 默认线路增益
+    ts.tx_gain[TX_AUDIO_LINEIN_R]	= LINE_GAIN_DEFAULT;	// 默认线路增益
+    ts.tx_gain[TX_AUDIO_DIG]		= LINE_GAIN_DEFAULT;	// 默认线路增益
+    ts.tx_gain[TX_AUDIO_DIGIQ]		= LINE_GAIN_DEFAULT;	// 默认线路增益
 
-    ts.tune				= false;				// reset tuning flag
+    ts.tune				= false;				// 复位调谐标志
 
-    //NO INIT NEEDED, SET BEFORE USE:ts.tx_power_factor	= 0.50;					// TX power factor
+    //无需初始化,使用前已设置:ts.tx_power_factor	= 0.50;					// 发射功率系数
 
-    //CONFIG LOADED:ts.pa_bias			= PA_BIAS_DEFAULT;		// Use lowest possible voltage as default
-    //CONFIG LOADED:ts.pa_cw_bias		= PA_BIAS_DEFAULT;			// Use lowest possible voltage as default (nonzero sets separate bias for CW mode)
-    //CONFIG LOADED:ts.freq_cal			= 0;				// Initial setting for frequency calibration
-    //CONFIG LOADED:ts.power_level		= PA_LEVEL_DEFAULT;			// See uhsdr_board.h for setting
+    //配置已加载:ts.pa_bias			= PA_BIAS_DEFAULT;		// 默认使用尽可能低的电压
+    //配置已加载:ts.pa_cw_bias		= PA_BIAS_DEFAULT;			// 默认使用尽可能低的电压(非零值为 CW 模式设置单独的偏置)
+    //配置已加载:ts.freq_cal			= 0;				// 频率校准初始设置
+    //配置已加载:ts.power_level		= PA_LEVEL_DEFAULT;			// 设置详见 uhsdr_board.h
 
-    ts.powering_down	= 0;						// TRUE if powering down
+    ts.powering_down	= 0;						// 为 TRUE 时表示正在关机
 
-    //CONFIG LOADED:ts.xverter_mode		= 0;					// TRUE if transverter mode is active (e.g. offset of display)
-    //CONFIG LOADED:ts.xverter_offset	= 0;					// Frequency offset in transverter mode (added to frequency display)
+    //配置已加载:ts.xverter_mode		= 0;					// 为 TRUE 时表示变频模式有效(例如显示频率加偏移)
+    //配置已加载:ts.xverter_offset	= 0;					// 变频模式下的频率偏移量(加到显示频率上)
 
-    // This is NOT reset by the LCD function, but must be enabled/disabled externally
+    // 这不会被 LCD 功能复位,必须由外部启用/禁用
 
-    //CONFIG LOADED:ts.demod_mode_disable			= 0;		// TRUE if a specific mode is to be disabled
+    //配置已加载:ts.demod_mode_disable			= 0;		// 为 TRUE 时表示要禁用某个特定模式
 
-    //CONFIG LOADED:ts.tx_meter_mode	= METER_SWR;
+    //配置已加载:ts.tx_meter_mode	= METER_SWR;
 
-    //CONFIG LOADED:ts.alc_decay		= ALC_DECAY_DEFAULT;			// ALC Decay (release) default value
-    //NO INIT NEEDED, SET BEFORE USE:ts.alc_decay_var	= ALC_DECAY_DEFAULT;			// ALC Decay (release) default value
-    //CONFIG LOADED:ts.alc_tx_postfilt_gain		= ALC_POSTFILT_GAIN_DEFAULT;	// Post-filter added gain default (used for speech processor/ALC)
-    //NO INIT NEEDED, SET BEFORE USEts.alc_tx_postfilt_gain_var	= ALC_POSTFILT_GAIN_DEFAULT;	// Post-filter added gain default (used for speech processor/ALC)
-    //CONFIG LOADED:ts.tx_comp_level	= 0;					// 0=Release Time/Pre-ALC gain manually adjusted, >=1:  Value calculated by this parameter
+    //配置已加载:ts.alc_decay		= ALC_DECAY_DEFAULT;			// ALC 衰减(释放)默认值
+    //无需初始化,使用前已设置:ts.alc_decay_var	= ALC_DECAY_DEFAULT;			// ALC 衰减(释放)默认值
+    //配置已加载:ts.alc_tx_postfilt_gain		= ALC_POSTFILT_GAIN_DEFAULT;	// 滤波后附加增益默认值(用于语音处理/ALC)
+    //无需初始化,使用前已设置ts.alc_tx_postfilt_gain_var	= ALC_POSTFILT_GAIN_DEFAULT;	// 滤波后附加增益默认值(用于语音处理/ALC)
+    //配置已加载:ts.tx_comp_level	= 0;					// 0=手动调节释放时间/ALC 前增益,>=1: 由该参数计算得出
 
-    ts.freq_step_config		= 0;				// disabled both marker line under frequency and swapping of STEP buttons
+    ts.freq_step_config		= 0;				// 同时禁用频率下方的标记线和 STEP 按钮互换功能
 
-    ts.lcd_backlight_brightness = 0;			// = 0 full brightness
-    ts.lcd_backlight_blanking = 0;				// MSB = 1 for auto-off of backlight, lower nybble holds time for auto-off in seconds
-    //CONFIG LOADED:ts.low_power_config = LOW_POWER_THRESHOLD_DEFAULT; // add LOW_POWER_THRESHOLD_OFFSET for voltage value
+    ts.lcd_backlight_brightness = 0;			// = 0 表示最大亮度
+    ts.lcd_backlight_blanking = 0;				// MSB = 1 表示自动关闭背光,低半字节保存自动关闭的秒数
+    //配置已加载:ts.low_power_config = LOW_POWER_THRESHOLD_DEFAULT; // 电压值需加上 LOW_POWER_THRESHOLD_OFFSET
 
-    ts.tune_step		= 0;					// Used for press-and-hold step size changing mode
-    ts.frequency_lock	= 0;					// TRUE if frequency knob is locked
+    ts.tune_step		= 0;					// 用于长按改变步进大小的模式
+    ts.frequency_lock	= 0;					// 为 TRUE 时表示频率旋钮已锁定
 
-    //CONFIG LOADED:ts.tx_disable		= TX_DISABLE_OFF;	    // > 0 if transmitter is to be disabled
-    //CONFIG LOADED:ts.flags1			= 0;					// Used to hold individual status flags, stored in EEPROM location "EEPROM_FLAGS1"
-    //CONFIG LOADED:ts.flags2			= 0;					// Used to hold individual status flags, stored in EEPROM location "EEPROM_FLAGS2"
-    ts.sysclock			= 0;					// This counts up from zero when the unit is powered up at precisely 100 Hz over the long term.  This
+    //配置已加载:ts.tx_disable		= TX_DISABLE_OFF;	    // > 0 时表示禁用发射机
+    //配置已加载:ts.flags1			= 0;					// 用于保存各个独立状态标志,存储在 EEPROM 位置 "EEPROM_FLAGS1"
+    //配置已加载:ts.flags2			= 0;					// 用于保存各个独立状态标志,存储在 EEPROM 位置 "EEPROM_FLAGS2"
+    ts.sysclock			= 0;					// 设备开机后从零开始计数,长期精确为 100 Hz。该计数
 
-    // is NEVER reset and is used for timing certain events.
-    ts.version_number_release	= 0;			// version release - used to detect firmware change
-    ts.version_number_major = 0;				// version build - used to detect firmware change
-    //CONFIG LOADED:ts.cw_offset_mode	= CW_OFFSET_USB_RX;		// CW offset mode (USB, LSB, etc.)
-    ts.cw_lsb			= false;				// Flag that indicates CW operates in LSB mode when TRUE
-    //CONFIG LOADED:ts.iq_freq_mode		= FREQ_IQ_CONV_MODE_DEFAULT;					// used to set/configure the I/Q frequency/conversion mode
-    //CONFIG LOADED:ts.lsb_usb_auto_select	= 0;				// holds setting of LSB/USB auto-select above/below 10 MHz
-    ts.last_tuning		= 0;					// this is a timer used to hold off updates of the spectrum scope when an SPI LCD display interface is used
-    ts.lcd_blanking_time = 0;					// this holds the system time after which the LCD is blanked - if blanking is enabled
-    ts.lcd_blanking_flag = 0;					// if TRUE, the LCD is blanked completely (e.g. backlight is off)
-    ts.xvtr_adjust_flag = 0;					// set TRUE if transverter offset adjustment is in process
-    //CONFIG LOADED:ts.vfo_mem_mode = 0;						// this is used to record the VFO/memory mode (0 = VFO "A" = backwards compatibility)
-    //CONFIG LOADED:ts.voltmeter_calibrate	= POWER_VOLTMETER_CALIBRATE_DEFAULT;	// Voltmeter calibration constant
+    // 永远不会复位,用于某些事件的计时。
+    ts.version_number_release	= 0;			// 版本号发布位 - 用于检测固件变更
+    ts.version_number_major = 0;				// 版本号构建位 - 用于检测固件变更
+    //配置已加载:ts.cw_offset_mode	= CW_OFFSET_USB_RX;		// CW 偏移模式(USB、LSB 等)
+    ts.cw_lsb			= false;				// 为 TRUE 时表示 CW 工作在 LSB 模式的标志
+    //配置已加载:ts.iq_freq_mode		= FREQ_IQ_CONV_MODE_DEFAULT;					// 用于设置/配置 I/Q 频率/变频模式
+    //配置已加载:ts.lsb_usb_auto_select	= 0;				// 保存以 10 MHz 为界自动选择 LSB/USB 的设置
+    ts.last_tuning		= 0;					// 当使用 SPI LCD 显示接口时,该计时器用于暂停频谱示波器更新
+    ts.lcd_blanking_time = 0;					// 保存到达该时间后 LCD 熄屏(如果启用了熄屏功能)的系统时间
+    ts.lcd_blanking_flag = 0;					// 为 TRUE 时,LCD 完全熄屏(例如背光关闭)
+    ts.xvtr_adjust_flag = 0;					// 正在调整变频偏移量时置为 TRUE
+    //配置已加载:ts.vfo_mem_mode = 0;						// 用于记录 VFO/存储模式(0 = VFO "A" = 向后兼容)
+    //配置已加载:ts.voltmeter_calibrate	= POWER_VOLTMETER_CALIBRATE_DEFAULT;	// 电压表校准常数
 
-    // spectrum general settings
-    //CONFIG LOADED:ts.spectrum_filter      = SPECTRUM_FILTER_DEFAULT;  // default filter strength for spectrum scope
-    //CONFIG LOADED:ts.spectrum_centre_line_colour = SPEC_COLOUR_GRID_DEFAULT;      // color of center line of scope grid
-    //CONFIG LOADED:ts.spectrum_freqscale_colour    = SPEC_COLOUR_SCALE_DEFAULT;        // default colour for the spectrum scope frequency scale at the bottom
-    //CONFIG LOADED:ts.spectrum_db_scale = DB_DIV_10;               // default to 10dB/division
-    //CONFIG LOADED:ts.spectrum_size    = SPECTRUM_SIZE_DEFAULT;        // adjustment for waterfall size
-    //CONFIG LOADED:ts.spectrum_agc_rate   = SPECTRUM_SCOPE_AGC_DEFAULT;       // load default spectrum scope AGC rate
+    // 频谱通用设置
+    //配置已加载:ts.spectrum_filter      = SPECTRUM_FILTER_DEFAULT;  // 频谱示波器默认滤波强度
+    //配置已加载:ts.spectrum_centre_line_colour = SPEC_COLOUR_GRID_DEFAULT;      // 示波器网格中心线的颜色
+    //配置已加载:ts.spectrum_freqscale_colour    = SPEC_COLOUR_SCALE_DEFAULT;        // 频谱示波器底部频率刻度的默认颜色
+    //配置已加载:ts.spectrum_db_scale = DB_DIV_10;               // 默认为 10dB/格
+    //配置已加载:ts.spectrum_size    = SPECTRUM_SIZE_DEFAULT;        // 瀑布图大小的调整
+    //配置已加载:ts.spectrum_agc_rate   = SPECTRUM_SCOPE_AGC_DEFAULT;       // 加载频谱示波器 AGC 速率的默认值
 
-    // scope ui settings
-    //CONFIG LOADED:ts.scope_trace_colour   = SPEC_COLOUR_TRACE_DEFAULT;        // default colour for the spectrum scope trace
-    //CONFIG LOADED:ts.scope_grid_colour    = SPEC_COLOUR_GRID_DEFAULT;     // default colour for the spectrum scope grid
-    //CONFIG LOADED:ts.scope_speed      = SPECTRUM_SCOPE_SPEED_DEFAULT;     // default rate of spectrum scope update
-    ts.scope_scheduler = 0;             // timer for scheduling the next update of the spectrum update
+    // 示波器界面设置
+    //配置已加载:ts.scope_trace_colour   = SPEC_COLOUR_TRACE_DEFAULT;        // 频谱示波器迹线的默认颜色
+    //配置已加载:ts.scope_grid_colour    = SPEC_COLOUR_GRID_DEFAULT;     // 频谱示波器网格的默认颜色
+    //配置已加载:ts.scope_speed      = SPECTRUM_SCOPE_SPEED_DEFAULT;     // 频谱示波器更新的默认速率
+    ts.scope_scheduler = 0;             // 用于调度下次频谱更新的计时器
 
-    //CONFIG LOADED:ts.waterfall.speed  = WATERFALL_SPEED_DEFAULT;      // default speed of update of the waterfall
-    //CONFIG LOADED:ts.waterfall.color_scheme = WATERFALL_COLOR_DEFAULT;		// color scheme for waterfall display
-    //CONFIG LOADED:ts.waterfall.vert_step_size = WATERFALL_STEP_SIZE_DEFAULT;	// step size in waterfall display
-    //CONFIG LOADED:ts.waterfall.contrast = WATERFALL_CONTRAST_DEFAULT;		// contrast setting for waterfall display
+    //配置已加载:ts.waterfall.speed  = WATERFALL_SPEED_DEFAULT;      // 瀑布图更新的默认速度
+    //配置已加载:ts.waterfall.color_scheme = WATERFALL_COLOR_DEFAULT;		// 瀑布图显示的配色方案
+    //配置已加载:ts.waterfall.vert_step_size = WATERFALL_STEP_SIZE_DEFAULT;	// 瀑布图显示的步进大小
+    //配置已加载:ts.waterfall.contrast = WATERFALL_CONTRAST_DEFAULT;		// 瀑布图显示的对比度设置
     ts.waterfall.scheduler=0;
 
-//    ts.fft_window_type = FFT_WINDOW_DEFAULT;			// FFT Windowing type
-    ts.dvmode = false;							        // disable "DV" mode RX/TX functions by default
+//    ts.fft_window_type = FFT_WINDOW_DEFAULT;			// FFT 窗函数类型
+    ts.dvmode = false;							        // 默认禁用 "DV" 模式的收/发功能
 
-    ts.txrx_switch_audio_muting_timing = 0;					// timing value used for muting TX audio when keying PTT to suppress "click" or "thump"
-    ts.audio_dac_muting_timer = 0;					// timer used for muting TX audio when keying PTT to suppress "click" or "thump"
-    ts.audio_dac_muting_flag = 0;					// when TRUE, audio is to be muted after PTT/keyup
+    ts.txrx_switch_audio_muting_timing = 0;					// 按下 PTT 时用于静音发射音频的计时值,用于抑制 "咔嗒" 声或 "噗" 声
+    ts.audio_dac_muting_timer = 0;					// 按下 PTT 时用于静音发射音频的计时器,用于抑制 "咔嗒" 声或 "噗" 声
+    ts.audio_dac_muting_flag = 0;					// 为 TRUE 时,PTT/抬键后音频将被静音
 
-    //CONFIG LOADED:ts.filter_disp_colour = FILTER_DISP_COLOUR_DEFAULT;
-    ts.vfo_mem_flag = 0;						// when TRUE, memory mode is enabled
-    ts.mem_disp = 0;						// when TRUE, memory display is enabled
-    //CONFIG LOADED:ts.fm_subaudible_tone_gen_select = 0;				// lookup ("tone number") used to index the table generation (0 corresponds to "tone disabled")
-    //CONFIG LOADED:ts.fm_tone_burst_mode = 0;					// this is the setting for the tone burst generator
-    ts.fm_tone_burst_timing = 0;					// used to time the duration of the tone burst
-    //CONFIG LOADED:ts.fm_sql_threshold = FM_SQUELCH_DEFAULT;			// squelch threshold
-    //CONFIG LOADED:ts.fm_subaudible_tone_det_select = 0;				// lookup ("tone number") used to index the table for tone detection (0 corresponds to "tone disabled")
+    //配置已加载:ts.filter_disp_colour = FILTER_DISP_COLOUR_DEFAULT;
+    ts.vfo_mem_flag = 0;						// 为 TRUE 时,存储模式启用
+    ts.mem_disp = 0;						// 为 TRUE 时,存储显示启用
+    //配置已加载:ts.fm_subaudible_tone_gen_select = 0;				// 用于索引亚音音频生成表的查找表("音番号")(0 对应 "禁用亚音")
+    //配置已加载:ts.fm_tone_burst_mode = 0;					// 这是亚音突发(tone burst)信号发生器的设置
+    ts.fm_tone_burst_timing = 0;					// 用于对亚音突发信号持续时间计时
+    //配置已加载:ts.fm_sql_threshold = FM_SQUELCH_DEFAULT;			// 静噪门限
+    //配置已加载:ts.fm_subaudible_tone_det_select = 0;				// 用于索引亚音检测表的查找表("音番号")(0 对应 "禁用亚音")
 
-    ts.ser_eeprom_type = 0;						// serial eeprom not present
-    ts.configstore_in_use = CONFIGSTORE_IN_USE_FLASH;					// serial eeprom not in use
+    ts.ser_eeprom_type = 0;						// 串行 EEPROM 不存在
+    ts.configstore_in_use = CONFIGSTORE_IN_USE_FLASH;					// 串行 EEPROM 未使用
 
     ts.tp = &mchf_touchscreen;
     ts.display = &mchf_display;
 
-    ts.show_debug_info = false;					// dont show coordinates on LCD
-    //CONFIG LOADED:ts.tune_power_level = 0;					// Tune with FULL POWER
-    //CONFIG LOADED:ts.xlat = 0;							// 0 = report base frequency, 1 = report xlat-frequency;
-    ts.audio_int_counter = 0;					// test DL2FW
-    ts.cat_band_index =255;						// no CAT command arrived
+    ts.show_debug_info = false;					// 不在 LCD 上显示坐标
+    //配置已加载:ts.tune_power_level = 0;					// 以全功率调谐
+    //配置已加载:ts.xlat = 0;							// 0 = 上报基准频率,1 = 上报 xlat 频率;
+    ts.audio_int_counter = 0;					// 测试 DL2FW
+    ts.cat_band_index =255;						// 尚未收到 CAT 命令
 
 
-    ts.s_meter = 1;                         // S-Meter configuration, 0 = old school, 1 = dBm-based, 2=dBm/Hz-based
-    //CONFIG LOADED:ts.display_dbm = 0;                     // style of dBm display, 0=OFF, 1= dbm, 2= dbm/Hz
-    //    ts.dBm_count = 0;                     // timer start
-    //CONFIG LOADED:ts.tx_filter = 0;                       // which TX filter has been chosen by the user
-    //CONFIG LOADED: ts.iq_auto_correction = 1;              // disable/enable automatic IQ correction
+    ts.s_meter = 1;                         // S 表配置,0 = 传统方式,1 = 基于 dBm,2 = 基于 dBm/Hz
+    //配置已加载:ts.display_dbm = 0;                     // dBm 显示样式,0=关闭,1= dBm,2= dBm/Hz
+    //    ts.dBm_count = 0;                     // 计时器启动
+    //配置已加载:ts.tx_filter = 0;                       // 用户选择的发射滤波器
+    //配置已加载: ts.iq_auto_correction = 1;              // 禁用/启用 IQ 自动校正
 
     ts.twinpeaks_tested = TWINPEAKS_WAIT;
 
-    //CONFIG LOADED:ts.dbm_constant = 0;
+    //配置已加载:ts.dbm_constant = 0;
 
     ts.i2c_speed[I2C_BUS_1] = I2C1_SPEED_DEFAULT; // Si570, MCP9801
     ts.i2c_speed[I2C_BUS_2] = I2C2_SPEED_DEFAULT; // Codec, EEPROM
@@ -312,13 +318,13 @@ void TransceiverStateInit(void)
     ts.buffered_tx = false;
     ts.cw_text_entry = false;
 
-    ts.debug_si5351a_pllreset = 2;		//start with "reset on IQ Divider"
+    ts.debug_si5351a_pllreset = 2;		//以 "IQ 分频器复位" 方式启动
 
-    ts.vswr_protection_threshold = 1; // OFF
+    ts.vswr_protection_threshold = 1; // 关闭
 
-    //CONFIG LOADED:ts.expflags1 = 0; // Used to hold flags for options in Debug/Expert menu, stored in EEPROM location "EEPROM_EXPFLAGS1"
+    //配置已加载:ts.expflags1 = 0; // 用于保存调试/专家菜单中选项的标志,存储在 EEPROM 位置 "EEPROM_EXPFLAGS1"
 
-    ts.band_effective = NULL; // this is an invalid band number, which will trigger a redisplay of the band name and the effective power
+    ts.band_effective = NULL; // 这是一个无效的波段编号,会触发波段名称和实际功率的重新显示
 }
 
 // #include "Trace.h"
@@ -341,14 +347,19 @@ void timeTest()
     }
 }
 #endif
-// Power on
+// 开机
+
+/**
+ * @brief mcHF 收发信机主函数
+ *
+ * 完成全部硬件与软件初始化,随后进入收发信机主循环。
+ *
+ * @return 正常情况下不会返回;异常退出时返回 0
+ */
 int mchfMain(void)
 {
 
-    ///trace_puts("Hello mcHF World!");
-    // trace_printf(" %u\n", 1u);
-
-    // Set default transceiver state
+    // 设置收发信机默认状态
     TransceiverStateInit();
 
      Board_RamSizeDetection();
@@ -357,14 +368,16 @@ int mchfMain(void)
     test_call_cpp();
 #endif
 
-    // HW init
+
+
+    // 硬件初始化
     Board_InitMinimal();
-    // Show logo & HW Info
+    // 显示 Logo 和硬件信息
     UiDriver_StartUpScreenInit();
 
     if (ts.display != DISPLAY_NONE)
     {
-        // TODO: Better indication of non-detected display
+        // TODO: 对未检测到的显示屏给出更好的提示
         Board_GreenLed(LED_STATE_ON);
     }
 
@@ -372,9 +385,9 @@ int mchfMain(void)
 
     ConfigStorage_Init();
 
-    // init mchf_touchscreen to see if it is present
-    // we don't care about the screen being reverse or not
-    // here, so we simply set reverse to false
+    // 初始化 mchf_touchscreen 以检测其是否存在
+    // 这里我们不关心屏幕是否反转,
+    // 所以简单地把 reverse 设为 false
     UiLcdHy28_TouchscreenInit(0);
 
 
@@ -384,9 +397,9 @@ int mchfMain(void)
 
 
 #ifdef STM32F4
-    // we now re-init the I2C buses with the configured speed settings. Loading the EEPROM always uses the default speed!
-    // we can do this only on the STM32F4 as we are not able to change
-    // the speed on the STM32F7/H7 easily via HAL in a portable way
+    // 现在我们用配置的速度设置重新初始化 I2C 总线。加载 EEPROM 时始终使用默认速度!
+    // 我们只能在 STM32F4 上这样做,因为我们无法
+    // 通过 HAL 以可移植的方式方便地修改 STM32F7/H7 的速度
     UhsdrHw_I2C_ChangeSpeed(&hi2c1);
     UhsdrHw_I2C_ChangeSpeed(&hi2c2);
 #endif
@@ -397,10 +410,10 @@ int mchfMain(void)
     hmc1023_init();
 #endif
 
-    // Audio Software Init
+    // 音频软件初始化
     AudioDriver_Init();
 
-    // Audio Driver Hardware Init
+    // 音频驱动硬件初始化
     ts.codec_present = Codec_Reset(ts.samp_rate) == HAL_OK;
 
     UiDriver_StartupScreen_LogIfProblem(ts.codec_present == false,
@@ -416,35 +429,35 @@ int mchfMain(void)
     AudioFilter_SetDefaultMemories();
 
 
-    ts.rx_gain[RX_AUDIO_SPKR].value_old = 0;		// Force update of volume control
+    ts.rx_gain[RX_AUDIO_SPKR].value_old = 0;		// 强制更新音量控制
 
 #ifdef USE_FREEDV
     FreeDV_Init();
-    // we now try to place a marker after last dynamically
-    // allocated memory
+    // 现在我们尝试在最后一块动态
+    // 分配的内存之后放置一个标记
     Canary_Create();
 #endif
 
     UiDriver_StartUpScreenFinish();
 
-    // We initialize the requested demodulation mode
-    // and update the screen accordingly
+    // 初始化所请求的解调模式
+    // 并相应地更新屏幕显示
     UiDriver_SetDemodMode(ts.dmod_mode);
 
-    // Finally, start DMA transfers to get everything going
+    // 最后,启动 DMA 传输让一切运转起来
     UhsdrHwI2s_Codec_StartDMA();
 
 
-    // now enable paddles/ptt, i.e. external input
+    // 现在启用手键桨/PTT,即外部输入
     ts.paddles_active = true;
 
     Board_RedLed(LED_STATE_OFF);
 
 
-    // Transceiver main loop
+    // 收发信机主循环
     for(;;)
     {
-        // UI events processing
+        // 用户界面事件处理
         UiDriver_TaskHandler_MainTasks();
     }
     return 0;

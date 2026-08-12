@@ -4,13 +4,14 @@
   AUTHOR......: Tomas Härdin & David Rowe
   DATE CREATED: 3 March 2013
 
-  To test:
+  Golay (23,12) forward-error-correction codec implementation.
+
+  Test:
 
      src$ gcc golay23.c -o golay23 -Wall -O3 -DGOLAY23_UNITTEST                   && ./golay23
      src$ gcc golay23.c -o golay23 -Wall -O3 -DGOLAY23_UNITTEST -DRUN_TIME_TABLES && ./golay23
-     src$ gcc golay23.c -o golay23 -Wall -O3 -DGOLAY23_UNITTEST -DNO_TABLES       && ./golay23
 
-  To generate tables:
+  Generate lookup tables:
      src$ gcc golay23.c -o golay23 -Wall -O3 -DGOLAY23_MAKETABLES                 && ./golay23
 
 \*---------------------------------------------------------------------------*/
@@ -18,18 +19,16 @@
 /*
   Copyright (C) 2016 Tomas Härdin & David Rowe
 
-  All rights reserved.
+  版权所有。
 
-  This program is free software; you can redistribute it and/or modify
-  it under the terms of the GNU Lesser General Public License version 2.1, as
-  published by the Free Software Foundation.  This program is
-  distributed in the hope that it will be useful, but WITHOUT ANY
-  WARRANTY; without even the implied warranty of MERCHANTABILITY or
-  FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public
-  License for more details.
+  本程序是自由软件；您可以根据自由软件基金会发布的
+  GNU 宽通用公共许可证 2.1 版的条款重新分发和/或修改它。
+  本程序的发布是希望它有用，但不提供任何担保；
+  甚至没有对适销性或特定用途适用性的默示担保。
+  有关更多详细信息，请参阅 GNU 通用公共许可证。
 
-  You should have received a copy of the GNU Lesser General Public License
-  along with this program; if not,see <http://www.gnu.org/licenses/>.
+  您应已随本程序收到 GNU 宽通用公共许可证的副本；
+  如果没有，请参见 <http://www.gnu.org/licenses/>。
 */
 
 #include <assert.h>
@@ -44,17 +43,23 @@ int static encoding_table[4096];
 int static decoding_table[2048];
 static int inited = 0;
 #else
-//default is to use precomputed tables
+// Use precomputed lookup tables by default
 #include "golayenctable.h"
 #include "golaydectable.h"
 #endif
 #endif
 
-//since we want to avoid bit-reversing inside syndrome() we bit-reverse the polynomial instead
-#define GOLAY_POLYNOMIAL    0xC75   //AE3 reversed
+// syndrome() avoids bit reversal by using the bit-reversed generator polynomial
+#define GOLAY_POLYNOMIAL    0xC75   // bit-reversed result of AE3
 
+/**
+ * @brief 计算 Golay (23,12) 码字的伴随式（校验子）
+ *
+ * @param c 待计算的 23 位码字
+ * @return int 11 位伴随式结果
+ */
 int golay23_syndrome(int c) {
-    //could probably be done slightly smarter, but works
+    // This could perhaps be implemented more elegantly, but the current implementation works.
     int x;
     for (x = 11; x >= 0; x--) {
         if (c & ((1<<11) << x)) {
@@ -70,6 +75,12 @@ int golay23_syndrome(int c) {
 #include <intrin.h>
 #define popcount __popcnt
 #else
+/**
+ * @brief 统计无符号整数中置位比特的个数（人口计数）
+ *
+ * @param c 待统计的无符号整数
+ * @return int 置位比特的数量
+ */
 static int popcount(unsigned int c) {
     int ret = 0;
     while (c) {
@@ -83,6 +94,12 @@ static int popcount(unsigned int c) {
 #endif
 
 #if defined(NO_TABLES) || defined(RUN_TIME_TABLES)
+/**
+ * @brief 不使用查找表的 Golay (23,12) 编码
+ *
+ * @param c 12 位输入数据
+ * @return int 23 位编码后的码字
+ */
 static int golay23_encode_no_tables(int c) {
     c <<= 11;
     return golay23_syndrome(c) | c;
@@ -90,12 +107,25 @@ static int golay23_encode_no_tables(int c) {
 #endif
 
 #ifdef NO_TABLES
+/**
+ * @brief 将 23 位码字循环左移 x 位
+ *
+ * @param c 待移位的 23 位码字
+ * @param x 左移位数
+ * @return int 循环移位后的结果
+ */
 static int unrotate(unsigned int c, int x) {
     return ((c << x) & 0x7FFFFF) | (c >> (23 - x));
 }
 
+/**
+ * @brief 不使用查找表的 Golay (23,12) 解码（纠错）
+ *
+ * @param c 接收到的 23 位码字
+ * @return int 纠错后的 12 位数据（左移 11 位存储于低 12 位之上，调用方需右移 11 位）
+ */
 static int golay23_decode_no_tables(int c) {
-    //TODO: optimize?
+    //TODO: 优化？
     int x;
     c = unrotate(c, 12);
 
@@ -116,16 +146,23 @@ static int golay23_decode_no_tables(int c) {
             }
         }
 
-        //rotate
+        //循环移位
         c = (c >> 1) | ((c & 1) << 22);
     }
 
-    //shouldn't reach here..
+    //不应执行到这里..
     assert("Something is wrong with golay23_decode_no_tables()..");
     return c & 0xFFF;
 }
 #endif
 
+/**
+ * @brief 初始化 Golay (23,12) 编解码器
+ *
+ * 在 RUN_TIME_TABLES 模式下于运行时生成编码表和译码表。
+ *
+ * @return void
+ */
 void golay23_init(void) {
 #ifdef RUN_TIME_TABLES
     int x, y, z;
@@ -135,19 +172,19 @@ void golay23_init(void) {
     }
 
     decoding_table[0] = 0;
-    //1-bit errors
+    //1 比特错误
     for (x = 0; x < 23; x++) {
         int d = 1<<x;
         decoding_table[golay23_syndrome(d)] = d;
     }
-    //2-bit errors
+    //2 比特错误
     for (x = 0; x < 22; x++) {
         for (y = x+1; y < 23; y++) {
             int d = (1<<x) | (1<<y);
             decoding_table[golay23_syndrome(d)] = d;
         }
     }
-    //3-bit errors
+    //3 比特错误
     for (x = 0; x < 21; x++) {
         for (y = x+1; y < 22; y++) {
             for (z = y+1; z < 23; z++) {
@@ -159,6 +196,12 @@ void golay23_init(void) {
 #endif
 }
 
+/**
+ * @brief Golay (23,12) 编码
+ *
+ * @param c 12 位输入数据（0x000-0xFFF）
+ * @return int 23 位编码后的码字
+ */
 int  golay23_encode(int c) {
     assert(c >= 0 && c <= 0xFFF);
 #ifdef RUN_TIME_TABLES
@@ -172,6 +215,12 @@ int  golay23_encode(int c) {
 #endif
 }
 
+/**
+ * @brief Golay (23,12) 解码并纠错
+ *
+ * @param c 接收到的 23 位码字
+ * @return int 纠错后的结果；消息位在返回值中左移了 11 位（需右移 11 位得到原始数据）
+ */
 int  golay23_decode(int c) {
     assert(c >= 0 && c <= 0x7FFFFF);
 #ifdef RUN_TIME_TABLES
@@ -179,28 +228,40 @@ int  golay23_decode(int c) {
 #endif
 
 #ifdef NO_TABLES
-    //duplicate old golay23_decode()'s shift
+    //复现旧版 golay23_decode() 的移位行为
     return unrotate(golay23_decode_no_tables(c), 11);
 #else
-    //message is shifted 11 places left in the return value
+    //返回值中的消息位被左移了 11 位
     return c ^ decoding_table[golay23_syndrome(c)];
 #endif
 }
 
+/**
+ * @brief 统计接收码字与纠错后码字之间的比特错误数
+ *
+ * @param recd_codeword 接收到的码字
+ * @param corrected_codeword 纠错后的码字
+ * @return int 两个码字之间不同的比特数
+ */
 int  golay23_count_errors(int recd_codeword, int corrected_codeword) {
     return popcount(recd_codeword ^ corrected_codeword);
 }
 
 /**
- * Table generation and testing code below
+ * 以下为查找表生成与测试代码
  */
 
 #ifdef GOLAY23_MAKETABLES
 #include <stdio.h>
 
+/**
+ * @brief 查找表生成程序入口：生成并输出编码表和译码头文件
+ *
+ * @return int 程序退出状态
+ */
 int main() {
     int x;
-    //generate and dump
+    //生成并转储查找表
     golay23_init();
 
     FILE *enc = fopen("golayenctable.h", "w");
@@ -233,16 +294,21 @@ const int static decoding_table[]={\n");
 #include <stdlib.h>
 #include <memory.h>
 
+/**
+ * @brief 单元测试程序入口：穷举验证编解码器对所有码字的纠错能力
+ *
+ * @return int 程序退出状态
+ */
 int main() {
     int c;
 
     golay23_init();
 
-    //keep track of whether every single codeword has been checked
+    //记录每一个码字是否都已被验证
     char *checkmask = malloc(1<<23);
     memset(checkmask, 0, 1<<23);
 
-    //step through all possible messages
+    //遍历所有可能的消息
     for (c = 0; c < (1<<12); c++) {
         int g23 = golay23_encode(c);
         int x,y,z;
@@ -256,7 +322,7 @@ int main() {
             exit(1);
         }
 
-        //test the code by flipping every combination of one, two and three bits
+        //通过翻转一个、两个和三个比特的所有组合来测试该编码
         for (x = 0; x < 23; x++) {
             int flipped = g23 ^ (1<<x);
             checkmask[flipped] = 1;
@@ -296,7 +362,7 @@ int main() {
         }
     }
 
-    //did we check every codeword?
+    //是否已检查每一个码字？
     for (c = 0; c < (1<<23); c++) {
         if (checkmask[c] != 1) {
             printf("%06x unchecked!\n", c);

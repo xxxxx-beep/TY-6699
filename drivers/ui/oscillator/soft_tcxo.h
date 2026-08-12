@@ -2,39 +2,38 @@
 /************************************************************************************
  **                                                                                 **
  **                                        UHSDR                                    **
- **               a powerful firmware for STM32 based SDR transceivers              **
+ **               一款功能强大的、面向基于 STM32 的 SDR 收发信机的固件              **
  **                                                                                 **
  **---------------------------------------------------------------------------------**
  **                                                                                 **
- **  File name:                                                                     **
- **  Description:                                                                   **
- **  Last Modified:                                                                 **
- **  Licence:		GNU GPLv3                                                      **
+ **  文件名:                                                                        **
+ **  描述:                                                                          **
+ **  最后修改时间:                                                                  **
+ **  许可证:		GNU GPLv3                                                       **
  ************************************************************************************/
 
 //
-// SI570 frequency shift table
-//       0-100 degrees C range
-//       shots from 20m band (56Mhz)
+// Si570 频率偏移表
+//       0-100 摄氏度范围
+//       数据来源于 20m 波段（56MHz）
 //
-// This frequency compensation table referenced to 14.000 MHz by KA7OEI, 10/14 using
-// a GPS reference in a temperature-controlled environment, extrapolated below 17C and above
-// 70C.
+// 该频率补偿表由 KA7OEI 于 2014 年 10 月使用 GPS 参考源
+// 在温控环境中以 14.000 MHz 为参考测得，17°C 以下和 70°C 以上
+// 为外推值。
 //
-// Temperature normalized to 43C, a temperature achieved very soon after power-up
-// with both the Si570 and the temperature sensor thermally bonded.
+// 温度以 43°C 为基准归一化，这是 Si570 与温度传感器热耦合后
+// 上电不久即可达到的温度。
 //
-// Note:  The exact frequency/temperature dependencies will likely vary from unit to unit
-// for each Si570, but the values below appear to approximately follow typical AT-cut
-// temperature-frequency curves.
+// 注意：每颗 Si570 的精确频率/温度特性可能因器件而异，
+// 但以下数值大致符合典型 AT 切晶体的温度-频率曲线。
 //
 #include "uhsdr_types.h"
 
-// LO temperature compensation
+// 本机振荡器温度补偿
 typedef struct LoTcxo
 {
-    // Current compensation value
-    // loaded to LO
+    // 当前补偿值
+    // 加载到本机振荡器
     int32_t comp;
     int32_t temp;
 
@@ -43,8 +42,12 @@ typedef struct LoTcxo
 
 
 // ------------------------------------------------
-// LO Tcxo
+// 本机振荡器 TCXO
 extern LoTcxo lo;
 
+/** @brief 处理本机振荡器温度漂移：读取外部温度传感器并计算补偿值
+ *  @return 若成功读取温度值并更新补偿则返回 true
+ */
 bool SoftTcxo_HandleLoTemperatureDrift(void);
+/** @brief 初始化软件 TCXO 子系统：复位状态变量，探测外部温度传感器 */
 void SoftTcxo_Init(void);

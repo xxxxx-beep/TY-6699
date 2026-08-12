@@ -7,28 +7,28 @@
  **  Licence:        GNU GPLv3, see LICENSE.md                                                      **
  ************************************************************************************/
 
-// Common
+// 公共部分
 #include "psk.h"
 #include <math.h>
 #include <stdlib.h>
 #include "softdds.h"
 #include "uhsdr_digi_buffer.h"
-#include "ui_driver.h" // only necessary because of UiDriver_TextMsgPutChar
-#include "radio_management.h" // only necessary because of RadioManagement_Request_TxOff
+#include "ui_driver.h" // 仅因 UiDriver_TextMsgPutChar 而需要
+#include "radio_management.h" // 仅因 RadioManagement_Request_TxOff 而需要
 
 
-// RX,TX common constants
-#define PSK_SAMPLE_RATE 12000 // TODO This should come from elsewhere, to be fixed
+// RX、TX 公共常量
+#define PSK_SAMPLE_RATE 12000 // TODO 此值应来自其他位置，待修正
 
-// RX constants
+// RX 常量
 #define PSK_BND_FLT_LEN 5
 #define PSK_BUF_LEN (PSK_SAMPLE_RATE / PSK_OFFSET)
-// this must be an integer result without remainder and must be a multiple of 4
+// 此结果必须为无余数的整数，且必须是 4 的倍数
 
-#define PSK_SHIFT_DIFF (1.0 * PSK_OFFSET / PSK_SAMPLE_RATE) // phase change between two samples of PSK_OFFSET Hz
+#define PSK_SHIFT_DIFF (1.0 * PSK_OFFSET / PSK_SAMPLE_RATE) // PSK_OFFSET Hz 下两个采样点之间的相位变化
 
-// TX constants
-#define SAMPLE_MAX 32766 // max amplitude of generated samples
+// TX 常量
+#define SAMPLE_MAX 32766 // 生成采样的最大幅度
 
 
 typedef struct
@@ -55,9 +55,9 @@ typedef struct
     float32_t rx_scmix[PSK_BUF_LEN];
     int32_t rx_idx;
     int8_t rx_last_bit;
-    float32_t rx_err; // could be of interest for tuning
+    float32_t rx_err; // 可用于调谐
     float32_t rx_last_symbol;
-    int16_t rx_symbol_len; // how many buffers fit into one bit
+    int16_t rx_symbol_len; // 一个比特包含多少个缓冲区
     int16_t rx_symbol_idx;
     // float32_t rx_symbol_buf[PSK_MAX_SYMBOL_BUF];
     uint32_t rx_word;
@@ -67,7 +67,7 @@ typedef struct
 } PskState_Internal_t;
 
 
-// table courtesy of fldigi pskvaricode.cxx
+// 表格来自 fldigi pskvaricode.cxx
 static const uint16_t psk_varicode[] = {
     0b1010101011,       /*   0 - <NUL>  */
     0b1011011011,       /*   1 - <SOH>  */
@@ -394,6 +394,8 @@ static void PskBufAdd(int len, float32_t buf[], float32_t v)
 }
 #endif
 
+/** 对一个采样应用 IIR 带通滤波器。 */
+
 static float32_t Psk_IirNext(const float32_t bpf_b[], const float32_t bpf_a[], float32_t x[], float32_t y[], int idx, int taps)
 {
 	float32_t resp = 0;
@@ -428,17 +430,21 @@ psk_ctrl_t psk_ctrl_config =
 
 PskState_Internal_t  psk_state;
 
+/** 重置 BPSK 符号解码窗口。 */
+
 static void Bpsk_ResetWin() {
-    // little trick, we just reset the acc
-    // which brings us back to the first sample
+    // 小技巧：只需重置累加器
+    // 这会使我们回到第一个采样点
 	psk_bit_dds.acc = 0;
 }
 
+/** 准备 PSK 调制器进行发送。 */
 void Psk_Modulator_PrepareTx()
 {
 	Psk_Modulator_SetState(PSK_MOD_PREAMBLE);
 }
 
+/** 初始化 BPSK 解调器。 */
 void Bpsk_Demodulator_Init()
 {
 	psk_state.rx_phase = 0;
@@ -472,6 +478,7 @@ void Bpsk_Demodulator_Init()
 }
 
 
+/** 初始化 PSK 调制解调器。 */
 void Psk_Modem_Init(uint32_t output_sample_rate)
 {
 
@@ -479,8 +486,7 @@ void Psk_Modem_Init(uint32_t output_sample_rate)
 
 	softdds_setFreqDDS(&psk_dds,    PSK_OFFSET, output_sample_rate, true);
 	softdds_setFreqDDS(&psk_rx_dds, PSK_OFFSET, PSK_SAMPLE_RATE,    true);
-    // we use a sine wave with a frequency of half of the bit rate
-    // as envelope generator
+    // 使用比特率一半的频率生成正弦波作为包络发生器
     softdds_setFreqDDS(&psk_bit_dds, (float32_t)psk_speeds[psk_ctrl_config.speed_idx].value / 2.0, output_sample_rate, false);
 
 	psk_state.tx_bit_len = lround(output_sample_rate / psk_speeds[psk_ctrl_config.speed_idx].value * 2); // 480000 / 31.25 * 2 = 3072
@@ -489,6 +495,8 @@ void Psk_Modem_Init(uint32_t output_sample_rate)
 	Bpsk_Demodulator_Init();
 }
 
+
+/** 将 PSK 可变长度编码字解码为字符。 */
 
 static char Bpsk_DecodeVaricode(uint16_t code)
 {
@@ -503,31 +511,30 @@ static char Bpsk_DecodeVaricode(uint16_t code)
 	return result;
 }
 
+/** 查找字符对应的可变长度编码字。 */
+
 static uint16_t Bpsk_FindCharReversed(uint8_t c)
 {
     uint16_t retval = 0;
 
     uint16_t code = psk_varicode[c];
 
-    // bit reverse the code bit pattern, we need MSB of code to be LSB for shifting
+    // 反转编码的比特模式；移位时需要将编码的 MSB 作为 LSB
     while(code > 0)
     {
-        retval |= code & 0x1; // mask and transfer LSB
-        retval <<= 1; // left shift
-        code >>= 1; // right shift, next bit gets active
+        retval |= code & 0x1; // 遮罩并传递 LSB
+        retval <<= 1; // 左移
+        code >>= 1; // 右移，下一个比特生效
     }
 
     return retval;
 }
 
 /**
+ * 根据一个完整载波正弦波的采样，每个比特长度采样一次相位。
+ * 因此没有使用多个采样点。丢弃了许多相位差符号，增加采样点或许能提高鲁棒性。
  *
- * Basically samples the phase every bit length based on a sample which is one full sine wave
- * of the carrier frequency. So it is not using multiple sampling points or anything.
- * We throw away a lot of phase differences symbols
- * using more of these should make the code more robust, shouldn't it?
- *
- * @param symbol_out averaged phase of the samples.
+ * @param symbol_out 采样点相位的平均值。
  */
 
 static void BpskDecoder_NextSymbol(float32_t symbol_out)
@@ -545,7 +552,7 @@ static void BpskDecoder_NextSymbol(float32_t symbol_out)
     if (psk_state.rx_symbol_idx >= psk_state.rx_symbol_len)
     {
         psk_state.rx_symbol_idx = 0;
-        // TODO here should come additional part to check if timing of sampling should be moved
+        // TODO 此处应增加检查，以确定是否需要移动采样时序
         if (psk_state.rx_last_symbol * symbol_store < 0)
         {
             bit = 0;
@@ -558,15 +565,15 @@ static void BpskDecoder_NextSymbol(float32_t symbol_out)
         psk_state.rx_last_symbol = symbol_store;
         symbol_store = 0;
 
-        // have we found 2 consecutive 0 bits? And previously at least one received bit == 1?
-        // indicates an end of character
+        // 是否找到连续两个 0 比特？并且此前至少收到过一个 1 比特？
+        // 这表示一个字符结束
         if (psk_state.rx_last_bit == 0 && bit == 0 && psk_state.rx_word != 0)
         {
-            // we lookup up the bits received (minus the last zero, which we shift out to the right)
-            // and put it into the buffer
+            // 查找已接收的比特（减去最后一个向右移出的零）
+            // 并将其放入缓冲区
             UiDriver_TextMsgPutChar(Bpsk_DecodeVaricode(psk_state.rx_word >> 1));
 
-            // clean out the stored bit pattern
+            // 清除已存储的比特模式
             psk_state.rx_word = 0;
         }
         else
@@ -579,57 +586,56 @@ static void BpskDecoder_NextSymbol(float32_t symbol_out)
     }
 }
 
+/** 对采样执行 BPSK 解调带通滤波。 */
 static float32_t BpskDecoder_Bandpass(float32_t sample)
 {
-    // save original sample in bpf's input buffer
+    // 将原始采样保存到带通滤波器输入缓冲区
     psk_state.rx_samples_in[psk_state.rx_bnd_idx] = sample;
 
-    // IIR bandpass for signal frequency range, implemented in a ring buffer
+    // 对信号频率范围执行 IIR 带通滤波，使用环形缓冲区
     float32_t retval = Psk_IirNext(psk_speeds[psk_ctrl_config.speed_idx].bpf_b, psk_speeds[psk_ctrl_config.speed_idx].bpf_a, psk_state.rx_samples_in,
         psk_state.rx_samples, psk_state.rx_bnd_idx, PSK_BND_FLT_LEN);
 
-    // save filtered sample in state buffer, used in next run;
+    // 将滤波后的采样保存到状态缓冲区，供下一次运行使用
     psk_state.rx_samples[psk_state.rx_bnd_idx] = retval;
 
-    // increment our ring buffer index
+    // 递增环形缓冲区索引
     psk_state.rx_bnd_idx++;
     psk_state.rx_bnd_idx %= PSK_BND_FLT_LEN;
 
     return retval;
 }
 
-/**
- * Process an audio sample and decode signal.
- *
- * @param audio sample at PSK_SAMPLE_RATE
+/** 处理音频采样并解码信号。
+ * @param sample PSK_SAMPLE_RATE 采样率下的音频采样
  */
 void Psk_Demodulator_ProcessSample(float32_t sample)
 {
     float32_t fsample = BpskDecoder_Bandpass(sample);
 
-	// VCO generates a sine/cosine wave "carrier" with PSK_OFFSET Hz as frequency
+    // VCO 生成频率为 PSK_OFFSET Hz 的正弦/余弦“载波”
     float32_t vco_sin, vco_cos;
-    // we have to use a different DDS as for TX (different sample rates), IQ gives us sin and cos waves of PSK_OFFSET Hz
+    // TX 使用不同采样率，因此必须使用不同 DDS；IQ 输出 PSK_OFFSET Hz 的正弦和余弦波
     softdds_genIQSingleTone(&psk_rx_dds, &vco_sin , &vco_cos, 1);
 
-	// we now multiple these carriers with our signal
-	// this allows us to compare phase differences
+    // 将这些载波与信号相乘
+    // 这样即可比较相位差
     float32_t sin_mix = vco_sin * fsample;
     float32_t cos_mix = vco_cos * fsample;
 
-    // update sums by differences between old and new value in ringbuffer
+    // 通过环形缓冲区中新旧值之差更新累加和
     psk_state.rx_sum_sin += sin_mix - psk_state.rx_sin_prod[psk_state.rx_idx];
     psk_state.rx_sum_cos += cos_mix - psk_state.rx_cos_prod[psk_state.rx_idx];
 
-    // store new value
+    // 保存新值
     psk_state.rx_sin_prod[psk_state.rx_idx] = sin_mix;
     psk_state.rx_cos_prod[psk_state.rx_idx] = cos_mix;
 
-	// we now calculate an average
+    // 现在计算平均值
 	float32_t symbol_out = psk_state.rx_sum_sin / PSK_BUF_LEN;
 	float32_t cos_out    = psk_state.rx_sum_cos / PSK_BUF_LEN;
 
-    // GUESS: now try to estimate the frequency error of our VCO vs. the incoming signal
+    // 估计 VCO 与输入信号之间的频率误差
 	float32_t rx_scmix = symbol_out * cos_out;
 	psk_state.rx_err += rx_scmix - psk_state.rx_scmix[psk_state.rx_idx];
 	psk_state.rx_scmix[psk_state.rx_idx] = rx_scmix;
@@ -649,25 +655,24 @@ void Psk_Demodulator_ProcessSample(float32_t sample)
 		}
 	}
 
-	// calculate the final correction value from rx_err
-	// avoid division by zero if smax is 0
-	float32_t rx_err_corr = psk_state.rx_err/ (PSK_BUF_LEN * ((smax != 0) ? (smax * smax * 4.0) : 1.0));
+    // 根据 rx_err 计算最终校正值
+    // 当 smax 为 0 时避免除零
+    float32_t rx_err_corr = psk_state.rx_err/ (PSK_BUF_LEN * ((smax != 0) ? (smax * smax * 4.0) : 1.0));
 
-	// if the error is too large, we limit it to +/- 0.1
+    // 误差过大时，将其限制在 +/- 0.1
 	if(fabsf(rx_err_corr) > 0.1)
 	{
 		rx_err_corr = (rx_err_corr > 0) ? 0.1 : -0.1;
 	}
 	rx_err_corr = 0;
 
-	// now advance our phase counter with our error correction
+    // 使用误差校正推进相位计数器
     psk_state.rx_phase += PSK_SHIFT_DIFF + rx_err_corr * PSK_SHIFT_DIFF;
 
 
-	// we just passed one "full" offset frequency wave length?
-	// now see if we have enough symbols to decide if it is a 1 or 0
-    // the symbol is basically an averaged phase difference over the last PSK_BUF_LEN
-    // samples.
+    // 我们刚刚经过一个完整的偏移频率波长？
+    // 现在检查是否有足够的符号来判定 1 或 0
+    // 符号本质上是最近 PSK_BUF_LEN 个采样的平均相位差。
 	if (psk_state.rx_phase > 1)
 	{
 		psk_state.rx_phase -= 1;
@@ -679,56 +684,51 @@ void Psk_Demodulator_ProcessSample(float32_t sample)
 		psk_state.rx_phase += 1;
 	}
 
-    // we prepare us for the next sample in our ring buffer
+    // 为环形缓冲区中的下一个采样做准备
     psk_state.rx_idx = (psk_state.rx_idx + 1) % PSK_BUF_LEN;
 }
 
+/** 判断是否到达比特起始相位。 */
 static bool bit_start(uint16_t tx_bit_phase)
 {
     return tx_bit_phase == psk_state.tx_bit_len / 4;
 }
 
+/** 判断是否到达比特中间相位。 */
 static bool bit_middle(uint16_t tx_bit_phase)
 {
     return tx_bit_phase == 0;
 }
 
-/**
- * Generates a BPSK signal. Uses an oscillator for generating continous base signal of a
- * given frequency (defined in PSK_OFFSET). This signal is phase controlled by a variable
- * psk_state.tx_wave_sign_current. A second frequency generator provides an envelope shape based on a cosine
- * of half of the bpsk rate. For 0 bits to transmit the symbol is using the enveloped signal and shifts
- * in the middle.
- *
- *
- * @return
+/** 生成一个 BPSK 信号。
+ * @return 生成的采样值
  */
 int16_t Psk_Modulator_GenSample()
 {
-    // tx_bit_len / 4 -> start of a bit
-    // tx_bit_len / 0 -> middle of a bit
-    // tx_bit_len / 2 -> end of a bit
+    // tx_bit_len / 4 -> 比特起始
+    // tx_bit_len / 0 -> 比特中间
+    // tx_bit_len / 2 -> 比特结束
 
-    int32_t retval = 0; // by default we produce silence
+    int32_t retval = 0; // 默认生成静音
 
-    // check if the modulator is supposed to be active...
+    // 检查调制器是否应处于活动状态……
     if (Psk_Modulator_GetState() != PSK_MOD_OFF)
     {
-        // try to find out what to transmit next
+        // 尝试确定接下来要发送的内容
         if (bit_start(psk_state.tx_bit_phase))
         {
-            // check if we still have bits to transmit
+            // 检查是否仍有待发送比特
             if (psk_state.tx_bits == 0)
             {
-                // no, all bits have been transmitted
+                // 没有，所有比特均已发送
                 if (psk_state.tx_zeros < 2 || (Psk_Modulator_GetState() == PSK_MOD_PREAMBLE))
                 {
-                    // send spacing zeros before anything else happens
-                    // normal characters don't have 2 zeros following each other
+                    // 在继续其他操作前发送间隔零比特
+                    // 普通字符不会连续跟随两个零比特
                     psk_state.tx_zeros++;
 
-                    // are we sending a preamble and have transmitted enough zeroes?
-                    // we do this for roughly a second, i.e. we simply use the rate as "timer"
+                    // 当前是否正在发送前导码且已发送足够的零比特？
+                    // 持续约一秒，简单地将速率作为“计时器”
                     if ((Psk_Modulator_GetState() == PSK_MOD_PREAMBLE) && psk_state.tx_zeros >= psk_speeds[psk_ctrl_config.speed_idx].value)
                     {
                         Psk_Modulator_SetState(PSK_MOD_ACTIVE);
@@ -739,20 +739,19 @@ int16_t Psk_Modulator_GenSample()
                     if (DigiModes_TxBufferRemove( &psk_state.tx_char, BPSK ))
                     {
                         Psk_Modulator_SetState(PSK_MOD_ACTIVE);
-                        if (psk_state.tx_char == 0x04) // EOT, stop tranmission
+                        if (psk_state.tx_char == 0x04) // EOT，停止传输
                         {
-                            // we send from buffer, and nothing more is in the buffer
-                            // request sending the trailing sequence
+                            // 缓冲区中的数据已发送完毕
+                            // 请求发送尾序列
                             Psk_Modulator_SetState(PSK_MOD_POSTAMBLE);
                         }
                         else
                         {
-                            // if all zeros have been sent, look for new
-                            // input from input buffer
+                            // 所有零比特已发送，查找输入缓冲区中的新数据
                             psk_state.tx_bits = Bpsk_FindCharReversed(psk_state.tx_char);
-                            // reset counter for spacing zeros
+                            // 重置间隔零比特计数器
                             psk_state.tx_zeros = 0;
-                            // reset counter for trailing postamble (which conclude a transmission)
+                            // 重置尾序列计数器（尾序列结束传输）
                             psk_state.tx_ones = 0;
                         }
                     }
@@ -760,15 +759,13 @@ int16_t Psk_Modulator_GenSample()
 
                 if (Psk_Modulator_GetState() == PSK_MOD_POSTAMBLE)
                 {
-                    // this is for generating  trailing postamble if the
-                    // input comes from a buffer or if we are asked to
-                    // switch off,
-                    // we do this for roughly a second, i.e. we simply use the rate as "timer"
+                    // 生成尾序列：输入来自缓冲区或收到关闭请求时使用
+                    // 持续约一秒，简单地将速率作为“计时器”
                     if (psk_state.tx_ones < psk_speeds[psk_ctrl_config.speed_idx].value)
                     {
                         psk_state.tx_ones+=16;
-                        psk_state.tx_bits = 0xffff; // we add 16 bits of postamble
-                        // so we may send a few more postamble than request, but who cares...
+                        psk_state.tx_bits = 0xffff; // 添加 16 个尾序列比特
+                        // 因此发送的尾序列可能略多于请求数量，但无妨……
                     }
                     else
                     {
@@ -777,61 +774,61 @@ int16_t Psk_Modulator_GenSample()
                 }
             }
 
-            // we test the current bit. If it is a zero, and we have no more postamble to transmit
-            // we alternate the phase of our signal phase (180 degree shift)
+            // 检查当前比特；若为零且没有更多尾序列要发送
+            // 则将信号相位交替改变 180 度
             if ((psk_state.tx_bits & 0x1) == 0 && psk_state.tx_ones == 0)
             {
                 psk_state.tx_wave_sign_next *= -1;
             }
 
-            // if it is a phase shift, which equals a zero to transmit or we transmit our last bit
+            // 若发生相位变化（表示要发送零）或正在发送最后一个比特
             if (psk_state.tx_wave_sign_next != psk_state.tx_wave_sign_current || Psk_Modulator_GetState() == PSK_MOD_INACTIVE)
             {
-                // we have to shape the signal
+                // 需要对信号进行整形
                 psk_state.tx_win = true;
             }
             else
             {
-                // it is a one and not the end, so we simply keep the full swing,
-                // i.e. a constant amplitude signal
+                // 这是一个非末尾的 1，因此保持满摆幅
+                // 即保持恒定幅度信号
                 psk_state.tx_win = false;
             }
 
-            psk_state.tx_bits >>= 1; // remove "used" bit
+            psk_state.tx_bits >>= 1; // 移除“已使用”的比特
         }
 
-        //  here we are in the middle of bit
-        //  we move the next sign in, since it may indicate a phase shift
-        // in this case we are transmitting a zero
+        // 这里处于比特中间
+        // 移入下一个符号，因为它可能表示相位变化
+        // 此时正在发送零
         if (bit_middle(psk_state.tx_bit_phase))
         {
 
             psk_state.tx_wave_sign_current = psk_state.tx_wave_sign_next;
 
 
-            // if we are in the middle of a bit AND it is a zero bit
-            // we have to start our envelope from null
+            // 若处于比特中间且该比特为零
+            // 则必须从零开始包络
             if (psk_state.tx_win)
             {
-                Bpsk_ResetWin(); // we start the envelope from 0 to max
+                Bpsk_ResetWin(); // 从 0 开始将包络提升至最大值
             }
             if (Psk_Modulator_GetState() == PSK_MOD_INACTIVE)
             {
-                // now turn us off, we're done.
+                // 现在关闭调制器，发送完成。
                 Psk_Modulator_SetState(PSK_MOD_OFF);
             }
         }
 
-        // if we are shaping the signal envelope
-        // we use the "slow" to generate our shape.
-        // we use abs so that we are getting only the gain
-        // not the phase from here
-        // otherwise we use the SAMPLE_MAX as coeff for constant amplitude
+        // 若正在整形信号包络
+        // 使用“慢速”DDS生成包络
+        // 使用绝对值以便这里只得到增益
+        // 而不是相位
+        // 否则使用 SAMPLE_MAX 作为恒定幅度系数
         int32_t coeff = psk_state.tx_win ? abs(softdds_nextSample(&psk_bit_dds)) : SAMPLE_MAX;
 
-        // the bit length counter is incremented after each sample
-        // and wraps around after one  bit length
-        psk_state.tx_bit_phase = (psk_state.tx_bit_phase + 1) % (psk_state.tx_bit_len / 2); // % 1576 == 1 bit length
+        // 每个采样后递增比特长度计数器
+        // 达到一个比特长度后回绕
+        psk_state.tx_bit_phase = (psk_state.tx_bit_phase + 1) % (psk_state.tx_bit_len / 2); // % 1576 == 1 个比特长度
 
 
         retval = (coeff * psk_state.tx_wave_sign_current * softdds_nextSample(&psk_dds)) / SAMPLE_MAX;
@@ -840,22 +837,17 @@ int16_t Psk_Modulator_GenSample()
     return retval;
 }
 
-/**
- * Returns the operational state of the PSK modulator
- * @return current state
+/** 返回 PSK 调制器的运行状态。
+ * @return 当前状态
  */
 psk_modulator_t Psk_Modulator_GetState()
 {
     return psk_state.tx_mod_state;
 }
 
-/**
- * Change the state of the psk modulator to a new operational state
- * If necessary, checks if state can be changed and executes code
- * for the state transistion such as resetting variables to a known etc.
- *
- * @param newState
- * @return the previous state
+/** 将 PSK 调制器切换到新状态。
+ * @param newState 新状态
+ * @return 之前的状态
  */
 psk_modulator_t Psk_Modulator_SetState(psk_modulator_t newState)
 {

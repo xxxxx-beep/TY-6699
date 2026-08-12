@@ -2,54 +2,46 @@
   ******************************************************************************
   * @file           : usbd_desc.h
   * @version        : v1.0_Cube
-  * @brief          : Header for usbd_desc file.
+ * @brief          : usbd_desc 文件的头文件。
   ******************************************************************************
   *
-  * Copyright (c) 2017 STMicroelectronics International N.V. 
-  * All rights reserved.
-  *
-  * Redistribution and use in source and binary forms, with or without 
-  * modification, are permitted, provided that the following conditions are met:
-  *
-  * 1. Redistribution of source code must retain the above copyright notice, 
-  *    this list of conditions and the following disclaimer.
-  * 2. Redistributions in binary form must reproduce the above copyright notice,
-  *    this list of conditions and the following disclaimer in the documentation
-  *    and/or other materials provided with the distribution.
-  * 3. Neither the name of STMicroelectronics nor the names of other 
-  *    contributors to this software may be used to endorse or promote products 
-  *    derived from this software without specific written permission.
-  * 4. This software, including modifications and/or derivative works of this 
-  *    software, must execute solely and exclusively on microcontroller or
-  *    microprocessor devices manufactured by or for STMicroelectronics.
-  * 5. Redistribution and use of this software other than as permitted under 
-  *    this license is void and will automatically terminate your rights under 
-  *    this license. 
-  *
-  * THIS SOFTWARE IS PROVIDED BY STMICROELECTRONICS AND CONTRIBUTORS "AS IS" 
-  * AND ANY EXPRESS, IMPLIED OR STATUTORY WARRANTIES, INCLUDING, BUT NOT 
-  * LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY, FITNESS FOR A 
-  * PARTICULAR PURPOSE AND NON-INFRINGEMENT OF THIRD PARTY INTELLECTUAL PROPERTY
-  * RIGHTS ARE DISCLAIMED TO THE FULLEST EXTENT PERMITTED BY LAW. IN NO EVENT 
-  * SHALL STMICROELECTRONICS OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT,
-  * INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
-  * LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, 
-  * OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF 
-  * LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING 
-  * NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE,
-  * EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ * 版权所有 (c) 2017 STMicroelectronics International N.V.
+ * 保留所有权利。
+ *
+ * 在满足以下条件的前提下，允许以源代码和二进制形式再分发和使用（无论是否修改）：
+ *
+ * 1. 源代码的再分发必须保留上述版权声明、
+ *    本条件列表及以下免责声明。
+ * 2. 二进制形式的再分发必须在随分发提供的文档
+ *    和/或其他材料中复制上述版权声明、
+ *    本条件列表及以下免责声明。
+ * 3. 未经书面特别许可，不得使用 STMicroelectronics 的名称或本软件其他
+ *    贡献者的名称来认可或推广由本软件衍生的产品。
+ * 4. 本软件（包括其修改和/或衍生作品）必须且仅能在由 STMicroelectronics
+ *    制造或为其制造的微控制器或微处理器设备上运行。
+ * 5. 超出本许可证允许范围的任何再分发和使用均属无效，
+ *    并将自动终止您在本许可证下的权利。
+ *
+ * 本软件由 STMICROELECTRONICS 及贡献者按"原样"提供，
+ * 在法律允许的最大范围内，明示或暗示或法定的任何担保
+ * （包括但不限于对适销性、特定用途适用性及不侵犯第三方知识产权的
+ * 暗示担保）均被否认。在任何情况下，STMICROELECTRONICS 或贡献者
+ * 均不对任何直接、间接、附带、特殊、惩戒性或后果性损害承担责任
+ * （包括但不限于替代商品或服务的采购；使用、数据或利润的损失；
+ * 或业务中断），无论责任理论为何（合同、严格责任或侵权，
+ * 包括过失或其他情形），即使已被告知存在此类损害的可能性。
   *
   ******************************************************************************
 */
 
-/* Define to prevent recursive inclusion -------------------------------------*/
+/* 防止递归包含的宏定义 -------------------------------------*/
 #ifndef __USBD_DESC__H__
 #define __USBD_DESC__H__
 
 #ifdef __cplusplus
  extern "C" {
 #endif
-/* Includes ------------------------------------------------------------------*/
+/* 头文件 ------------------------------------------------------------------*/
 #include "usbd_def.h"
 
 /** @addtogroup STM32_USB_OTG_DEVICE_LIBRARY
@@ -57,7 +49,7 @@
   */
   
 /** @defgroup USB_DESC
-  * @brief general defines for the usb device library file
+ * @brief USB 设备库文件的通用宏定义
   * @{
   */ 
 #define AUDIO_DESCRIPTOR_TYPE                         0x21
@@ -68,11 +60,11 @@
 #define AUDIO_STREAMING_GENERAL                       0x01
 #define AUDIO_STREAMING_FORMAT_TYPE                   0x02
 
-/* Audio Descriptor Types */
+/* 音频描述符类型 */
 #define AUDIO_INTERFACE_DESCRIPTOR_TYPE               0x24
 #define AUDIO_ENDPOINT_DESCRIPTOR_TYPE                0x25
 
-/* Audio Control Interface Descriptor Subtypes */
+/* 音频控制接口描述符子类型 */
 #define AUDIO_CONTROL_HEADER                          0x01
 #define AUDIO_CONTROL_INPUT_TERMINAL                  0x02
 #define AUDIO_CONTROL_OUTPUT_TERMINAL                 0x03
@@ -122,9 +114,9 @@
 
 
 
-#define CDC_IN_EP                   0x81  /* EP1 for data IN */
-#define CDC_OUT_EP                  0x01  /* EP1 for data OUT */
-#define CDC_CMD_EP                  0x82  /* EP2 for CDC commands */
+#define CDC_IN_EP                   0x81  /* EP1 用于数据输入 (IN) */
+#define CDC_OUT_EP                  0x01  /* EP1 用于数据输出 (OUT) */
+#define CDC_CMD_EP                  0x82  /* EP2 用于 CDC 命令 */
 #define CDC_CTRL_IF                 0x00
 #define CDC_DATA_IF                 0x01
 #define CDC_TOTAL_IF_NUM            0x02
@@ -186,4 +178,4 @@ extern USBD_DescriptorsTypeDef FS_Desc;
 /**
 * @}
 */ 
-/************************ (C) COPYRIGHT STMicroelectronics *****END OF FILE****/
+/************************ 意法半导体 (C) 版权所有 *****文件结束****/

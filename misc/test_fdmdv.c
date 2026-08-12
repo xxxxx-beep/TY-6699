@@ -4,10 +4,9 @@
   AUTHOR......: David Rowe
   DATE CREATED: April 16 2012
 
-  Tests for the C version of the FDMDV modem.  This program outputs a
-  file of Octave vectors that are loaded and automatically tested
-  against the Octave version of the modem by the Octave script
-  tfmddv.m
+  FDMDV 调制解调器 C 语言版本的测试程序。本程序输出一个
+  Octave 向量文件,该文件会被加载,并由 Octave 脚本
+  tfmddv.m 自动与调制解调器的 Octave 版本进行对照测试。
 
 \*---------------------------------------------------------------------------*/
 
@@ -49,21 +48,21 @@
 #include "profiling.h"
 
 
-//  0 -> each frame is stored separately
-//  1 -> after all frames store all data, this is currently required for 
-//       octave analysis
+//  0 -> 每帧单独存储
+//  1 -> 所有帧处理完后存储全部数据,当前 Octave 分析
+//       需要此模式
 #define CUMULATIVE 0
 
-// 0 -> Minimal memory consumption, can be run on targets with little memory
-// 1 -> normal memory consumption, this is currently required for 
-//      octave analisys
+// 0 -> 内存消耗最小,可在内存较小的目标设备上运行
+// 1 -> 正常内存消耗,当前 Octave 分析
+//      需要此模式
 #define MULTIFRAME 0
 
 
 #if MULTIFRAME 
-#define FRAMERUNS  1 // number of runs
-#define FRAMES    35 // allocate space for n frames
-#define FRAMEINCR 35 // number of frames to process per run
+#define FRAMERUNS  1 // 运行次数
+#define FRAMES    35 // 为 n 帧分配空间
+#define FRAMEINCR 35 // 每次运行处理的帧数
 #else
 #define FRAMERUNS 35
 #define FRAMES     1
@@ -78,6 +77,14 @@ extern float pilot_coeff[];
 float         channel[CHANNEL_BUF_SIZE];
 int           channel_count;
 
+/**
+ * @brief 运行 FDMDV 调制解调器的调制/解调测试并记录各向量
+ * @param cumulativeOutput 是否累积输出(0 为每帧单独输出,1 为全部帧处理完后统一输出)
+ * @param numberOfRuns 本次运行处理的帧数
+ * @param currentRun 当前运行序号
+ * @param next_nin 本次解调所需的初始采样数
+ * @return 下一次解调所需的采样数
+ */
 int run(int cumulativeOutput, int numberOfRuns, int currentRun, int next_nin)
 {
     int           tx_bits[FDMDV_BITS_PER_FRAME];
@@ -136,7 +143,7 @@ int run(int cumulativeOutput, int numberOfRuns, int currentRun, int next_nin)
         f = (currentRun*numberOfRuns+r)%FRAMES;
 
         /* --------------------------------------------------------*\
-	                          Modulator
+	                          调制器
 	\*---------------------------------------------------------*/
 
         fdmdv_get_test_bits(fdmdv, tx_bits);
@@ -146,44 +153,44 @@ int run(int cumulativeOutput, int numberOfRuns, int currentRun, int next_nin)
                 fdmdv->phase_tx, fdmdv->freq, &fdmdv->fbb_phase_tx, fdmdv->fbb_rect);
 
         /* --------------------------------------------------------*\
-	                          Channel
+	                          信道
 	\*---------------------------------------------------------*/
 
         nin = next_nin;
 
-        // nin = M_FAC;  // when debugging good idea to uncomment this to "open loop"
+        // nin = M_FAC;  // 调试时取消注释这行以实现"开环"是个好主意
 
-        /* add M_FAC tx samples to end of buffer */
+        /* 将 M_FAC 个发送采样追加到缓冲区末尾 */
 
         assert((channel_count + M_FAC) < CHANNEL_BUF_SIZE);
         for(i=0; i<M_FAC; i++)
             channel[channel_count+i] = tx_fdm[i].real;
         channel_count += M_FAC;
 
-        /* take nin samples from start of buffer */
+        /* 从缓冲区起始处取出 nin 个采样 */
 
         for(i=0; i<nin; i++) {
             rx_fdm[i].real = channel[i];
             rx_fdm[i].imag = 0;
         }
 
-        /* shift buffer back */
+        /* 将缓冲区前移 */
 
         for(i=0,j=nin; j<channel_count; i++,j++)
             channel[i] = channel[j];
         channel_count -= nin;
 
         /* --------------------------------------------------------*\
-	                        Demodulator
+	                        解调器
 	\*---------------------------------------------------------*/
 
-        /* shift down to complex baseband */
+        /* 下变频到复基带 */
         profileTimedEventStart(ProfileTP9);
         fdmdv_freq_shift(rx_fdm, rx_fdm, -FDMDV_FCENTRE, &fdmdv->fbb_phase_rx, nin);
         profileTimedEventStop(ProfileTP9);
-        /* freq offset estimation and correction */
+        /* 频偏估计与校正 */
 
-        // fdmdv->sync = 0; // when debugging good idea to uncomment this to "open loop"
+        // fdmdv->sync = 0; // 调试时取消注释这行以实现"开环"是个好主意
         profileTimedEventStart(ProfileTP1);
         foff_coarse = rx_est_freq_offset(fdmdv, rx_fdm, nin, !fdmdv->sync);
         profileTimedEventStop(ProfileTP1);
@@ -193,7 +200,7 @@ int run(int cumulativeOutput, int numberOfRuns, int currentRun, int next_nin)
         profileTimedEventStart(ProfileTP2);
         fdmdv_freq_shift(rx_fdm_fcorr, rx_fdm, -fdmdv->foff, &fdmdv->foff_phase_rect, nin);
         profileTimedEventStop(ProfileTP2);
-        /* baseband processing */
+        /* 基带处理 */
 
         rxdec_filter(rx_fdm_filter, rx_fdm_fcorr, fdmdv->rxdec_lpf_mem, nin);
 
@@ -231,7 +238,7 @@ int run(int cumulativeOutput, int numberOfRuns, int currentRun, int next_nin)
         fdmdv->foff  -= TRACK_COEFF*foff_fine;
 
         /* --------------------------------------------------------*\
-	                    Log each vector
+	                    记录各个向量
 	\*---------------------------------------------------------*/
 
         memcpy(&tx_bits_log[FDMDV_BITS_PER_FRAME*f], tx_bits, sizeof(int)*FDMDV_BITS_PER_FRAME);
@@ -247,7 +254,7 @@ int run(int cumulativeOutput, int numberOfRuns, int currentRun, int next_nin)
         foff_coarse_log[f] = foff_coarse;
         foff_log[f] = fdmdv->foff;
 
-        /* rx filtering */
+        /* 接收滤波 */
 
         for(i=0; i<nin; i++)
             rx_fdm_filter_log[rx_fdm_filter_log_index + i] = rx_fdm_filter[i];
@@ -259,7 +266,7 @@ int run(int cumulativeOutput, int numberOfRuns, int currentRun, int next_nin)
         }
         rx_filt_log_col_index += (P*nin)/M_FAC;
 
-        /* timing estimation */
+        /* 定时估计 */
 
         memcpy(&env_log[NT*P*f], env, sizeof(float)*NT*P);
         rx_timing_log[f] = rx_timing;
@@ -284,8 +291,8 @@ int run(int cumulativeOutput, int numberOfRuns, int currentRun, int next_nin)
 
 
         /*---------------------------------------------------------*\
-               Dump logs to Octave file for evaluation
-                      by tfdmdv.m Octave script
+               将日志转储到 Octave 文件,
+               供 tfdmdv.m Octave 脚本评估
     \*---------------------------------------------------------*/
 
         if (cumulativeOutput == 0 || (currentRun*FRAMES+f) == (FRAMES*FRAMERUNS - 1))
@@ -333,6 +340,12 @@ int run(int cumulativeOutput, int numberOfRuns, int currentRun, int next_nin)
     return next_nin;
 }
 
+/**
+ * @brief FDMDV 测试主流程
+ * @param argc 命令行参数个数
+ * @param argv 命令行参数字符串数组
+ * @return 成功返回 0
+ */
 int tfdmdv_main(int argc, char* argv[])
 {
 #ifndef ARM_MATH_CM4
@@ -360,6 +373,12 @@ int tfdmdv_main(int argc, char* argv[])
     return 0;
 }
 #ifndef ARM_MATH_CM4
+/**
+ * @brief 程序入口(仅非 ARM 目标)
+ * @param argc 命令行参数个数
+ * @param argv 命令行参数字符串数组
+ * @return 程序退出码
+ */
 int main(int argc, char* argv[])
 {
     tfdmdv_main(argc,argv)

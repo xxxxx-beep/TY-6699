@@ -1,10 +1,10 @@
 /*---------------------------------------------------------------------------*\
 
-  FILE........: modem_stats.h
-  AUTHOR......: David Rowe
-  DATE CREATED: June 2015
+  文件名称：modem_stats.h
+  作者......: David Rowe
+  创建日期：2015年6月
 
-  Common structure for returning demod stats from fdmdv and cohpsk modems.
+  用于从 fdmdv 和 cohpsk 调制解调器返回解调统计信息的通用结构。
 
 \*---------------------------------------------------------------------------*/
 
@@ -43,38 +43,57 @@
 #define MODEM_STATS_MAX_F_HZ    4000
 #define MODEM_STATS_MAX_F_EST   4
       
+/**
+ * @brief 调制解调器统计信息结构
+ *
+ * 用于从 fdmdv 和 cohpsk 调制解调器返回解调状态、眼图、频谱等统计数据。
+ */
 struct MODEM_STATS {
-    int    Nc;
-    float  snr_est;                          /* estimated SNR of rx signal in dB (3 kHz noise BW)  */
+    int    Nc;                                /**< 载波数量 */
+    float  snr_est;                           /**< 接收信号估计信噪比（单位：dB，3 kHz 噪声带宽） */
     COMP   rx_symbols[MODEM_STATS_NR_MAX][MODEM_STATS_NC_MAX+1];
-                                             /* latest received symbols, for scatter plot          */
-    int    nr;                               /* number of rows in rx_symbols                       */
-    int    sync;                             /* demod sync state                                   */
-    float  foff;                             /* estimated freq offset in Hz                        */
-    float  rx_timing;                        /* estimated optimum timing offset in samples         */
-    float  clock_offset;                     /* Estimated tx/rx sample clock offset in ppm         */
-    float  sync_metric;                      /* number between 0 and 1 indicating quality of sync  */
+                                            /**< 最新接收符号，用于散点图 */
+    int    nr;                                /**< rx_symbols 中的行数 */
+    int    sync;                              /**< 解调同步状态 */
+    float  foff;                              /**< 估计的频率偏移（单位：Hz） */
+    float  rx_timing;                         /**< 估计的最佳定时偏移（单位：采样点） */
+    float  clock_offset;                      /**< 估计的收发端采样时钟偏移（单位：ppm） */
+    float  sync_metric;                       /**< 0 到 1 之间的数值，表示同步质量 */
     
-    /* eye diagram traces */
-    /* Eye diagram plot -- first dim is trace number, second is the trace idx */
+    /* 眼图轨迹 */
+    /* 眼图绘制——第一维为轨迹编号，第二维为轨迹索引 */
     float  rx_eye[MODEM_STATS_ET_MAX][MODEM_STATS_EYE_IND_MAX];
-    int    neyetr;                           /* How many eye traces are plotted */
-    int    neyesamp;                         /* How many samples in the eye diagram */
+    int    neyetr;                            /**< 已绘制的眼图轨迹数量 */
+    int    neyesamp;                          /**< 眼图中的采样点数量 */
 
-    /* optional for FSK modems - est tone freqs */
+    /* 可选，用于 FSK 调制解调器——估计音调频率 */
 
-    float f_est[MODEM_STATS_MAX_F_EST];
+    float f_est[MODEM_STATS_MAX_F_EST];       /**< 估计的频率值数组 */
     
-    /* Buf for FFT/waterfall */
+    /* FFT/瀑布图缓冲区 */
 
-    float        fft_buf[2*MODEM_STATS_NSPEC];
-    kiss_fft_cfg fft_cfg;
+    float        fft_buf[2*MODEM_STATS_NSPEC];  /**< FFT 运算缓冲区 */
+    kiss_fft_cfg fft_cfg;                       /**< FFT 配置句柄 */
 };
 
-void modem_stats_open(struct MODEM_STATS *f);
-void modem_stats_close(struct MODEM_STATS *f);
-void modem_stats_get_rx_spectrum(struct MODEM_STATS *f, float mag_spec_dB[], COMP rx_fdm[], int nin);
 
+/** @brief 打开并初始化调制解调器统计结构
+ * @param f 指向 MODEM_STATS 结构的指针
+ */
+void modem_stats_open(struct MODEM_STATS *f);
+
+/** @brief 关闭并释放调制解调器统计结构资源
+ * @param f 指向 MODEM_STATS 结构的指针
+ */
+void modem_stats_close(struct MODEM_STATS *f);
+
+/** @brief 获取接收信号频谱
+ * @param f 指向 MODEM_STATS 结构的指针
+ * @param mag_spec_dB 输出幅度谱（单位：dB）
+ * @param rx_fdm 输入 FDM 复信号
+ * @param nin 输入采样点数量
+ */
+void modem_stats_get_rx_spectrum(struct MODEM_STATS *f, float mag_spec_dB[], COMP rx_fdm[], int nin);
 #endif
 
 #ifdef __cplusplus

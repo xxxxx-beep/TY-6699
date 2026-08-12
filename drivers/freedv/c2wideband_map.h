@@ -1,8 +1,8 @@
-/* THIS IS A GENERATED FILE. Edit generate_wideband_map.c and its input */
+/* 本文件为自动生成。请编辑 generate_wideband_map.c 及其输入文件 */
 
 /*
- * This intermediary file and the files that used to create it are under 
- * The LGPL. See the file COPYING.
+ * 本中间文件以及用于生成它的文件均遵循
+ * LGPL 许可证。详见 COPYING 文件。
  */
 
 #include "defines.h"

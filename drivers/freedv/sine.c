@@ -4,30 +4,28 @@
   AUTHOR......: David Rowe
   DATE CREATED: 19/8/2010
 
-  Sinusoidal analysis and synthesis functions.
+  正弦模型分析与合成函数。
 
 \*---------------------------------------------------------------------------*/
 
 /*
   Copyright (C) 1990-2010 David Rowe
 
-  All rights reserved.
+  版权所有。
 
-  This program is free software; you can redistribute it and/or modify
-  it under the terms of the GNU Lesser General Public License version 2.1, as
-  published by the Free Software Foundation.  This program is
-  distributed in the hope that it will be useful, but WITHOUT ANY
-  WARRANTY; without even the implied warranty of MERCHANTABILITY or
-  FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public
-  License for more details.
+  本程序为自由软件；您可以在自由软件基金会发布的 GNU 宽
+  通用公共许可证（LGPL）2.1 版的条款下重新分发和/或修改
+  本程序。本程序的发布旨在有所帮助，但无任何担保；甚至不
+  包含对适销性或特定用途适用性的隐含担保。详情请参阅 GNU
+  通用公共许可证。
 
-  You should have received a copy of the GNU Lesser General Public License
-  along with this program; if not, see <http://www.gnu.org/licenses/>.
+  您应当随本程序收到一份 GNU 宽通用公共许可证的副本；
+  如果没有，请参见 <http://www.gnu.org/licenses/>。
 */
 
 /*---------------------------------------------------------------------------*\
 
-				INCLUDES
+				头文件包含
 
 \*---------------------------------------------------------------------------*/
 
@@ -43,7 +41,7 @@
 
 /*---------------------------------------------------------------------------*\
 
-				HEADERS
+				函数声明
 
 \*---------------------------------------------------------------------------*/
 
@@ -52,10 +50,16 @@ void hs_pitch_refinement(MODEL *model, COMP Sw[], float pmin, float pmax,
 
 /*---------------------------------------------------------------------------*\
 
-				FUNCTIONS
+				函数实现
 
 \*---------------------------------------------------------------------------*/
 
+/**
+ * @brief 根据采样率和帧长创建 Codec 2 各项常量（C2CONST）集合。
+ * @param Fs              采样率（8000 或 16000 Hz）
+ * @param framelength_s   帧长（秒）
+ * @return 生成的 Codec 2 常量结构体
+ */
 C2CONST c2const_create(int Fs, float framelength_s) {
     C2CONST c2const;
 
@@ -72,7 +76,7 @@ C2CONST c2const_create(int Fs, float framelength_s) {
     if (Fs == 8000) {
         c2const.nw = 279;
     } else {
-        c2const.nw = 511;  /* actually a bit shorter in time but lets us maintain constant FFT size */
+        c2const.nw = 511;  /* 实际时间上略短，但可保持 FFT 尺寸不变 */
     }
 
     c2const.tw = Fs*TW_S;
@@ -87,16 +91,13 @@ C2CONST c2const_create(int Fs, float framelength_s) {
     return c2const;
 }
 
-/*---------------------------------------------------------------------------*\
-
-  FUNCTION....: make_analysis_window
-  AUTHOR......: David Rowe
-  DATE CREATED: 11/5/94
-
-  Init function that generates the time domain analysis window and it's DFT.
-
-\*---------------------------------------------------------------------------*/
-
+/**
+ * @brief 生成时域分析窗及其 DFT（分析窗初始化函数）。
+ * @param c2const     Codec 2 常量集合
+ * @param fft_fwd_cfg FFT 前向变换配置
+ * @param w           输出时域分析窗，长度为 m_pitch
+ * @param W           输出分析窗的 DFT，长度为 FFT_ENC
+ */
 void make_analysis_window(C2CONST *c2const, codec2_fft_cfg fft_fwd_cfg, float w[], COMP W[])
 {
   float m;
@@ -107,14 +108,14 @@ void make_analysis_window(C2CONST *c2const, codec2_fft_cfg fft_fwd_cfg, float w[
   int   nw      = c2const->nw;
 
   /*
-     Generate Hamming window centered on M-sample pitch analysis window
+     生成以 M 样本基音分析窗为中心的 Hamming 窗
 
   0            M/2           M-1
   |-------------|-------------|
         |-------|-------|
-            nw samples
+            nw 个样本
 
-     All our analysis/synthsis is centred on the M/2 sample.
+     我们所有的分析/合成都以第 M/2 个样本为中心。
   */
 
   m = 0.0;
@@ -127,8 +128,7 @@ void make_analysis_window(C2CONST *c2const, codec2_fft_cfg fft_fwd_cfg, float w[
   for(i=m_pitch/2+nw/2; i<m_pitch; i++)
     w[i] = 0.0;
 
-  /* Normalise - makes freq domain amplitude estimation straight
-     forward */
+  /* 归一化 —— 使频域幅度估计变得简单直接 */
 
   m = 1.0/sqrtf(m*FFT_ENC);
   for(i=0; i<m_pitch; i++) {
@@ -136,18 +136,17 @@ void make_analysis_window(C2CONST *c2const, codec2_fft_cfg fft_fwd_cfg, float w[
   }
 
   /*
-     Generate DFT of analysis window, used for later processing.  Note
-     we modulo FFT_ENC shift the time domain window w[], this makes the
-     imaginary part of the DFT W[] equal to zero as the shifted w[] is
-     even about the n=0 time axis if nw is odd.  Having the imag part
-     of the DFT W[] makes computation easier.
+     生成分析窗的 DFT，供后续处理使用。注意我们对时域窗
+     w[] 做了模 FFT_ENC 的循环移位，当 nw 为奇数时，移位后
+     的 w[] 关于 n=0 时间轴为偶对称，这使得 DFT W[] 的虚部
+     为零。W[] 的 DFT 虚部为零使计算更加简便。
 
      0                      FFT_ENC-1
      |-------------------------|
 
       ----\               /----
            \             /
-            \           /          <- shifted version of window w[n]
+            \           /          <- 窗 w[n] 的移位版本
              \         /
               \       /
                -------
@@ -168,10 +167,9 @@ void make_analysis_window(C2CONST *c2const, codec2_fft_cfg fft_fwd_cfg, float w[
   codec2_fft(fft_fwd_cfg, wshift, W);
 
   /*
-      Re-arrange W[] to be symmetrical about FFT_ENC/2.  Makes later
-      analysis convenient.
+      重排 W[]，使其关于 FFT_ENC/2 对称，便于后续分析。
 
-   Before:
+   重排前：
 
 
      0                 FFT_ENC-1
@@ -180,7 +178,7 @@ void make_analysis_window(C2CONST *c2const, codec2_fft_cfg fft_fwd_cfg, float w[
        \                 /
         \_______________/
 
-   After:
+   重排后：
 
      0                 FFT_ENC-1
      |----------|---------|
@@ -202,18 +200,15 @@ void make_analysis_window(C2CONST *c2const, codec2_fft_cfg fft_fwd_cfg, float w[
 
 }
 
-/*---------------------------------------------------------------------------*\
-
-  FUNCTION....: hpf
-  AUTHOR......: David Rowe
-  DATE CREATED: 16 Nov 2010
-
-  High pass filter with a -3dB point of about 160Hz.
-
-    y(n) = -HPF_BETA*y(n-1) + x(n) - x(n-1)
-
-\*---------------------------------------------------------------------------*/
-
+/**
+ * @brief 约 -3dB 截止点为 160Hz 的高通滤波器。
+ *
+ *    y(n) = -HPF_BETA*y(n-1) + x(n) - x(n-1)
+ *
+ * @param x      当前输入样本
+ * @param states 滤波器状态数组（states[0] 为输出记忆，states[1] 为上次输入）
+ * @return 滤波后的输出样本
+ */
 float hpf(float x, float states[])
 {
     states[0] = -HPF_BETA*states[0] + x - states[1];
@@ -222,19 +217,17 @@ float hpf(float x, float states[])
     return states[0];
 }
 
-/*---------------------------------------------------------------------------*\
-
-  FUNCTION....: dft_speech
-  AUTHOR......: David Rowe
-  DATE CREATED: 27/5/94
-
-  Finds the DFT of the current speech input speech frame.
-
-\*---------------------------------------------------------------------------*/
-
-// TODO: we can either go for a faster FFT using fftr and some stack usage
-// or we can reduce stack usage to almost zero on STM32 by switching to fft_inplace
+// 待办：我们既可以使用 fftr 并增加一些栈用量来获得更快的 FFT，
+// 也可以改用 fft_inplace 将 STM32 上的栈用量降到几乎为零
 #if 1
+/**
+ * @brief 计算当前加窗时域语音帧的 DFT。
+ * @param c2const     Codec 2 常量集合
+ * @param fft_fwd_cfg FFT 前向变换配置
+ * @param Sw          输出语音频谱，长度为 FFT_ENC
+ * @param Sn          输入时域语音帧，长度为 m_pitch
+ * @param w           时域分析窗，长度为 m_pitch
+ */
 void dft_speech(C2CONST *c2const, codec2_fft_cfg fft_fwd_cfg, COMP Sw[], float Sn[], float w[])
 {
     int  i;
@@ -246,15 +239,15 @@ void dft_speech(C2CONST *c2const, codec2_fft_cfg fft_fwd_cfg, COMP Sw[], float S
         Sw[i].imag = 0.0;
     }
 
-    /* Centre analysis window on time axis, we need to arrange input
-       to FFT this way to make FFT phases correct */
+    /* 将分析窗置于时间轴中心，为了使 FFT 相位正确，必须
+       按这种方式安排 FFT 输入 */
 
-    /* move 2nd half to start of FFT input vector */
+    /* 把后半段移到 FFT 输入向量的开头 */
 
     for(i=0; i<nw/2; i++)
         Sw[i].real = Sn[i+m_pitch/2]*w[i+m_pitch/2];
 
-    /* move 1st half to end of FFT input vector */
+    /* 把前半段移到 FFT 输入向量的末尾 */
 
     for(i=0; i<nw/2; i++)
         Sw[FFT_ENC-nw/2+i].real = Sn[i+m_pitch/2-nw/2]*w[i+m_pitch/2-nw/2];
@@ -271,15 +264,15 @@ void dft_speech(codec2_fftr_cfg fftr_fwd_cfg, COMP Sw[], float Sn[], float w[])
     sw[i] = 0.0;
   }
 
-  /* Centre analysis window on time axis, we need to arrange input
-     to FFT this way to make FFT phases correct */
+  /* 将分析窗置于时间轴中心，为了使 FFT 相位正确，必须
+     按这种方式安排 FFT 输入 */
 
-  /* move 2nd half to start of FFT input vector */
+  /* 把后半段移到 FFT 输入向量的开头 */
 
   for(i=0; i<nw/2; i++)
     sw[i] = Sn[i+m_pitch/2]*w[i+m_pitch/2];
 
-  /* move 1st half to end of FFT input vector */
+  /* 把前半段移到 FFT 输入向量的末尾 */
 
   for(i=0; i<nw/2; i++)
     sw[FFT_ENC-nw/2+i] = Sn[i+m_pitch/2-nw/2]*w[i+m_pitch/2-nw/2];
@@ -289,36 +282,31 @@ void dft_speech(codec2_fftr_cfg fftr_fwd_cfg, COMP Sw[], float Sn[], float w[])
 #endif
 
 
-/*---------------------------------------------------------------------------*\
-
-  FUNCTION....: two_stage_pitch_refinement
-  AUTHOR......: David Rowe
-  DATE CREATED: 27/5/94
-
-  Refines the current pitch estimate using the harmonic sum pitch
-  estimation technique.
-
-\*---------------------------------------------------------------------------*/
-
+/**
+ * @brief 利用谐波求和基音估计法细化当前基频估计（两级细化）。
+ * @param c2const Codec 2 常量集合
+ * @param model   正弦模型参数（输入当前基频，输出细化后的基频）
+ * @param Sw      语音频谱
+ */
 void two_stage_pitch_refinement(C2CONST *c2const, MODEL *model, COMP Sw[])
 {
-  float pmin,pmax,pstep;	/* pitch refinment minimum, maximum and step */
+  float pmin,pmax,pstep;	/* 基音细化的最小值、最大值和步进 */
 
-  /* Coarse refinement */
+  /* 粗细化 */
 
   pmax = TWO_PI/model->Wo + 5;
   pmin = TWO_PI/model->Wo - 5;
   pstep = 1.0;
   hs_pitch_refinement(model,Sw,pmin,pmax,pstep);
 
-  /* Fine refinement */
+  /* 细细化 */
 
   pmax = TWO_PI/model->Wo + 1;
   pmin = TWO_PI/model->Wo - 1;
   pstep = 0.25;
   hs_pitch_refinement(model,Sw,pmin,pmax,pstep);
 
-  /* Limit range */
+  /* 限制范围 */
 
   if (model->Wo < TWO_PI/c2const->p_max)
     model->Wo = TWO_PI/c2const->p_max;
@@ -327,61 +315,54 @@ void two_stage_pitch_refinement(C2CONST *c2const, MODEL *model, COMP Sw[])
 
   model->L = floorf(PI/model->Wo);
 
-  /* trap occasional round off issues with floorf() */
+  /* 处理 floorf() 偶发的舍入问题 */
   if (model->Wo*model->L >= 0.95*PI) {
       model->L--;
   }
   assert(model->Wo*model->L < PI);
 }
 
-/*---------------------------------------------------------------------------*\
-
- FUNCTION....: hs_pitch_refinement
- AUTHOR......: David Rowe
- DATE CREATED: 27/5/94
-
- Harmonic sum pitch refinement function.
-
- pmin   pitch search range minimum
- pmax	pitch search range maximum
- step   pitch search step size
- model	current pitch estimate in model.Wo
-
- model 	refined pitch estimate in model.Wo
-
-\*---------------------------------------------------------------------------*/
-
+/**
+ * @brief 谐波求和基音细化函数：在给定基音搜索范围内寻找使
+ *        谐波能量和最大的基频。
+ * @param model 正弦模型参数，输入当前基音估计 model.Wo，
+ *              输出细化后的基音估计 model.Wo
+ * @param Sw    语音频谱
+ * @param pmin  基音搜索范围最小值
+ * @param pmax  基音搜索范围最大值
+ * @param pstep 基音搜索步长
+ */
 void hs_pitch_refinement(MODEL *model, COMP Sw[], float pmin, float pmax, float pstep)
 {
-  int m;		/* loop variable */
-  int b;		/* bin for current harmonic centre */
-  float E;		/* energy for current pitch*/
-  float Wo;		/* current "test" fundamental freq. */
-  float Wom;		/* Wo that maximises E */
-  float Em;		/* mamimum energy */
-  float r, one_on_r;	/* number of rads/bin */
-  float p;		/* current pitch */
+  int m;		/* 循环变量 */
+  int b;		/* 当前谐波中心所在的频点 */
+  float E;		/* 当前基音下的能量 */
+  float Wo;		/* 当前"试探"的基频 */
+  float Wom;		/* 使 E 最大的 Wo */
+  float Em;		/* 最大能量 */
+  float r, one_on_r;	/* 每频点对应的弧度数 */
+  float p;		/* 当前基音周期 */
 
-  /* Initialisation */
+  /* 初始化 */
 
-  model->L = PI/model->Wo;	/* use initial pitch est. for L */
+  model->L = PI/model->Wo;	/* 用初始基音估计计算 L */
   Wom = model->Wo;
   Em = 0.0;
   r = TWO_PI/FFT_ENC;
   one_on_r = 1.0/r;
 
-  /* Determine harmonic sum for a range of Wo values */
+  /* 在一系列 Wo 取值下计算谐波能量和 */
 
   for(p=pmin; p<=pmax; p+=pstep) {
     E = 0.0;
     Wo = TWO_PI/p;
 
-    /* Sum harmonic magnitudes */
+    /* 累加各谐波幅度 */
     for(m=1; m<=model->L; m++) {
         b = (int)(m*Wo*one_on_r + 0.5);
         E += Sw[b].real*Sw[b].real + Sw[b].imag*Sw[b].imag;
     }
-    /* Compare to see if this is a maximum */
+    /* 比较判断是否为最大值 */
 
     if (E > Em) {
       Em = E;
@@ -392,23 +373,20 @@ void hs_pitch_refinement(MODEL *model, COMP Sw[], float pmin, float pmax, float 
   model->Wo = Wom;
 }
 
-/*---------------------------------------------------------------------------*\
-
-  FUNCTION....: estimate_amplitudes
-  AUTHOR......: David Rowe
-  DATE CREATED: 27/5/94
-
-  Estimates the complex amplitudes of the harmonics.
-
-\*---------------------------------------------------------------------------*/
-
+/**
+ * @brief 利用语音频谱估计各次谐波的复幅度。
+ * @param model     正弦模型参数（输出谐波幅度，可选相位）
+ * @param Sw        语音频谱
+ * @param W         分析窗的 DFT
+ * @param est_phase 非零时同时估计谐波相位
+ */
 void estimate_amplitudes(MODEL *model, COMP Sw[], COMP W[], int est_phase)
 {
-  int   i,m;		/* loop variables */
-  int   am,bm;		/* bounds of current harmonic */
-  int   b;		/* DFT bin of centre of current harmonic */
-  float den;		/* denominator of amplitude expression */
-  float r, one_on_r;	/* number of rads/bin */
+  int   i,m;		/* 循环变量 */
+  int   am,bm;		/* 当前谐波的边界 */
+  int   b;		/* 当前谐波中心的 DFT 频点 */
+  float den;		/* 幅度表达式的分母 */
+  float r, one_on_r;	/* 每频点对应的弧度数 */
   int   offset;
   COMP  Am;
 
@@ -421,7 +399,7 @@ void estimate_amplitudes(MODEL *model, COMP Sw[], COMP W[], int est_phase)
     bm = (int)((m + 0.5)*model->Wo*one_on_r + 0.5);
     b = (int)(m*model->Wo/r + 0.5);
 
-    /* Estimate ampltude of harmonic */
+    /* 估计谐波幅度 */
 
     den = 0.0;
     Am.real = Am.imag = 0.0;
@@ -436,25 +414,28 @@ void estimate_amplitudes(MODEL *model, COMP Sw[], COMP W[], int est_phase)
 
     if (est_phase) {
 
-        /* Estimate phase of harmonic, this is expensive in CPU for
-           embedded devicesso we make it an option */
+        /* 估计谐波相位，这在嵌入式设备上 CPU 开销较大，
+           因此作为可选项 */
 
         model->phi[m] = atan2f(Sw[b].imag,Sw[b].real);
     }
   }
 }
 
-/*---------------------------------------------------------------------------*\
-
-  est_voicing_mbe()
-
-  Returns the error of the MBE cost function for a fiven F0.
-
-  Note: I think a lot of the operations below can be simplified as
-  W[].imag = 0 and has been normalised such that den always equals 1.
-
-\*---------------------------------------------------------------------------*/
-
+/**
+ * @brief 使用 MBE 代价函数对给定基频作清浊音判决。
+ *
+ * 返回给定基频下 MBE 代价函数的误差。
+ *
+ * 注：由于 W[].imag = 0 且已归一化（den 恒等于 1），
+ * 下面的许多运算应可进一步简化。
+ *
+ * @param c2const Codec 2 常量集合
+ * @param model   正弦模型参数（输出 voiced 标志）
+ * @param Sw      语音频谱
+ * @param W       分析窗的 DFT
+ * @return 当前基频下的合成信噪比（dB）
+ */
 float est_voicing_mbe(
                       C2CONST *c2const,
                       MODEL *model,
@@ -462,12 +443,13 @@ float est_voicing_mbe(
                       COMP   W[]
                       )
 {
-    int   l,al,bl,m;    /* loop variables */
-    COMP  Am;             /* amplitude sample for this band */
-    int   offset;         /* centers Hw[] about current harmonic */
-    float den;            /* denominator of Am expression */
-    float error;          /* accumulated error between original and synthesised */
+    int   l,al,bl,m;    /* 循环变量 */
+    COMP  Am;             /* 本频带的幅度采样值 */
+    int   offset;         /* 使 Hw[] 以当前谐波为中心 */
+    float den;            /* Am 表达式的分母 */
+    float error;          /* 原始与合成信号之间的累积误差 */
     float Wo;
+
     float sig, snr;
     float elow, ehigh, eratio;
     float sixty;
@@ -483,7 +465,7 @@ float est_voicing_mbe(
     Wo = model->Wo;
     error = 1E-4;
 
-    /* Just test across the harmonics in the first 1000 Hz */
+    /* 仅在前 1000 Hz 内的谐波上做检验 */
 
     int l_1000hz = model->L*1000.0/(c2const->Fs/2);
     for(l=1; l<=l_1000hz; l++) {
@@ -493,7 +475,7 @@ float est_voicing_mbe(
 	al = ceilf((l - 0.5)*Wo*FFT_ENC/TWO_PI);
 	bl = ceilf((l + 0.5)*Wo*FFT_ENC/TWO_PI);
 
-	/* Estimate amplitude of harmonic assuming harmonic is totally voiced */
+	/* 假设谐波完全为浊音，估计该谐波幅度 */
 
         offset = FFT_ENC/2 - l*Wo*FFT_ENC/TWO_PI + 0.5;
 	for(m=al; m<bl; m++) {
@@ -505,9 +487,9 @@ float est_voicing_mbe(
         Am.real = Am.real/den;
         Am.imag = Am.imag/den;
 
-        /* Determine error between estimated harmonic and original */
+        /* 计算估计谐波与原始信号之间的误差 */
 
-// Redundant!        offset = FFT_ENC/2 - l*Wo*FFT_ENC/TWO_PI + 0.5;
+// 冗余！        offset = FFT_ENC/2 - l*Wo*FFT_ENC/TWO_PI + 0.5;
         for(m=al; m<bl; m++) {
 	    Ew.real = Sw[m].real - Am.real*W[offset+m].real;
 	    Ew.imag = Sw[m].imag - Am.imag*W[offset+m].real;
@@ -522,13 +504,12 @@ float est_voicing_mbe(
     else
 	model->voiced = 0;
 
-    /* post processing, helps clean up some voicing errors ------------------*/
+    /* 后处理，用于清除一些清浊音判决错误 ------------------*/
 
     /*
-       Determine the ratio of low freqency to high frequency energy,
-       voiced speech tends to be dominated by low frequency energy,
-       unvoiced by high frequency. This measure can be used to
-       determine if we have made any gross errors.
+       计算低频能量与高频能量之比：浊音语音通常以低频能量
+       为主，清音则以高频能量为主。该度量可用于判断我们
+       是否犯了严重的判决错误。
     */
 
     int l_2000hz = model->L*2000.0/(c2const->Fs/2);
@@ -542,25 +523,22 @@ float est_voicing_mbe(
     }
     eratio = 10.0*log10f(elow/ehigh);
 
-    /* Look for Type 1 errors, strongly V speech that has been
-       accidentally declared UV */
+    /* 查找第一类错误：强浊音语音被误判为清音 */
 
     if (model->voiced == 0)
 	if (eratio > 10.0)
 	    model->voiced = 1;
 
-    /* Look for Type 2 errors, strongly UV speech that has been
-       accidentally declared V */
+    /* 查找第二类错误：强清音语音被误判为浊音 */
 
     if (model->voiced == 1) {
 	if (eratio < -10.0)
 	    model->voiced = 0;
 
-	/* A common source of Type 2 errors is the pitch estimator
-	   gives a low (50Hz) estimate for UV speech, which gives a
-	   good match with noise due to the close harmoonic spacing.
-	   These errors are much more common than people with 50Hz3
-	   pitch, so we have just a small eratio threshold. */
+	/* 第二类错误的常见来源是基音估计器对清音语音给出
+	   很低的（50Hz）估计值，由于谐波间隔很密，与噪声
+	   也能很好地匹配。这类错误远比真正 50Hz 基音的人
+	   常见，因此我们只使用较小的 eratio 门限。 */
 
 	sixty = 60.0*TWO_PI/c2const->Fs;
 	if ((eratio < -4.0) && (model->Wo <= sixty))
@@ -571,16 +549,11 @@ float est_voicing_mbe(
     return snr;
 }
 
-/*---------------------------------------------------------------------------*\
-
-  FUNCTION....: make_synthesis_window
-  AUTHOR......: David Rowe
-  DATE CREATED: 11/5/94
-
-  Init function that generates the trapezoidal (Parzen) sythesis window.
-
-\*---------------------------------------------------------------------------*/
-
+/**
+ * @brief 生成梯形（Parzen）合成窗（初始化函数）。
+ * @param c2const Codec 2 常量集合
+ * @param Pn      输出时域 Parzen 窗，长度为 2*n_samp
+ */
 void make_synthesis_window(C2CONST *c2const, float Pn[])
 {
   int   i;
@@ -588,7 +561,7 @@ void make_synthesis_window(C2CONST *c2const, float Pn[])
   int   n_samp = c2const->n_samp;
   int   tw     = c2const->tw;
 
-  /* Generate Parzen window in time domain */
+  /* 在时域生成 Parzen 窗 */
 
   win = 0.0;
   for(i=0; i<n_samp/2-tw; i++)
@@ -605,33 +578,31 @@ void make_synthesis_window(C2CONST *c2const, float Pn[])
     Pn[i] = 0.0;
 }
 
-/*---------------------------------------------------------------------------*\
-
-  FUNCTION....: synthesise
-  AUTHOR......: David Rowe
-  DATE CREATED: 20/2/95
-
-  Synthesise a speech signal in the frequency domain from the
-  sinusodal model parameters.  Uses overlap-add with a trapezoidal
-  window to smoothly interpolate betwen frames.
-
-\*---------------------------------------------------------------------------*/
-
+/**
+ * @brief 根据正弦模型参数在频域合成语音信号。使用梯形窗的
+ *        重叠相加法在帧间平滑插值。
+ * @param n_samp       每帧样本数
+ * @param fftr_inv_cfg FFT 逆变换配置
+ * @param Sn_          时域合成信号缓冲区（长度为 2*n_samp）
+ * @param model        本帧的正弦模型参数
+ * @param Pn           时域 Parzen 窗
+ * @param shift        非零时处理过渡帧（更新记忆而不是叠加）
+ */
 void synthesise(
   int    n_samp,
   codec2_fftr_cfg fftr_inv_cfg,
-  float  Sn_[],		/* time domain synthesised signal              */
-  MODEL *model,		/* ptr to model parameters for this frame      */
-  float  Pn[],		/* time domain Parzen window                   */
-  int    shift          /* flag used to handle transition frames       */
+  float  Sn_[],		/* 时域合成信号                    */
+  MODEL *model,		/* 本帧模型参数的指针              */
+  float  Pn[],		/* 时域 Parzen 窗                  */
+  int    shift          /* 用于处理过渡帧的标志            */
 )
 {
-    int   i,l,j,b;	        /* loop variables */
-    COMP  Sw_[FFT_DEC/2+1];	/* DFT of synthesised signal */
-    float sw_[FFT_DEC];	        /* synthesised signal */
+    int   i,l,j,b;	        /* 循环变量 */
+    COMP  Sw_[FFT_DEC/2+1];	/* 合成信号的 DFT */
+    float sw_[FFT_DEC];	        /* 合成信号 */
 
     if (shift) {
-	/* Update memories */
+	/* 更新记忆 */
 	for(i=0; i<n_samp-1; i++) {
 	    Sn_[i] = Sn_[i+n_samp];
 	}
@@ -643,7 +614,7 @@ void synthesise(
 	Sw_[i].imag = 0.0;
     }
 
-    /* Now set up frequency domain synthesised speech */
+    /* 现在建立频域合成语音 */
 
     for(l=1; l<=model->L; l++) {
         b = (int)(l*model->Wo*FFT_DEC/TWO_PI + 0.5);
@@ -654,11 +625,11 @@ void synthesise(
         Sw_[b].imag = model->A[l]*sinf(model->phi[l]);
     }
 
-    /* Perform inverse DFT */
+    /* 执行 DFT 逆变换 */
 
     codec2_fftri(fftr_inv_cfg, Sw_,sw_);
 
-    /* Overlap add to previous samples */
+    /* 与先前的样本重叠相加 */
 
     #ifdef USE_KISS_FFT
     #define    FFTI_FACTOR ((float)1.0)
@@ -679,11 +650,15 @@ void synthesise(
 }
 
 
-/* todo: this should probably be in some states rather than a static */
+/* 待办：这个变量也许应该放进某个状态结构里，而不是静态变量 */
 static unsigned long next = 1;
 
+/**
+ * @brief Codec 2 内部使用的伪随机数发生器（线性同余法），
+ *        输出范围为 0..32767。
+ * @return 伪随机数
+ */
 int codec2_rand(void) {
     next = next * 1103515245 + 12345;
     return((unsigned)(next/65536) % 32768);
 }
-
