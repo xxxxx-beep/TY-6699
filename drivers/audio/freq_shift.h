@@ -9,7 +9,7 @@
 
 /* 防止递归包含 ------------------------------------------------------------- */
 #ifndef __FREQ_SHIFT_H
-#define __FREQ_SHIF_H
+#define __FREQ_SHIFT_H
 
 #include "uhsdr_types.h"
 

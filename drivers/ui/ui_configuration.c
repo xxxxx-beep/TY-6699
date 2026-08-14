@@ -40,6 +40,7 @@ static int32_t UiConfiguration_CompareConfigBuildVersions(uint major, uint32_t m
 // and correct MAX_VAR_ADDR in uhsdr_board.h
 
 static uint16_t number_of_entries_cur_fw; // we need this to be able to read config values without modifying anything
+static uint32_t stored_tuning_step_idx; // EEPROM keeps the legacy sparse step index for compatibility
 
 #define CONFIG_UINT8x2_COMBINE(a,b) ((((a) << 8) | (b)))
 
@@ -65,7 +66,7 @@ const ConfigEntryDescriptor ConfigEntryInfo[] =
 
     { ConfigEntry_UInt16, EEPROM_FLAGS2,&ts.flags2,0,0,0xff},
     { ConfigEntry_UInt8, EEPROM_SPEC_SCOPE_SPEED,&ts.scope_speed,SPECTRUM_SCOPE_SPEED_DEFAULT,0,SPECTRUM_SCOPE_SPEED_MAX},
-    { ConfigEntry_UInt32_16, EEPROM_FREQ_STEP,&df.selected_idx,3,0,T_STEP_MAX_STEPS-2},
+    { ConfigEntry_UInt32_16, EEPROM_FREQ_STEP,&stored_tuning_step_idx,4,0,10},
     { ConfigEntry_UInt8, EEPROM_TX_AUDIO_SRC,&ts.tx_audio_source,0,0,TX_AUDIO_MAX_ITEMS},
     { ConfigEntry_UInt8, EEPROM_TCXO_STATE,&df.temp_enabled,TCXO_ON,0,TCXO_MODE_MASK|TCXO_UNIT_MASK}, // we use
     { ConfigEntry_UInt8, EEPROM_AUDIO_GAIN,&ts.rx_gain[RX_AUDIO_SPKR].value,AUDIO_GAIN_DEFAULT,0,AUDIO_GAIN_MAX},
@@ -949,6 +950,27 @@ void UiConfiguration_LoadEepromValues(bool load_freq_mode_defaults, bool load_ee
     ConfigStorage_CopySerial2Array(EEPROM_KEYER_MEMORY_ADDRESS, (uint8_t *)ts.keyer_mode.macro, sizeof(ts.keyer_mode.macro));
 
     // post configuration loading actions below
+    // EEPROM_FREQ_STEP used the legacy 11-entry table. Keep accepting the old
+    // range above and translate its indices to the nearest retained 10^n step.
+    // This is intentionally done after loading so existing radios do not jump
+    // to an unrelated step merely because the table was compacted.
+    static const uint8_t legacy_step_to_decimal[] =
+    {
+        T_STEP_1HZ_IDX,      // 1 Hz
+        T_STEP_10HZ_IDX,     // 10 Hz
+        T_STEP_100HZ_IDX,    // 100 Hz
+        T_STEP_100HZ_IDX,    // 500 Hz -> 100 Hz
+        T_STEP_1KHZ_IDX,     // 1 kHz
+        T_STEP_1KHZ_IDX,     // 5 kHz -> 1 kHz
+        T_STEP_10KHZ_IDX,    // 9 kHz -> 10 kHz
+        T_STEP_10KHZ_IDX,    // 10 kHz
+        T_STEP_100KHZ_IDX,   // 100 kHz
+        T_STEP_1MHZ_IDX,     // 1 MHz
+        T_STEP_10MHZ_IDX     // 10 MHz
+    };
+    df.selected_idx = stored_tuning_step_idx < (sizeof(legacy_step_to_decimal) / sizeof(legacy_step_to_decimal[0]))
+            ? legacy_step_to_decimal[stored_tuning_step_idx]
+            : T_STEP_1KHZ_IDX;
     df.tuning_step  = tune_steps[df.selected_idx];
     ts.tx_gain[TX_AUDIO_LINEIN_R] = ts.tx_gain[TX_AUDIO_LINEIN_L];
 
@@ -1030,6 +1052,10 @@ uint16_t UiConfiguration_SaveEepromValues(void)
 
         if (retval == HAL_OK)
         {
+            static const uint8_t decimal_step_to_legacy[T_STEP_MAX_STEPS] = { 0, 1, 2, 4, 7, 8, 9, 10 };
+            stored_tuning_step_idx = df.selected_idx < T_STEP_MAX_STEPS
+                    ? decimal_step_to_legacy[df.selected_idx]
+                    : 4;
             retval = UiConfiguration_WriteConfigEntries();
         }
 

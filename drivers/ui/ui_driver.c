@@ -13,6 +13,7 @@
  ************************************************************************************/
 
 // 通用
+#include "arm_math.h"
 #include "uhsdr_board.h"
 #include "profiling.h"
 #include <assert.h>
@@ -72,6 +73,7 @@
 
 
 static void     UiDriver_CreateMainFreqDisplay();
+static void     UiDriver_CreateFunctionButtons(bool full_repaint);
 
 static void     UiDriver_CreateMeters();
 static void     UiDriver_DeleteMeters();
@@ -183,10 +185,7 @@ const ulong tune_steps[T_STEP_MAX_STEPS] =
 		T_STEP_1HZ,
 		T_STEP_10HZ,
 		T_STEP_100HZ,
-		T_STEP_500HZ,
 		T_STEP_1KHZ,
-		T_STEP_5KHZ,
-		T_STEP_9KHZ,
 		T_STEP_10KHZ,
 		T_STEP_100KHZ,
 		T_STEP_1MHZ,
@@ -290,6 +289,30 @@ PowerMeter					pwmt;
 uchar drv_state = 0;
 ui_driver_mode_t ui_driver_state = { .dmod_mode = 255, .digital_mode = 255 }; // 如此初始化,以便在启动时检测到变化
 bool filter_path_change = false;
+
+#ifdef UI_BRD_MCHF
+typedef enum
+{
+    UI_E4_ADJ_NAV = 0,
+    UI_E4_ADJ_SET,
+    UI_E4_QCK_NAV,
+    UI_E4_QCK_SET,
+    UI_E4_TUNING,
+    UI_E4_MENU_NAV,
+    UI_E4_MENU_SET
+} UiE4ControlState;
+
+static UiE4ControlState ui_e4_state = UI_E4_ADJ_NAV;
+static uint8_t ui_e4_adjust_item = 0;
+static uint8_t ui_e4_quick_item = 0;
+
+static void UiDriver_E4RenderPanel(void);
+static void UiDriver_E4RenderStatus(void);
+static void UiDriver_E4HandleShortPress(void);
+static void UiDriver_E4HandleLongPress(void);
+static void UiDriver_CheckSingleEncoder(void);
+static void UiDriver_E4RenderStepMarker(void);
+#endif
 
 /**
  * @brief 检查触摸点是否位于有效操作区域内
@@ -889,6 +912,11 @@ void UiDriver_FrequencyUpdateLOandDisplay(bool full_update)
 	{
 		UiDriver_UpdateFrequency(false,UFM_AUTOMATIC);
 	}
+#ifdef UI_BRD_MCHF
+	// Frequency redraws can erase the marker, especially when SPLIT changes
+	// between the large and small layouts. Restore the single E4 marker last.
+	UiDriver_E4RenderStatus();
+#endif
 }
 
 /**
@@ -1509,9 +1537,13 @@ void UiDriver_SetSplitMode(bool mode_active)
  */
 void UiDriver_RefreshEncoderDisplay()
 {
+#ifdef UI_BRD_MCHF
+	UiDriver_E4RenderPanel();
+#else
 	UiDriver_DisplayEncoderOneMode();
 	UiDriver_DisplayEncoderTwoMode();
 	UiDriver_DisplayEncoderThreeMode();
+#endif
 }
 
 /**
@@ -1835,6 +1867,10 @@ void UiDriver_DisplayDemodMode()
  */
 void UiDriver_DisplayFreqStepSize()
 {
+#ifdef UI_BRD_MCHF
+	UiDriver_E4RenderStatus();
+	return;
+#endif
 
 	static	bool	step_line = 0;	// 用于指示步进指示线的存在
 
@@ -2995,17 +3031,11 @@ void UiDriver_ChangeTuningStep(uchar is_up)
 
 	if((!ts.xvtr_adjust_flag) && (!ts.xverter_mode))
 	{
-		// 是否"不处于"变频器调整模式且变频器模式*未*开启?
-		idx_limit = T_STEP_1MHZ_IDX;
+		// 普通频率调谐开放到 1 MHz；10 MHz 仍仅用于变频器调整。
+		idx_limit = T_STEP_10MHZ_IDX;
 	}
 
 	idx = (idx + step + idx_limit) % idx_limit;
-
-	// 9kHz 步进仅用于 MW 和 LW,其他情况下跳过
-	if(idx == T_STEP_9KHZ_IDX && ((df.tune_old) > 1600001))
-	{
-			idx+= step;
-	}
 
 	df.tuning_step	= tune_steps[idx];
 	df.selected_idx = idx;
@@ -3796,6 +3826,17 @@ static bool UiDriver_CheckFrequencyEncoder()
 			df.tune_new = enc_multiplier*df.tuning_step * div((df.tune_new),enc_multiplier*df.tuning_step).quot;    // 保持末位数字为零
 		}
 
+
+#ifdef UI_BRD_MCHF
+        // Dedicated E4 TUN mode is restricted to the supported HF range.
+        // Clamp after acceleration quantisation so a large step cannot jump
+        // through the 1.8 MHz lower boundary.
+        if (ui_e4_state == UI_E4_TUNING && df.tune_new < 1800000U)
+        {
+            df.tune_new = 1800000U;
+        }
+#endif
+
 		retval = true;
 	}
 	return retval;
@@ -3806,6 +3847,837 @@ static bool UiDriver_CheckFrequencyEncoder()
 /**
  * @brief 检查编码器一的变化并执行相应操作
  */
+#ifdef UI_BRD_MCHF
+
+typedef enum
+{
+    E4_ADJ_AF_GAIN = 0,
+    E4_ADJ_RF_GAIN,
+    E4_ADJ_RIT,
+    E4_ADJ_INPUT_GAIN,
+    E4_ADJ_TX_COMP,
+    E4_ADJ_NB_LEVEL,
+    E4_ADJ_NR_LEVEL,
+    E4_ADJ_BASS,
+    E4_ADJ_TREBLE,
+    E4_ADJ_NOTCH_FREQ,
+    E4_ADJ_PEAK_FREQ,
+    E4_ADJ_CW_SPEED,
+    E4_ADJ_SIDETONE,
+    E4_ADJ_RTTY_SPEED,
+    E4_ADJ_RTTY_SHIFT,
+    E4_ADJ_PSK_SPEED,
+    E4_ADJ_QUICK,
+    E4_ADJ_COUNT
+} UiE4AdjustId;
+
+typedef enum
+{
+    E4_QCK_NB = 0,
+    E4_QCK_DSP,
+    E4_QCK_INPUT,
+    E4_QCK_MACRO,
+    E4_QCK_KEYER_MODE,
+    E4_QCK_DIGITAL_MODE,
+    E4_QCK_FILTER,
+    E4_QCK_BAND,
+    E4_QCK_DYNAMIC_TUNE,
+    E4_QCK_SPECTRUM,
+    E4_QCK_COUNT
+} UiE4QuickId;
+
+typedef struct
+{
+    const char* short_name;
+    const char* long_name;
+} UiE4ItemText;
+
+static const UiE4ItemText ui_e4_adjust_text[E4_ADJ_COUNT] =
+{
+    { "AFG", "Audio Gain" },
+    { "AGC", "RF/SQL Gain" },
+    { "RIT", "RIT Offset" },
+    { "IN",  "Input Gain" },
+    { "CMP", "TX Compress" },
+    { "NB",  "NB Strength" },
+    { "NR",  "NR Strength" },
+    { "BAS", "Bass Gain" },
+    { "TRB", "Treble Gain" },
+    { "MNT", "Notch Freq" },
+    { "PEK", "Peak Freq" },
+    { "WPM", "CW Speed" },
+    { "STG", "Sidetone Gain" },
+    { "RTS", "RTTY Speed" },
+    { "SFT", "RTTY Shift" },
+    { "PSK", "PSK Speed" },
+    { "Q",   "Quick Actions" }
+};
+
+static const UiE4ItemText ui_e4_quick_text[E4_QCK_COUNT] =
+{
+    { "NB",  "Noise Blank" },
+    { "DSP", "DSP Mode" },
+    { "IN",  "TX Input" },
+    { "MAC", "Macro Keys" },
+    { "KMD", "Keyer Mode" },
+    { "DIG", "Digital Mode" },
+    { "FIL", "Filter" },
+    { "BND", "Band" },
+    { "DYN", "Dynamic Tune" },
+    { "SCP", "Spectrum" }
+};
+
+static int8_t UiDriver_E4Direction(int32_t pot_diff)
+{
+    return pot_diff < 0 ? -1 : 1;
+}
+
+static bool UiDriver_E4AdjustApplicable(uint8_t item)
+{
+    switch ((UiE4AdjustId)item)
+    {
+    case E4_ADJ_RIT:
+        return ts.txrx_mode == TRX_MODE_RX;
+    case E4_ADJ_INPUT_GAIN:
+        return ts.tx_audio_source == TX_AUDIO_MIC || ts.tx_audio_source == TX_AUDIO_LINEIN_L || ts.tx_audio_source == TX_AUDIO_LINEIN_R;
+    case E4_ADJ_TX_COMP:
+        return ts.dmod_mode != DEMOD_CW && ts.dmod_mode != DEMOD_DIGI;
+    case E4_ADJ_NB_LEVEL:
+        return is_dsp_nb() && ts.dmod_mode != DEMOD_FM;
+    case E4_ADJ_NR_LEVEL:
+        return is_dsp_nr();
+    case E4_ADJ_NOTCH_FREQ:
+        return is_dsp_mnotch();
+    case E4_ADJ_PEAK_FREQ:
+        return is_dsp_mpeak();
+    case E4_ADJ_CW_SPEED:
+        return ts.dmod_mode == DEMOD_CW;
+    case E4_ADJ_SIDETONE:
+        return RadioManagement_UsesTxSidetone();
+    case E4_ADJ_RTTY_SPEED:
+    case E4_ADJ_RTTY_SHIFT:
+        return is_demod_rtty();
+    case E4_ADJ_PSK_SPEED:
+        return is_demod_psk();
+    default:
+        return true;
+    }
+}
+
+static bool UiDriver_E4QuickApplicable(uint8_t item)
+{
+    switch ((UiE4QuickId)item)
+    {
+    case E4_QCK_NB:
+        return ts.dmod_mode != DEMOD_FM;
+    case E4_QCK_INPUT:
+        return ts.dmod_mode != DEMOD_CW;
+    case E4_QCK_FILTER:
+        return !ts.tune;
+    case E4_QCK_BAND:
+        return ts.txrx_mode == TRX_MODE_RX;
+    default:
+        return true;
+    }
+}
+
+static uint8_t UiDriver_E4NextApplicable(uint8_t current, int8_t direction, uint8_t count, bool (*applicable)(uint8_t))
+{
+    uint8_t item = current;
+    for (uint8_t tries = 0; tries < count; tries++)
+    {
+        item = direction > 0 ? (uint8_t)((item + 1U) % count) : (uint8_t)((item + count - 1U) % count);
+        if (applicable(item))
+        {
+            return item;
+        }
+    }
+    return current;
+}
+
+static void UiDriver_E4EnsureSelection(void)
+{
+    if (!UiDriver_E4AdjustApplicable(ui_e4_adjust_item))
+    {
+        ui_e4_adjust_item = UiDriver_E4NextApplicable(ui_e4_adjust_item, 1, E4_ADJ_COUNT, UiDriver_E4AdjustApplicable);
+    }
+    if (!UiDriver_E4QuickApplicable(ui_e4_quick_item))
+    {
+        ui_e4_quick_item = UiDriver_E4NextApplicable(ui_e4_quick_item, 1, E4_QCK_COUNT, UiDriver_E4QuickApplicable);
+    }
+}
+
+static void UiDriver_E4FormatAdjustValue(uint8_t item, char* out, size_t out_len)
+{
+    switch ((UiE4AdjustId)item)
+    {
+    case E4_ADJ_AF_GAIN:
+        snprintf(out, out_len, "%u", ts.rx_gain[RX_AUDIO_SPKR].value);
+        break;
+    case E4_ADJ_RF_GAIN:
+        snprintf(out, out_len, "%d", ts.dmod_mode == DEMOD_FM ? ts.fm_sql_threshold : agc_wdsp_conf.thresh);
+        break;
+    case E4_ADJ_RIT:
+        snprintf(out, out_len, "%+d", ts.rit_value);
+        break;
+    case E4_ADJ_INPUT_GAIN:
+        if (ts.tx_audio_source == TX_AUDIO_MIC)
+            snprintf(out, out_len, "MIC %u", ts.tx_gain[ts.tx_audio_source]);
+        else if (ts.tx_audio_source == TX_AUDIO_LINEIN_L)
+            snprintf(out, out_len, "L-L %u", ts.tx_gain[ts.tx_audio_source]);
+        else if (ts.tx_audio_source == TX_AUDIO_LINEIN_R)
+            snprintf(out, out_len, "L-R %u", ts.tx_gain[ts.tx_audio_source]);
+        else
+            snprintf(out, out_len, "EXT");
+        break;
+    case E4_ADJ_TX_COMP:
+        if (ts.tx_comp_level == TX_AUDIO_COMPRESSION_MIN) snprintf(out, out_len, "OFF");
+        else if (ts.tx_comp_level == TX_AUDIO_COMPRESSION_MAX) snprintf(out, out_len, "CUS");
+        else snprintf(out, out_len, "%d", ts.tx_comp_level);
+        break;
+    case E4_ADJ_NB_LEVEL:
+        snprintf(out, out_len, "%u", ts.dsp.nb_setting);
+        break;
+    case E4_ADJ_NR_LEVEL:
+        snprintf(out, out_len, "%u", ts.dsp.nr_strength);
+        break;
+    case E4_ADJ_BASS:
+        snprintf(out, out_len, "%d", ts.txrx_mode == TRX_MODE_TX ? ts.dsp.tx_bass_gain : ts.dsp.bass_gain);
+        break;
+    case E4_ADJ_TREBLE:
+        snprintf(out, out_len, "%d", ts.txrx_mode == TRX_MODE_TX ? ts.dsp.tx_treble_gain : ts.dsp.treble_gain);
+        break;
+    case E4_ADJ_NOTCH_FREQ:
+        snprintf(out, out_len, "%lu", ts.dsp.notch_frequency);
+        break;
+    case E4_ADJ_PEAK_FREQ:
+        snprintf(out, out_len, "%lu", ts.dsp.peak_frequency);
+        break;
+    case E4_ADJ_CW_SPEED:
+        snprintf(out, out_len, "%u WPM", ts.cw_keyer_speed);
+        break;
+    case E4_ADJ_SIDETONE:
+        snprintf(out, out_len, "%u", ts.cw_sidetone_gain);
+        break;
+    case E4_ADJ_RTTY_SPEED:
+        snprintf(out, out_len, "%s", rtty_speeds[rtty_ctrl_config.speed_idx].label);
+        break;
+    case E4_ADJ_RTTY_SHIFT:
+        snprintf(out, out_len, "%s", rtty_shifts[rtty_ctrl_config.shift_idx].label);
+        break;
+    case E4_ADJ_PSK_SPEED:
+        snprintf(out, out_len, "%s", psk_speeds[psk_ctrl_config.speed_idx].label);
+        break;
+    case E4_ADJ_QUICK:
+        snprintf(out, out_len, "OPEN");
+        break;
+    default:
+        snprintf(out, out_len, "-");
+        break;
+    }
+}
+
+static const char* UiDriver_E4DspModeText(uint8_t mode)
+{
+    static const char* const names[DSP_SWITCH_MAX] = { "OFF", "NR", "A-NOT", "NR+NOT", "M-NOT", "PEAK" };
+    return mode < DSP_SWITCH_MAX ? names[mode] : "?";
+}
+
+static const char* UiDriver_E4InputText(void)
+{
+    static const char* const names[TX_AUDIO_NUM] = { "MIC", "LINE-L", "LINE-R", "DIG", "DIG-IQ" };
+    return ts.tx_audio_source < TX_AUDIO_NUM ? names[ts.tx_audio_source] : "?";
+}
+
+static const char* UiDriver_E4KeyerModeText(void)
+{
+    static const char* const names[] = { "IAMB-B", "IAMB-A", "STRAIGHT", "ULTIM" };
+    return ts.cw_keyer_mode <= CW_KEYER_MODE_ULTIMATE ? names[ts.cw_keyer_mode] : "?";
+}
+
+static void UiDriver_E4FormatQuickValue(uint8_t item, char* out, size_t out_len)
+{
+    const char* names[2] = { NULL, NULL };
+    switch ((UiE4QuickId)item)
+    {
+    case E4_QCK_NB:
+        snprintf(out, out_len, "%s", is_dsp_nb() ? "ON" : "OFF");
+        break;
+    case E4_QCK_DSP:
+        snprintf(out, out_len, "%s", UiDriver_E4DspModeText(ts.dsp.mode));
+        break;
+    case E4_QCK_INPUT:
+        snprintf(out, out_len, "%s", UiDriver_E4InputText());
+        break;
+    case E4_QCK_MACRO:
+        snprintf(out, out_len, "%s", ts.keyer_mode.active ? "ON" : "OFF");
+        break;
+    case E4_QCK_KEYER_MODE:
+        snprintf(out, out_len, "%s", UiDriver_E4KeyerModeText());
+        break;
+    case E4_QCK_DIGITAL_MODE:
+        if (ts.digital_mode < DigitalMode_Num_Modes)
+            snprintf(out, out_len, "%s", digimodes[ts.digital_mode].label);
+        else
+            snprintf(out, out_len, "?");
+        break;
+    case E4_QCK_FILTER:
+        AudioFilter_GetNamesOfFilterPath(ts.filter_path, names);
+        snprintf(out, out_len, "%s", names[1] != NULL ? names[1] : names[0]);
+        break;
+    case E4_QCK_BAND:
+        snprintf(out, out_len, "%s", ts.band != NULL ? ts.band->name : "GEN");
+        break;
+    case E4_QCK_DYNAMIC_TUNE:
+        snprintf(out, out_len, "%s", (ts.flags1 & FLAGS1_DYN_TUNE_ENABLE) ? "ON" : "OFF");
+        break;
+    case E4_QCK_SPECTRUM:
+        switch (UiDriver_GetSpectrumMode())
+        {
+        case SPECTRUM_WATERFALL: snprintf(out, out_len, "WFALL"); break;
+        case SPECTRUM_SCOPE: snprintf(out, out_len, "SCOPE"); break;
+        case SPECTRUM_DUAL: snprintf(out, out_len, "DUAL"); break;
+        default: snprintf(out, out_len, "OFF"); break;
+        }
+        break;
+    default:
+        snprintf(out, out_len, "-");
+        break;
+    }
+}
+
+#define E4_PANEL_X                 0U
+#define E4_PANEL_Y                 16U
+#define E4_PANEL_FRAME_Y           15U
+#define E4_PANEL_W                 116U
+#define E4_PANEL_ROW_H             12U
+#define E4_PANEL_ACTIVE_Y          (E4_PANEL_Y + 2U * E4_PANEL_ROW_H)
+#define E4_PANEL_ACTIVE_H          (2U * E4_PANEL_ROW_H)
+#define E4_ADJ_VISIBLE_COUNT       6U
+#define E4_QUICK_VISIBLE_COUNT     6U
+#define E4_ADJ_PANEL_H             (7U * E4_PANEL_ROW_H)
+#define E4_QUICK_PANEL_H           (7U * E4_PANEL_ROW_H)
+#define E4_PANEL_FRAME_H           (E4_QUICK_PANEL_H + 4U)
+#define E4_PANEL_CLEAR_H           E4_PANEL_FRAME_H
+#define E4_PANEL_FONT              0U       /* 8x12 bold fixed-width font */
+#define E4_STATUS_TEXT_MAX         16U
+
+static bool ui_e4_step_marker_drawn = false;
+static uint16_t ui_e4_marker_x = 0;
+static uint16_t ui_e4_marker_y = 0;
+static uint16_t ui_e4_marker_width = 0;
+static bool ui_e4_marker_split = false;
+
+static void UiDriver_E4DrawBorder(uint16_t x, uint16_t y, uint16_t w, uint16_t h, uint32_t color, uint8_t thickness)
+{
+    for (uint8_t inset = 0; inset < thickness && (uint16_t)(inset * 2U) < w && (uint16_t)(inset * 2U) < h; inset++)
+    {
+        UiLcdHy28_DrawEmptyRect(x + inset, y + inset, h - (uint16_t)(inset * 2U) - 1U,
+                w - (uint16_t)(inset * 2U) - 1U, color);
+    }
+}
+
+static void UiDriver_E4DrawCompactRow(uint16_t y, const char* short_name, const char* value)
+{
+    UiLcdHy28_DrawFullRect(E4_PANEL_X, y, E4_PANEL_ROW_H, E4_PANEL_W, Black);
+    UiLcdHy28_PrintText(E4_PANEL_X + 3U, y + 1U, short_name, Grey2, Black, E4_PANEL_FONT);
+    UiLcdHy28_PrintTextRight(E4_PANEL_X + E4_PANEL_W - 3U, y + 1U, value, Grey2, Black, E4_PANEL_FONT);
+}
+
+static void UiDriver_E4DrawActiveRows(uint16_t y, const char* long_name, const char* value, bool quick, bool editing)
+{
+    const uint32_t value_bg = editing ? Orange : Black;
+    const uint32_t value_fg = editing ? Black : White;
+    const uint16_t name_x = E4_PANEL_X + (quick ? 16U : 3U);
+    const uint16_t name_w = E4_PANEL_W - (quick ? 19U : 6U);
+
+    // Navigation highlights the center name row throughout the complete E4
+    // list. Editing keeps the current full two-row orange selection. Draw the
+    // thick center border before the glyphs so it cannot cut off their tops.
+    UiLcdHy28_DrawFullRect(E4_PANEL_X, y, E4_PANEL_ROW_H, E4_PANEL_W, Orange);
+    UiLcdHy28_DrawFullRect(E4_PANEL_X, y + E4_PANEL_ROW_H, E4_PANEL_ROW_H, E4_PANEL_W, value_bg);
+    UiDriver_E4DrawBorder(E4_PANEL_X, y, E4_PANEL_W, E4_PANEL_ACTIVE_H, Orange, 3U);
+    if (quick)
+    {
+        UiLcdHy28_PrintText(E4_PANEL_X + 4U, y + 1U, "Q", Black, Orange, E4_PANEL_FONT);
+    }
+    UiLcdHy28_PrintTextCentered(name_x, y + 1U, name_w, long_name, Black, Orange, E4_PANEL_FONT);
+    UiLcdHy28_PrintTextCentered(E4_PANEL_X + 3U, y + E4_PANEL_ROW_H + 1U, E4_PANEL_W - 6U,
+            value, value_fg, value_bg, E4_PANEL_FONT);
+
+    // The value row's background/text repaint can cover the lower edge of the
+    // center selection frame. Restore only that edge after the glyphs; doing a
+    // second full border pass would clip the top of the center name again.
+    UiLcdHy28_DrawStraightLineDouble(E4_PANEL_X,
+            y + E4_PANEL_ACTIVE_H - 1U, E4_PANEL_W, LCD_DIR_HORIZONTAL, Orange);
+}
+
+static void UiDriver_E4BuildVisibleItems(uint8_t* visible, uint8_t visible_count, uint8_t current,
+        uint8_t count, bool (*applicable)(uint8_t))
+{
+    const uint8_t center = 2U;
+    visible[center] = current;
+    for (uint8_t idx = center; idx > 0U; idx--)
+    {
+        visible[idx - 1U] = UiDriver_E4NextApplicable(visible[idx], -1, count, applicable);
+    }
+    for (uint8_t idx = center + 1U; idx < visible_count; idx++)
+    {
+        visible[idx] = UiDriver_E4NextApplicable(visible[idx - 1U], 1, count, applicable);
+    }
+}
+
+static void UiDriver_E4RenderAdjustPanel(void)
+{
+    uint8_t visible[E4_ADJ_VISIBLE_COUNT];
+    char value[20];
+
+    UiDriver_E4BuildVisibleItems(visible, E4_ADJ_VISIBLE_COUNT, ui_e4_adjust_item,
+            E4_ADJ_COUNT, UiDriver_E4AdjustApplicable);
+    for (uint8_t row = 0; row < E4_ADJ_VISIBLE_COUNT; row++)
+    {
+        const uint8_t item = visible[row];
+        UiDriver_E4FormatAdjustValue(item, value, sizeof(value));
+        if (row == 2U)
+        {
+            UiDriver_E4DrawActiveRows(E4_PANEL_ACTIVE_Y, ui_e4_adjust_text[item].long_name, value,
+                    false, ui_e4_state == UI_E4_ADJ_SET);
+        }
+        else
+        {
+            const uint16_t y = row < 2U
+                    ? (uint16_t)(E4_PANEL_Y + row * E4_PANEL_ROW_H)
+                    : (uint16_t)(E4_PANEL_ACTIVE_Y + E4_PANEL_ACTIVE_H + (row - 3U) * E4_PANEL_ROW_H);
+            UiDriver_E4DrawCompactRow(y, ui_e4_adjust_text[item].short_name, value);
+        }
+    }
+    UiDriver_E4DrawBorder(E4_PANEL_X, E4_PANEL_FRAME_Y, E4_PANEL_W, E4_PANEL_FRAME_H, Orange, 2U);
+}
+
+static void UiDriver_E4RenderQuickPanel(void)
+{
+    uint8_t visible[E4_QUICK_VISIBLE_COUNT];
+    char value[20];
+
+    UiDriver_E4BuildVisibleItems(visible, E4_QUICK_VISIBLE_COUNT, ui_e4_quick_item,
+            E4_QCK_COUNT, UiDriver_E4QuickApplicable);
+    for (uint8_t row = 0; row < E4_QUICK_VISIBLE_COUNT; row++)
+    {
+        const uint8_t item = visible[row];
+        UiDriver_E4FormatQuickValue(item, value, sizeof(value));
+        if (row == 2U)
+        {
+            UiDriver_E4DrawActiveRows(E4_PANEL_ACTIVE_Y, ui_e4_quick_text[item].long_name, value,
+                    true, ui_e4_state == UI_E4_QCK_SET);
+        }
+        else
+        {
+            const uint16_t y = row < 2U
+                    ? (uint16_t)(E4_PANEL_Y + row * E4_PANEL_ROW_H)
+                    : (uint16_t)(E4_PANEL_ACTIVE_Y + E4_PANEL_ACTIVE_H + (row - 3U) * E4_PANEL_ROW_H);
+            UiDriver_E4DrawCompactRow(y, ui_e4_quick_text[item].short_name, value);
+        }
+    }
+    UiDriver_E4DrawBorder(E4_PANEL_X, E4_PANEL_FRAME_Y, E4_PANEL_W, E4_PANEL_FRAME_H, Orange, 2U);
+}
+
+static void UiDriver_E4RenderPanel(void)
+{
+    if (ts.Layout->Size.x != 320 || ts.menu_mode)
+    {
+        return;
+    }
+
+    UiDriver_E4EnsureSelection();
+    // Always clear the largest panel so ADJ/QCK transitions cannot leave the
+    // third lower row or its outer frame behind.
+    UiLcdHy28_DrawFullRect(E4_PANEL_X, E4_PANEL_FRAME_Y, E4_PANEL_CLEAR_H, E4_PANEL_W, Black);
+
+    if (ui_e4_state == UI_E4_QCK_NAV || ui_e4_state == UI_E4_QCK_SET)
+    {
+        UiDriver_E4RenderQuickPanel();
+    }
+    else
+    {
+        UiDriver_E4RenderAdjustPanel();
+    }
+}
+
+static void UiDriver_E4StepText(char* out, size_t out_len)
+{
+    if (df.tuning_step >= 1000000U)
+        snprintf(out, out_len, "TUN %lu MHz", df.tuning_step / 1000000U);
+    else if (df.tuning_step >= 1000U)
+        snprintf(out, out_len, "TUN %lu kHz", df.tuning_step / 1000U);
+    else
+        snprintf(out, out_len, "TUN %lu Hz", df.tuning_step);
+}
+
+static void UiDriver_E4ClearStepMarker(void)
+{
+    if (!ui_e4_step_marker_drawn)
+    {
+        return;
+    }
+
+    // Clear only the marker that was actually drawn. The former full-width
+    // cleanup crossed the large frequency display and damaged glyph rows.
+    UiLcdHy28_DrawStraightLineDouble(ui_e4_marker_x, ui_e4_marker_y,
+            ui_e4_marker_width, LCD_DIR_HORIZONTAL, Black);
+    if (ui_e4_marker_split)
+    {
+        UiLcdHy28_DrawStraightLineDouble(ui_e4_marker_x, ui_e4_marker_y + 12U,
+                ui_e4_marker_width, LCD_DIR_HORIZONTAL, Black);
+    }
+    ui_e4_step_marker_drawn = false;
+    ui_e4_marker_split = false;
+}
+
+static void UiDriver_E4RenderStepMarker(void)
+{
+    UiDriver_E4ClearStepMarker();
+    if (ui_e4_state != UI_E4_TUNING || df.tuning_step == 0U)
+    {
+        return;
+    }
+
+    uint32_t step = df.tuning_step;
+    uint8_t pow10 = 0;
+    while (step > 1U && step % 10U == 0U)
+    {
+        step /= 10U;
+        pow10++;
+    }
+    if (step != 1U || pow10 >= MAX_DIGITS)
+    {
+        return;
+    }
+
+    const bool split = is_splitmode();
+    const uint16_t font_width = split ? SMALL_FONT_WIDTH : LARGE_FONT_WIDTH;
+    const uint16_t x_pos = split ? ts.Layout->TUNE_SPLIT_FREQ_X : ts.Layout->TUNE_FREQ.x;
+    // The large 16x24 glyphs end at y+23. Keep a two-pixel gap before the
+    // marker so drawing or clearing it cannot nick the bottom of a digit.
+    const uint16_t y_pos = split ? ts.Layout->TUNE_FREQ.y + 12U : ts.Layout->TUNE_FREQ.y + 26U;
+    const uint16_t x_right = x_pos + 9U * font_width;
+    const uint16_t group_space = 3U * font_width + font_width / 2U;
+    const uint16_t line_pos = x_right - (pow10 % 3U) * font_width - (pow10 / 3U) * group_space;
+    UiLcdHy28_DrawStraightLineDouble(line_pos, y_pos, font_width, LCD_DIR_HORIZONTAL, White);
+    if (split)
+    {
+        UiLcdHy28_DrawStraightLineDouble(line_pos, ts.Layout->TUNE_SPLIT_FREQ_Y_TX + 12U,
+                font_width, LCD_DIR_HORIZONTAL, White);
+    }
+    ui_e4_marker_x = line_pos;
+    ui_e4_marker_y = y_pos;
+    ui_e4_marker_width = font_width;
+    ui_e4_marker_split = split;
+    ui_e4_step_marker_drawn = true;
+}
+
+static void UiDriver_E4RenderStatus(void)
+{
+    if (ts.Layout->Size.x != 320)
+    {
+        return;
+    }
+
+    char status[E4_STATUS_TEXT_MAX];
+    switch (ui_e4_state)
+    {
+    case UI_E4_ADJ_NAV: snprintf(status, sizeof(status), "ADJ NAV"); break;
+    case UI_E4_ADJ_SET: snprintf(status, sizeof(status), "ADJ SET"); break;
+    case UI_E4_QCK_NAV: snprintf(status, sizeof(status), "QCK NAV"); break;
+    case UI_E4_QCK_SET: snprintf(status, sizeof(status), "QCK SET"); break;
+    case UI_E4_TUNING: UiDriver_E4StepText(status, sizeof(status)); break;
+    case UI_E4_MENU_NAV: snprintf(status, sizeof(status), "MNU NAV"); break;
+    case UI_E4_MENU_SET: snprintf(status, sizeof(status), "MNU SET"); break;
+    default: snprintf(status, sizeof(status), "E4"); break;
+    }
+    // Keep the repaint cell no wider than the longest E4 status. The layout's
+    // wider touch region starts 10 px inside the LSB/USB box, so clearing all of
+    // it would erase the right edge of that blue box on every status refresh.
+    const uint8_t status_font = 4U;
+    const uint16_t status_w = UiLcdHy28_TextWidth("TUN 100 kHz", status_font);
+    const uint16_t status_x = ts.Layout->TUNE_STEP.x
+            + (ts.Layout->TUNE_STEP.w - status_w + 1U) / 2U;
+    UiLcdHy28_DrawFullRect(status_x, ts.Layout->TUNE_STEP.y,
+            ts.Layout->TUNE_STEP.h, status_w, Black);
+    UiLcdHy28_PrintTextCentered(status_x, ts.Layout->TUNE_STEP.y,
+            status_w, status, White, Black, status_font);
+    UiDriver_E4RenderStepMarker();
+}
+
+static float32_t UiDriver_E4PeakMaxFrequency(void)
+{
+    return ts.filters_p != NULL && ts.filters_p->sample_rate_dec == RX_DECIMATION_RATE_24KHZ ? 10000.0f : 5000.0f;
+}
+
+static void UiDriver_E4AdjustValue(int8_t direction)
+{
+    const int32_t step = direction < 0 ? -1 : 1;
+    switch ((UiE4AdjustId)ui_e4_adjust_item)
+    {
+    case E4_ADJ_AF_GAIN:
+        ts.rx_gain[RX_AUDIO_SPKR].value = change_and_limit_uint(ts.rx_gain[RX_AUDIO_SPKR].value, step, 0, ts.rx_gain[RX_AUDIO_SPKR].max);
+        break;
+    case E4_ADJ_RF_GAIN:
+        if (ts.dmod_mode == DEMOD_FM)
+            ts.fm_sql_threshold = change_and_limit_uint(ts.fm_sql_threshold, step, 0, FM_SQUELCH_MAX);
+        else
+        {
+            agc_wdsp_conf.thresh = change_and_limit_int(agc_wdsp_conf.thresh, step, -20, 120);
+            AudioDriver_AgcWdsp_Set();
+        }
+        break;
+    case E4_ADJ_RIT:
+        ts.rit_value = change_and_limit_int(ts.rit_value, step, MIN_RIT_VALUE, MAX_RIT_VALUE);
+        ts.dial_moved = true;
+        UiDriver_FrequencyUpdateLOandDisplay(false);
+        break;
+    case E4_ADJ_INPUT_GAIN:
+    {
+        const uint16_t min = ts.tx_audio_source == TX_AUDIO_MIC ? MIC_GAIN_MIN : LINE_GAIN_MIN;
+        const uint16_t max = ts.tx_audio_source == TX_AUDIO_MIC ? MIC_GAIN_MAX : LINE_GAIN_MAX;
+        ts.tx_gain[ts.tx_audio_source] = change_and_limit_uint(ts.tx_gain[ts.tx_audio_source], step, min, max);
+        if (ts.tx_audio_source == TX_AUDIO_MIC) Codec_SwitchMicTxRxMode(ts.txrx_mode);
+        else if (ts.txrx_mode == TRX_MODE_TX) Codec_LineInGainAdj(ts.tx_gain[ts.tx_audio_source]);
+        break;
+    }
+    case E4_ADJ_TX_COMP:
+        ts.tx_comp_level = change_and_limit_int(ts.tx_comp_level, step, TX_AUDIO_COMPRESSION_MIN, TX_AUDIO_COMPRESSION_MAX);
+        AudioManagement_CalcTxCompLevel();
+        break;
+    case E4_ADJ_NB_LEVEL:
+        ts.dsp.nb_setting = change_and_limit_uint(ts.dsp.nb_setting, step, 0, MAX_NB_SETTING);
+        break;
+    case E4_ADJ_NR_LEVEL:
+    {
+        int nr_step = DSP_NR_STRENGTH_STEP;
+        if (ts.dsp.nr_strength >= 190 || ts.dsp.nr_strength <= 10) nr_step = 1;
+        ts.dsp.nr_strength = change_and_limit_uint(ts.dsp.nr_strength, step * nr_step, DSP_NR_STRENGTH_MIN, DSP_NR_STRENGTH_MAX);
+        if (ts.dsp.nr_strength == 189) ts.dsp.nr_strength = 185;
+        if (ts.dsp.nr_strength == 11) ts.dsp.nr_strength = 15;
+        nr_params.alpha = 0.799f + ((float32_t)ts.dsp.nr_strength / 1000.0f);
+        break;
+    }
+    case E4_ADJ_BASS:
+        if (ts.txrx_mode == TRX_MODE_TX) ts.dsp.tx_bass_gain = change_and_limit_int(ts.dsp.tx_bass_gain, step, MIN_TX_BASS, MAX_TX_BASS);
+        else ts.dsp.bass_gain = change_and_limit_int(ts.dsp.bass_gain, step, MIN_BASS, MAX_BASS);
+        AudioDriver_SetProcessingChain(ts.dmod_mode, false);
+        break;
+    case E4_ADJ_TREBLE:
+        if (ts.txrx_mode == TRX_MODE_TX) ts.dsp.tx_treble_gain = change_and_limit_int(ts.dsp.tx_treble_gain, step, MIN_TX_TREBLE, MAX_TX_TREBLE);
+        else ts.dsp.treble_gain = change_and_limit_int(ts.dsp.treble_gain, step, MIN_TREBLE, MAX_TREBLE);
+        AudioDriver_SetProcessingChain(ts.dmod_mode, false);
+        break;
+    case E4_ADJ_NOTCH_FREQ:
+        ts.dsp.notch_frequency = change_and_limit_int(ts.dsp.notch_frequency, step * 5, MIN_PEAK_NOTCH_FREQ, (int32_t)UiDriver_E4PeakMaxFrequency());
+        AudioDriver_SetProcessingChain(ts.dmod_mode, false);
+        break;
+    case E4_ADJ_PEAK_FREQ:
+        ts.dsp.peak_frequency = change_and_limit_int(ts.dsp.peak_frequency, step * 5, MIN_PEAK_NOTCH_FREQ, (int32_t)UiDriver_E4PeakMaxFrequency());
+        AudioDriver_SetProcessingChain(ts.dmod_mode, false);
+        break;
+    case E4_ADJ_CW_SPEED:
+        ts.cw_keyer_speed = change_and_limit_uint(ts.cw_keyer_speed, step, CW_KEYER_SPEED_MIN, CW_KEYER_SPEED_MAX);
+        CwGen_SetSpeed();
+        break;
+    case E4_ADJ_SIDETONE:
+        ts.cw_sidetone_gain = change_and_limit_uint(ts.cw_sidetone_gain, step, 0, SIDETONE_MAX_GAIN);
+        Codec_TxSidetoneSetgain(ts.txrx_mode);
+        break;
+    case E4_ADJ_RTTY_SPEED:
+        rtty_ctrl_config.speed_idx = change_and_limit_int(rtty_ctrl_config.speed_idx, step, 0, RTTY_SPEED_NUM - 1);
+        Rtty_Modem_Init(ts.samp_rate);
+        break;
+    case E4_ADJ_RTTY_SHIFT:
+        rtty_ctrl_config.shift_idx = change_and_limit_int(rtty_ctrl_config.shift_idx, step, 0, RTTY_SHIFT_NUM - 1);
+        Rtty_Modem_Init(ts.samp_rate);
+        break;
+    case E4_ADJ_PSK_SPEED:
+        psk_ctrl_config.speed_idx = change_and_limit_int(psk_ctrl_config.speed_idx, step, 0, PSK_SPEED_NUM - 1);
+        Psk_Modem_Init(ts.samp_rate);
+        break;
+    default:
+        break;
+    }
+    ts.menu_var_changed = true;
+    UiDriver_DisplayFButton_F1MenuExit();
+}
+
+static uint8_t UiDriver_E4NextDigitalMode(uint8_t current, int8_t direction)
+{
+    uint8_t mode = current;
+    for (uint8_t tries = 0; tries < DigitalMode_Num_Modes; tries++)
+    {
+        mode = direction > 0 ? (uint8_t)((mode + 1U) % DigitalMode_Num_Modes) : (uint8_t)((mode + DigitalMode_Num_Modes - 1U) % DigitalMode_Num_Modes);
+        if (digimodes[mode].enabled) return mode;
+    }
+    return current;
+}
+
+static void UiDriver_E4QuickValue(int8_t direction)
+{
+    switch ((UiE4QuickId)ui_e4_quick_item)
+    {
+    case E4_QCK_NB:
+        if (direction > 0) ts.dsp.active |= DSP_NB_ENABLE;
+        else ts.dsp.active &= ~DSP_NB_ENABLE;
+        break;
+    case E4_QCK_DSP:
+        UiDriver_UpdateDSPmode(direction > 0 ? (uint8_t)(ts.dsp.mode + 1U) : (uint8_t)(ts.dsp.mode == 0 ? DSP_SWITCH_MAX - 1 : ts.dsp.mode - 1U));
+        break;
+    case E4_QCK_INPUT:
+        ts.tx_audio_source = direction > 0 ? (uint8_t)((ts.tx_audio_source + 1U) % TX_AUDIO_NUM) : (uint8_t)((ts.tx_audio_source + TX_AUDIO_NUM - 1U) % TX_AUDIO_NUM);
+        if (ts.tx_audio_source == TX_AUDIO_MIC) Codec_SwitchMicTxRxMode(ts.txrx_mode);
+        else if ((ts.tx_audio_source == TX_AUDIO_LINEIN_L || ts.tx_audio_source == TX_AUDIO_LINEIN_R) && ts.txrx_mode == TRX_MODE_TX) Codec_LineInGainAdj(ts.tx_gain[ts.tx_audio_source]);
+        break;
+    case E4_QCK_MACRO:
+        ts.keyer_mode.active = direction > 0;
+        UiDriver_CreateFunctionButtons(false);
+        break;
+    case E4_QCK_KEYER_MODE:
+        ts.cw_keyer_mode = direction > 0 ? (uint8_t)((ts.cw_keyer_mode + 1U) % (CW_KEYER_MODE_ULTIMATE + 1U)) : (uint8_t)((ts.cw_keyer_mode + CW_KEYER_MODE_ULTIMATE) % (CW_KEYER_MODE_ULTIMATE + 1U));
+        break;
+    case E4_QCK_DIGITAL_MODE:
+        ts.digital_mode = UiDriver_E4NextDigitalMode(ts.digital_mode, direction);
+        UiDriver_ToggleDigitalMode();
+        break;
+    case E4_QCK_FILTER:
+        AudioFilter_NextApplicableFilterPath(PATH_ALL_APPLICABLE | (direction < 0 ? PATH_DOWN : PATH_UP), AudioFilter_GetFilterModeFromDemodMode(ts.dmod_mode), ts.filter_path);
+        AudioDriver_SetProcessingChain(ts.dmod_mode, false);
+        UiDriver_UpdateDisplayAfterParamChange();
+        break;
+    case E4_QCK_BAND:
+        UiDriver_ChangeBand(direction > 0);
+        break;
+    case E4_QCK_DYNAMIC_TUNE:
+        if (direction > 0) ts.flags1 |= FLAGS1_DYN_TUNE_ENABLE;
+        else ts.flags1 &= ~FLAGS1_DYN_TUNE_ENABLE;
+        break;
+    case E4_QCK_SPECTRUM:
+    {
+        SpectrumMode_t mode = UiDriver_GetSpectrumMode();
+        if (mode < SPECTRUM_WATERFALL || mode > SPECTRUM_DUAL) mode = SPECTRUM_DUAL;
+        mode = direction > 0 ? (SpectrumMode_t)(mode == SPECTRUM_DUAL ? SPECTRUM_WATERFALL : mode + 1) : (SpectrumMode_t)(mode == SPECTRUM_WATERFALL ? SPECTRUM_DUAL : mode - 1);
+        UiDriver_SetSpectrumMode(mode);
+        UiSpectrum_ResetSpectrum();
+        UiSpectrum_Init();
+        break;
+    }
+    default:
+        break;
+    }
+    ts.menu_var_changed = true;
+    UiDriver_DisplayFButton_F1MenuExit();
+}
+
+static void UiDriver_E4HandleShortPress(void)
+{
+    switch (ui_e4_state)
+    {
+    case UI_E4_ADJ_NAV:
+        if (ui_e4_adjust_item == E4_ADJ_QUICK) ui_e4_state = UI_E4_QCK_NAV;
+        else ui_e4_state = UI_E4_ADJ_SET;
+        break;
+    case UI_E4_ADJ_SET:
+        ui_e4_state = UI_E4_ADJ_NAV;
+        break;
+    case UI_E4_QCK_NAV:
+        ui_e4_state = UI_E4_QCK_SET;
+        break;
+    case UI_E4_QCK_SET:
+        ui_e4_state = UI_E4_QCK_NAV;
+        break;
+    case UI_E4_TUNING:
+        UiDriver_ChangeTuningStep(true);
+        break;
+    case UI_E4_MENU_NAV:
+        if (UiMenu_CurrentItemIsGroup()) UiMenu_ActivateCurrentItem();
+        else if (UiMenu_CurrentItemIsEditable())
+        {
+            ui_e4_state = UI_E4_MENU_SET;
+            UiMenu_SetCursorEditing(true);
+        }
+        break;
+    case UI_E4_MENU_SET:
+        ui_e4_state = UI_E4_MENU_NAV;
+        ts.menu_var = 0;
+        UiMenu_SetCursorEditing(false);
+        break;
+    }
+    UiDriver_E4RenderPanel();
+    UiDriver_E4RenderStatus();
+}
+
+static void UiDriver_E4HandleLongPress(void)
+{
+    if (ts.menu_mode)
+    {
+        return;
+    }
+    if (ui_e4_state == UI_E4_QCK_NAV || ui_e4_state == UI_E4_QCK_SET)
+        ui_e4_state = UI_E4_ADJ_NAV;
+    else if (ui_e4_state == UI_E4_TUNING)
+        ui_e4_state = UI_E4_ADJ_NAV;
+    else
+        ui_e4_state = UI_E4_TUNING;
+    UiDriver_E4RenderPanel();
+    UiDriver_E4RenderStatus();
+}
+
+static void UiDriver_CheckSingleEncoder(void)
+{
+    if (ui_e4_state == UI_E4_TUNING)
+    {
+        // Drain movement while PC4 is held so it cannot be applied after the
+        // short/long press event has been delivered.
+        if (UiDriver_IsButtonPressed(BUTTON_E4_SWITCH_PRESSED))
+        {
+            (void)UiDriverEncoderRead(ENCFREQ);
+            return;
+        }
+        UiDriver_CheckFrequencyEncoder();
+        return;
+    }
+
+    const int32_t pot_diff = UiDriverEncoderRead(ENCFREQ);
+    if (pot_diff == 0) return;
+    UiDriver_LcdBlankingStartTimer();
+    if (UiDriver_IsButtonPressed(BUTTON_E4_SWITCH_PRESSED)) return;
+
+    const int8_t direction = UiDriver_E4Direction(pot_diff);
+    switch (ui_e4_state)
+    {
+    case UI_E4_ADJ_NAV:
+        ui_e4_adjust_item = UiDriver_E4NextApplicable(ui_e4_adjust_item, direction, E4_ADJ_COUNT, UiDriver_E4AdjustApplicable);
+        break;
+    case UI_E4_ADJ_SET:
+        UiDriver_E4AdjustValue(direction);
+        break;
+    case UI_E4_QCK_NAV:
+        ui_e4_quick_item = UiDriver_E4NextApplicable(ui_e4_quick_item, direction, E4_QCK_COUNT, UiDriver_E4QuickApplicable);
+        break;
+    case UI_E4_QCK_SET:
+        UiDriver_E4QuickValue(direction);
+        break;
+    case UI_E4_TUNING:
+        return;
+    case UI_E4_MENU_NAV:
+        UiMenu_RenderChangeItem(pot_diff);
+        break;
+    case UI_E4_MENU_SET:
+        UiMenu_RenderChangeItemValue(pot_diff);
+        UiDriver_DisplayFButton_F1MenuExit();
+        break;
+    }
+    UiDriver_E4RenderPanel();
+    UiDriver_E4RenderStatus();
+}
+
+#endif
+
 static void UiDriver_CheckEncoderOne()
 {
 	int32_t pot_diff = UiDriverEncoderRead(ENC1);
@@ -3851,14 +4723,7 @@ static void UiDriver_CheckEncoderOne()
 		}
 	}
 }
-//
-//*----------------------------------------------------------------------------
-//* Function Name       : UiDriverCheckEncoderTwo
-//* Object              :
-//* Input Parameters    :
-//* Output Parameters   :
-//* Functions called    :
-//*----------------------------------------------------------------------------
+
 /**
  * @brief 函数：执行相关界面驱动操作
  */
@@ -4129,14 +4994,7 @@ static void UiDriver_CheckEncoderTwo()
 	}
 }
 
-//
-//*----------------------------------------------------------------------------
-//* Function Name       : UiDriverCheckEncoderThree
-//* Object              :
-//* Input Parameters    :
-//* Output Parameters   :
-//* Functions called    :
-//*----------------------------------------------------------------------------
+
 /**
  * @brief 函数：执行相关界面驱动操作
  */
@@ -4249,6 +5107,11 @@ static bool UiDriver_IsApplicableEncoderOneMode(uint8_t mode)
  */
 static void UiDriver_DisplayEncoderOneMode()
 {
+#ifdef UI_BRD_MCHF
+	UiDriver_E4RenderPanel();
+	return;
+#endif
+
 	// upper box
 	UiDriver_DisplayAfGain(ts.enc_one_mode == ENC_ONE_MODE_AUDIO_GAIN);
 
@@ -4309,6 +5172,11 @@ static bool UiDriver_IsApplicableEncoderTwoMode(uint8_t mode)
  */
 static void UiDriver_DisplayEncoderTwoMode()
 {
+#ifdef UI_BRD_MCHF
+	UiDriver_E4RenderPanel();
+	return;
+#endif
+
 
 	uint8_t inactive = ts.menu_mode?0:1;
 	// 用于进入菜单模式后禁用所有活动显示
@@ -4383,6 +5251,11 @@ static bool UiDriver_IsApplicableEncoderThreeMode(uint8_t mode)
  */
 static void UiDriver_DisplayEncoderThreeMode()
 {
+#ifdef UI_BRD_MCHF
+	UiDriver_E4RenderPanel();
+	return;
+#endif
+
 	// upper box
 	UiDriver_DisplayRit(ts.enc_thr_mode == ENC_THREE_MODE_RIT);
 
@@ -4469,6 +5342,11 @@ static void UiDriver_ChangeEncoderThreeMode()
  */
 static void UiDriver_DisplayAfGain(bool encoder_active)
 {
+#ifdef UI_BRD_MCHF
+	UiDriver_E4RenderPanel();
+	return;
+#endif
+
 	UiDriver_EncoderDisplaySimple(0,0,"AFG", encoder_active, ts.rx_gain[RX_AUDIO_SPKR].value);
 }
 
@@ -4477,6 +5355,11 @@ static void UiDriver_DisplayAfGain(bool encoder_active)
  */
 static void UiDriver_DisplaySidetoneGain(bool encoder_active)
 {
+#ifdef UI_BRD_MCHF
+	UiDriver_E4RenderPanel();
+	return;
+#endif
+
 	UiDriver_EncoderDisplaySimple(1,0,"STG", encoder_active, ts.cw_sidetone_gain);
 }
 
@@ -4485,6 +5368,11 @@ static void UiDriver_DisplaySidetoneGain(bool encoder_active)
  */
 static void UiDriver_DisplayCmpLevel(bool encoder_active)
 {
+#ifdef UI_BRD_MCHF
+	UiDriver_E4RenderPanel();
+	return;
+#endif
+
 	ushort 	color = encoder_active?White:Grey;
 	char	temp[5];
 	const char* outs;
@@ -4520,6 +5408,11 @@ uint32_t UiDriver_GetActiveDSPFunctions()
  */
 static void UiDriver_DisplayDSPMode(bool encoder_active)
 {
+#ifdef UI_BRD_MCHF
+	UiDriver_E4RenderPanel();
+	return;
+#endif
+
 	uint32_t clr = White;
 	uint32_t clr_val = White;
 
@@ -4580,6 +5473,11 @@ static void UiDriver_DisplayDSPMode(bool encoder_active)
  */
 static void UiDriver_DisplayKeyerSpeed(bool encoder_active)
 {
+#ifdef UI_BRD_MCHF
+	UiDriver_E4RenderPanel();
+	return;
+#endif
+
 	uint16_t 	color = encoder_active?White:Grey;
 	const char* txt;
 	char  txt_buf[5];
@@ -4623,6 +5521,11 @@ static void UiDriver_DisplayRttyShift(bool encoder_active)
  */
 static void UiDriver_DisplayLineInModeAndGain(bool encoder_active)
 {
+#ifdef UI_BRD_MCHF
+	UiDriver_E4RenderPanel();
+	return;
+#endif
+
 	ushort 	color = encoder_active?White:Grey;
 	const char* txt;
 	char  txt_buf[5];
@@ -4670,6 +5573,11 @@ static void UiDriver_DisplayLineInModeAndGain(bool encoder_active)
  */
 static void UiDriver_DisplayRfGain(bool encoder_active)
 {
+#ifdef UI_BRD_MCHF
+	UiDriver_E4RenderPanel();
+	return;
+#endif
+
 	uint32_t color = encoder_active?White:Grey;
 
 	char	temp[5];
@@ -4709,18 +5617,17 @@ uint32_t UiDriver_GetNBColor()
 
     return retval;
 }
-//*----------------------------------------------------------------------------
-//* Function Name       : UiDriverChangeSigProc
-//* Object              : Display settings related to signal processing - DSP NR or Noise Blanker strength
-//* Input Parameters    :
-//* Output Parameters   :
-//* Functions called    :
-//*----------------------------------------------------------------------------
+
 /**
  * @brief 函数：执行相关界面驱动操作
  */
 static void UiDriver_DisplayNoiseBlanker(bool encoder_active)
 {
+#ifdef UI_BRD_MCHF
+	UiDriver_E4RenderPanel();
+	return;
+#endif
+
 	uint32_t 	color = encoder_active?White:Grey;
 	char	temp[5];
 	const char *label, *val_txt;
@@ -4780,18 +5687,17 @@ static void UiDriver_DisplayNoiseBlanker(bool encoder_active)
 
 #define NOTCH_DELTA_Y (2*ENC_ROW_H)
 
-//*----------------------------------------------------------------------------
-//* Function Name       : UiDriverDisplayBass
-//* Object              : Display settings related to bass & treble filter
-//* Input Parameters    :
-//* Output Parameters   :
-//* Functions called    :
-//*----------------------------------------------------------------------------
+
 /**
  * @brief 函数：执行相关界面驱动操作
  */
 static void UiDriver_DisplayTone(bool encoder_active)
 {
+#ifdef UI_BRD_MCHF
+	UiDriver_E4RenderPanel();
+	return;
+#endif
+
 
 	// UiLcdHy28_DrawFullRect(POS_AG_IND_X, POS_AG_IND_Y + NOTCH_DELTA_Y, 16 + 12 , 112, Black);
 
@@ -4825,19 +5731,17 @@ static void UiDriver_DisplayTone(bool encoder_active)
 
 } // end void UiDriverDisplayBass
 
-//
-//*----------------------------------------------------------------------------
-//* Function Name       : UiDriverChangeRit
-//* Object              :
-//* Input Parameters    :
-//* Output Parameters   :
-//* Functions called    :
-//*----------------------------------------------------------------------------
+
 /**
  * @brief 函数：执行相关界面驱动操作
  */
 static void UiDriver_DisplayRit(bool encoder_active)
 {
+#ifdef UI_BRD_MCHF
+	UiDriver_E4RenderPanel();
+	return;
+#endif
+
 	char	temp[5];
 
 	uint32_t color = ts.rit_value? Green : (encoder_active ? White:Grey);
@@ -5172,7 +6076,8 @@ static void UiDriver_HandleTXMeters()
 			}
 			if (txp != NULL)
 			{
-				UiLcdHy28_PrintText(ts.Layout->PWR_NUM_IND.x, ts.Layout->PWR_NUM_IND.y,txp,Grey,Black,0);
+				UiLcdHy28_PrintText(ts.Layout->PWR_NUM_IND.x, ts.Layout->PWR_NUM_IND.y,
+                            txp, Grey, Black, 0);
 			}
 		}
 
@@ -6423,7 +7328,7 @@ static void UiDriver_FirmwareVersionUpdateConfig()
 void UiDriver_StartUpScreenInit()
 {
 	char   tx[100];
-	uint32_t clr;
+	//uint32_t clr;
 	// Clear all
 	UiLcdHy28_LcdClear(Black);
 	uint16_t nextY = ts.Layout->StartUpScreen_START.y;
@@ -6715,7 +7620,7 @@ void UiAction_ChangeSpectrumZoomLevelUp()
  */
 void UiAction_ChangeFrequencyToNextKhz()
 {
-	df.tune_new = floor(df.tune_new / 1000) * 1000;	// 将末三位设置为“0”
+	df.tune_new = floor((float32_t)(df.tune_new) / 1000) * 1000;	// 将末三位设置为“0”
 	UiDriver_FrequencyUpdateLOandDisplay(true);
 }
 
@@ -6900,7 +7805,7 @@ void UiAction_ChangeFrequencyByTouch()
 
 		//uint32_t tunediff = ((IQ_SAMPLE_RATE/slayout.scope.w)/(1 << sd.magnify))*(ts.tp->hr_x-line);
 		int32_t tunediff = sd.hz_per_pixel*(ts.tp->hr_x-line);
-		df.tune_new = lround((df.tune_new + tunediff)/step) * step;
+		df.tune_new = lround((float32_t)(df.tune_new + tunediff)/step) * step;
 		UiDriver_FrequencyUpdateLOandDisplay(true);
 	}
 }
@@ -7277,6 +8182,10 @@ static void UiAction_ToggleMenuMode()
 		if(ts.menu_mode == false)	 	// go into menu mode if NOT already in menu mode and not to halt on startup
 		{
 			ts.menu_mode = true;
+#ifdef UI_BRD_MCHF
+			ui_e4_state = UI_E4_MENU_NAV;
+			UiMenu_SetCursorEditing(false);
+#endif
 			ts.encoder3state = filter_path_change;
 			filter_path_change = false;			// deactivate while in menu mode
 			UiDriver_DisplayFilter();
@@ -7290,6 +8199,9 @@ static void UiAction_ToggleMenuMode()
 			// Grey out adjustments and put encoders in known states
 			//
 			UiDriver_RefreshEncoderDisplay();
+#ifdef UI_BRD_MCHF
+			UiDriver_E4RenderStatus();
+#endif
 
 			ts.menu_var = 0;
 			//
@@ -7299,12 +8211,19 @@ static void UiAction_ToggleMenuMode()
 		else	 	// already in menu mode - we now exit
 		{
 			ts.menu_mode = false;
+#ifdef UI_BRD_MCHF
+			UiMenu_SetCursorEditing(false);
+			ui_e4_state = UI_E4_ADJ_NAV;
+#endif
 			filter_path_change = ts.encoder3state;
 			UiDriver_DisplayFilter();
 			UiSpectrum_Init();			// init spectrum scope
 
 			// Restore encoder displays to previous modes
 			UiDriver_RefreshEncoderDisplay();
+#ifdef UI_BRD_MCHF
+			UiDriver_E4RenderStatus();
+#endif
 			UiDriver_DisplayFilter();	// update bandwidth display
 			UiDriver_CreateFunctionButtons(false);
 		}
@@ -7590,7 +8509,11 @@ static const keyaction_descr_t keyactions_normal[] =
 		{ BUTTON_M1_PRESSED, 	UiDriver_ChangeEncoderOneMode,				UiAction_ToggleKeyerMode },
 		{ BUTTON_M2_PRESSED, 	UiDriver_ChangeEncoderTwoMode,				UiAction_ToggleNoiseblanker },
 		{ BUTTON_M3_PRESSED, 	UiDriver_ChangeEncoderThreeMode,			UiAction_ChangeAudioSource },
+#ifdef UI_BRD_MCHF
+		{ BUTTON_E4_SWITCH_PRESSED, UiDriver_E4HandleShortPress,			UiDriver_E4HandleLongPress },
+#else
 		{ BUTTON_STEPM_PRESSED, UiAction_ChangeTuningStepDownOrUp,			UiAction_StepMinusHold },
+#endif
 		{ BUTTON_STEPP_PRESSED, UiAction_ChangeTuningStepUpOrDown,			UiAction_StepPlusHold },
 		{ BUTTON_BNDM_PRESSED, 	UiAction_ChangeBandDownOrUp,				UiAction_BandMinusHold },
 		{ BUTTON_BNDP_PRESSED,  UiAction_ChangeBandUpOrDown,				UiAction_BandPlusHold },
@@ -7599,6 +8522,9 @@ static const keyaction_descr_t keyactions_normal[] =
 
 static const keyaction_descr_t keyactions_menu[] =
 {
+#ifdef UI_BRD_MCHF
+		{ BUTTON_E4_SWITCH_PRESSED, UiDriver_E4HandleShortPress,			KEYACTION_NOP },
+#endif
 		{ BUTTON_F2_PRESSED, 	UiAction_MenuRenderPrevScreen, 		UiMenu_RenderFirstScreen },
 		{ BUTTON_F3_PRESSED, 	UiAction_MenuRenderNextScreen, 		UiMenu_RenderLastScreen },
 		{ BUTTON_F4_PRESSED, 	UiAction_MenuSetDefaultValue,				KEYACTION_NOP },
@@ -7606,7 +8532,9 @@ static const keyaction_descr_t keyactions_menu[] =
 
 static const keyaction_descr_t keyactions_keyer[] =
 {
+#ifndef UI_BRD_MCHF
 		{ BUTTON_F1_PRESSED, 	UiAction_PlayKeyerBtn1, 		UiAction_RecordKeyerBtn1 },
+#endif
 		{ BUTTON_F2_PRESSED, 	UiAction_PlayKeyerBtn2, 		UiAction_RecordKeyerBtn2 },
 		{ BUTTON_F3_PRESSED, 	UiAction_PlayKeyerBtn3, 		UiAction_RecordKeyerBtn3 },
 		{ BUTTON_F4_PRESSED, 	KEYACTION_NOP, 		KEYACTION_NOP },
@@ -7993,10 +8921,14 @@ void UiDriver_TaskHandler_MainTasks()
 		// Remember to keep this as short as possible since this is executed in addition
 		// to all other processing below.
 	    RadioManagement_TxRxSwitching_Disable();
+#ifdef UI_BRD_MCHF
+		UiDriver_CheckSingleEncoder();
+#else
 		UiDriver_CheckEncoderOne();
 		UiDriver_CheckEncoderTwo();
 		UiDriver_CheckEncoderThree();
 		UiDriver_CheckFrequencyEncoder();
+#endif
 		UiDriver_KeyboardProcessOldClicks();
 #ifndef USE_HIGH_PRIO_PTT
 		RadioManagement_HandlePttOnOff();
@@ -8081,16 +9013,20 @@ void UiDriver_TaskHandler_MainTasks()
 			}
 			if (UiDriver_TimerExpireAndRewind(SCTimer_RTC,now,100))
 			{
+				// Always clear the complete HH:MM:SS cell. If no RTC is fitted the
+				// status row remains blank rather than retaining stale characters.
+				const uint8_t rtc_font = ts.Layout->Size.x == 320 ? 4U : 0U;
+				const uint16_t rtc_width = UiLcdHy28_TextWidth("00:00:00", rtc_font);
+				UiLcdHy28_DrawFullRect(ts.Layout->RTC_IND.x, ts.Layout->RTC_IND.y,
+						UiLcdHy28_TextHeight(rtc_font), rtc_width, Black);
 				if (ts.rtc_present)
 				{
 					RTC_TimeTypeDef sTime;
-
-
 					Rtc_GetTime(&hrtc, &sTime, RTC_FORMAT_BIN);
 
-					char str[20];
-					snprintf(str,20,"%2u:%02u:%02u",sTime.Hours,sTime.Minutes,sTime.Seconds);
-					UiLcdHy28_PrintText(ts.Layout->RTC_IND.x, ts.Layout->RTC_IND.y, str, White, Black, 0);
+					char str[12];
+					snprintf(str, sizeof(str), "%02u:%02u:%02u", sTime.Hours, sTime.Minutes, sTime.Seconds);
+					UiLcdHy28_PrintText(ts.Layout->RTC_IND.x, ts.Layout->RTC_IND.y, str, White, Black, rtc_font);
 				}
 			}
 			break;

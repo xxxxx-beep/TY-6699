@@ -48,6 +48,18 @@ void UiMenu_RenderChangeItemValue(int16_t pot_diff);
  *  @param pot_diff 电位器变化量
  */
 void UiMenu_RenderChangeItem(int16_t pot_diff);
+
+/** @brief Return true when the currently highlighted entry is a menu group. */
+bool UiMenu_CurrentItemIsGroup(void);
+
+/** @brief Return true when the currently highlighted entry has an editable value. */
+bool UiMenu_CurrentItemIsEditable(void);
+
+/** @brief Expand/collapse the currently highlighted menu group. */
+void UiMenu_ActivateCurrentItem(void);
+
+/** @brief Select green navigation or yellow value-edit cursor rendering. */
+void UiMenu_SetCursorEditing(bool editing);
 /** @brief 渲染最后一屏菜单 */
 void UiMenu_RenderLastScreen(void);
 /** @brief 渲染第一屏菜单 */

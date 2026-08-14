@@ -116,16 +116,16 @@
 #define R320240_DEMOD_MODE_MASK_W           	41
 
 //AGC 显示框
-#define R320240_AGC_MASK_X (R320240_DEMOD_MODE_MASK_X-41)
-#define R320240_AGC_MASK_Y R320240_DEMOD_MODE_MASK_Y
-#define R320240_AGC_MASK_W (R320240_DEMOD_MODE_MASK_W-6)
-#define R320240_AGC_MASK_H R320240_DEMOD_MODE_MASK_H
+#define R320240_AGC_MASK_X                    0
+#define R320240_AGC_MASK_Y                    117
+#define R320240_AGC_MASK_W                    58
+#define R320240_AGC_MASK_H                    13
 
 //调谐步进控件
-#define R320240_TUNE_STEP_X             		(R320240_TUNE_FREQ_X + 45)
+#define R320240_TUNE_STEP_X             		147
 #define R320240_TUNE_STEP_Y             		(R320240_TUNE_FREQ_Y - 21)
 #define R320240_TUNE_STEP_MASK_H            	15
-#define R320240_TUNE_STEP_MASK_W            	(SMALL_FONT_WIDTH*7)
+#define R320240_TUNE_STEP_MASK_W            	(SMALL_FONT_WIDTH*12)
 
 #define R320240_PW_IND_X                		(R320240_DEMOD_MODE_X -1)
 #define R320240_PW_IND_Y                		(R320240_DEMOD_MODE_Y - 16)
@@ -194,8 +194,8 @@ static const touchaction_descr_t R320240_touchactions_normal[] =
 		{ {R320240_TUNE_FREQ_X+16*7,R320240_TUNE_FREQ_Y,16*3,24},UiAction_ChangeFrequencyToNextKhz,NULL }, // 调谐按钮：将后三位设为零
 		{ {R320240_TUNE_FREQ_X,R320240_TUNE_FREQ_Y,16*7,24}, UiVk_BndSelVirtualKeys,       NULL }, // 频率显示，前几位：选择频段
 		{ {R320240_DEMOD_MODE_X,R320240_DEMOD_MODE_Y,R320240_DEMOD_MODE_MASK_W,R320240_DEMOD_MODE_MASK_H}, UiAction_ChangeDemodMode,NULL }, // 解调模式框：切换模式
-		{ {R320240_PW_IND_X,R320240_PW_IND_Y,64,16},UiAction_ChangePowerLevel,NULL }, // 功率框：增加发射功率
-		{ {R320240_ENCODER_IND_X+ENC_COL_W*2,R320240_ENCODER_IND_Y+ENC_ROW_H,ENC_COL_W,ENC_ROW_H}, UiAction_ChangeAudioSource,NULL }, // 音频输入框：切换音源
+		{ {R320240_PW_IND_X,R320240_PW_IND_Y,64,16},UiAction_ChangePowerLevel,NULL }, // 功率框：显示发射功率
+		{ {R320240_ENCODER_IND_X+ENC_COL_W*2,R320240_ENCODER_IND_Y+ENC_ROW_H,ENC_COL_W,ENC_ROW_H}, UiAction_ChangeAudioSource,NULL }, // 音频输入框：显示切换音源
 		{ {R320240_BAND_MODE_X,R320240_BAND_MODE_Y,R320240_BAND_MODE_MASK_W/2,R320240_BAND_MODE_MASK_H}, UiAction_ChangeBandDownOrUp,NULL }, // 频段显示左侧：向下切换频段
 		{ {R320240_BAND_MODE_X+R320240_BAND_MODE_MASK_W*3/4,R320240_BAND_MODE_Y,R320240_BAND_MODE_MASK_W/2,R320240_BAND_MODE_MASK_H}, UiAction_ChangeBandUpOrDown,NULL }, // 频段显示右侧：向上切换频段
 		{ {R320240_LEFTBOXES_IND_X,R320240_LEFTBOXES_IND_Y,R320240_LEFTBOX_WIDTH,R320240_LEFTBOX_ROW_H}, UiVk_DSPVirtualKeys, Codec_RestartI2S }, // DSP 框：重启 I2S
@@ -254,7 +254,7 @@ const LcdLayout LcdLayouts[LcdLayoutsCount]=
 
 				.PW_IND = { .x=R320240_PW_IND_X, .y=R320240_PW_IND_Y, .w=R320240_PW_IND_W},
 				.TEMP_IND={.x = 0, .y = 0},
-				.RTC_IND={.x= 0, .y = 79},
+				.RTC_IND={.x = 0, .y = 104},
 
 				.LOADANDDEBUG_Y=95,
 				.DEBUG_X=0,

@@ -37,10 +37,7 @@ enum UpdateFrequencyMode_t
 #define 	T_STEP_1HZ						1
 #define 	T_STEP_10HZ						10
 #define 	T_STEP_100HZ					100
-#define 	T_STEP_500HZ					500
 #define 	T_STEP_1KHZ						1000
-#define 	T_STEP_5KHZ						5000
-#define 	T_STEP_9KHZ						9000
 #define 	T_STEP_10KHZ					10000
 #define 	T_STEP_100KHZ					100000
 #define		T_STEP_1MHZ						1000000		// 用于变频器(Transverter)偏移调整
@@ -51,10 +48,7 @@ enum
     T_STEP_1HZ_IDX = 0,
     T_STEP_10HZ_IDX,
     T_STEP_100HZ_IDX,
-    T_STEP_500HZ_IDX,
     T_STEP_1KHZ_IDX,
-    T_STEP_5KHZ_IDX,
-    T_STEP_9KHZ_IDX,
     T_STEP_10KHZ_IDX,
     T_STEP_100KHZ_IDX,
     T_STEP_1MHZ_IDX,
@@ -425,7 +419,7 @@ bool UiDriver_CheckTouchRegion(const UiArea_t* tr_p);
  * @param txt_len 缓冲区长度
  * @param power_mW 功率值(毫瓦)
  */
-void UiDriver_Power2String(char* txt, size_t txt_len,ulong power_mW);
+void UiDriver_Power2String(char* txt, size_t txt_len,uint32_t power_mW);
 
 /**
  * @brief 获取噪声消隐(NB)指示颜色

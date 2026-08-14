@@ -5,6 +5,18 @@ set(CMAKE_TRY_COMPILE_TARGET_TYPE STATIC_LIBRARY)
 set(ARM_TOOLCHAIN_DIR "" CACHE PATH
     "GNU Arm Embedded Toolchain root; leave empty to use PATH")
 
+# Prefer the project-selected GNU Arm Embedded Toolchain 10.3-2021.10 when it
+# is installed for the current user.  An explicitly supplied
+# -DARM_TOOLCHAIN_DIR still takes precedence.
+if(NOT ARM_TOOLCHAIN_DIR)
+    set(_mchf_gcc10_root "$ENV{HOME}/.local/opt/gcc-arm-none-eabi-10.3-2021.10")
+    if(EXISTS "${_mchf_gcc10_root}/bin/arm-none-eabi-gcc")
+        set(ARM_TOOLCHAIN_DIR "${_mchf_gcc10_root}" CACHE PATH
+            "GNU Arm Embedded Toolchain root; leave empty to use PATH" FORCE)
+    endif()
+    unset(_mchf_gcc10_root)
+endif()
+
 if(ARM_TOOLCHAIN_DIR)
     set(_arm_bin "${ARM_TOOLCHAIN_DIR}/bin")
     if(WIN32)

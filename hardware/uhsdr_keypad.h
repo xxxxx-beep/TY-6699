@@ -20,7 +20,11 @@ enum
     BUTTON_BNDM_PRESSED,    // 3
     BUTTON_G4_PRESSED,  	// 4
     BUTTON_M3_PRESSED,  	// 5
-    BUTTON_STEPM_PRESSED,   // 6
+#ifdef UI_BRD_MCHF
+    BUTTON_E4_SWITCH_PRESSED, // 6 - E4 编码器按键，MCHF 上复用原 Step- 的 PC4
+#else
+    BUTTON_STEPM_PRESSED,     // 6 - 其他 UI 板保持原 Step-
+#endif
     BUTTON_STEPP_PRESSED,   // 7
     BUTTON_M1_PRESSED,  	// 8
     BUTTON_F3_PRESSED,  	// 9 - 按下与释放在 UiDriverProcessFunctionKeyClick() 中处理
@@ -44,6 +48,14 @@ enum
     BUTTON_NUM, // 我们定义了多少个按钮
     BUTTON_NOP // 用于无功能的按钮
 };
+
+#ifdef UI_BRD_MCHF
+/*
+ * 兼容旧 UI 驱动：PC4 原先以 Step- 名称使用。新的 MCHF 输入层代码应使用
+ * BUTTON_E4_SWITCH_PRESSED；待 UI 状态机迁移完成后可移除此别名。
+ */
+#define BUTTON_STEPM_PRESSED BUTTON_E4_SWITCH_PRESSED
+#endif
 
 void        Keypad_KeypadInit(void);
 

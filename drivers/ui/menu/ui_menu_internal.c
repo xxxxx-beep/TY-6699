@@ -18,6 +18,7 @@
 MenuDisplaySlot menu[MAX_MENUSIZE];
 
 bool init_done = false;
+static bool cursor_editing = false;
 
 
 // actions [this is an internal, not necessarily complete or accurate sketch of the used algorithms /API
@@ -392,12 +393,23 @@ void UiMenu_MoveCursor(uint32_t newpos)
     static uint32_t oldpos = 999;  // 选项光标的旧 y 位置
     if(oldpos != 999)         // 是否保存了先前光标的位置？
     {
-        UiMenu_DisplayCursor(" ", Green, oldpos);
+        UiMenu_DisplayCursor(" ", Black, oldpos);
     }
     oldpos = newpos;   // save position of new "old" cursor position
     if (newpos != 999)
     {
-        UiMenu_DisplayCursor("<", Green, newpos);
+        UiMenu_DisplayCursor("<", cursor_editing ? Yellow : Green, newpos);
+    }
+}
+
+void UiMenu_SetCursorEditing(bool editing)
+{
+    cursor_editing = editing;
+    if (ts.menu_mode && ts.Layout->MENUSIZE != 0)
+    {
+        int32_t pos = ts.menu_item % ts.Layout->MENUSIZE;
+        if (pos < 0) pos += ts.Layout->MENUSIZE;
+        UiMenu_MoveCursor((uint32_t)pos);
     }
 }
 
@@ -719,6 +731,38 @@ void UiMenu_RenderChangeItemValue(int16_t pot_diff)
         ts.menu_var++;      // decrement selected item
     }
     UiMenu_RenderMenu(MENU_PROCESS_VALUE_CHANGE);        // perform update of selected item
+}
+
+bool UiMenu_CurrentItemIsGroup(void)
+{
+    if (ts.menu_item < 0 || ts.Layout->MENUSIZE == 0)
+    {
+        return false;
+    }
+
+    const uint16_t current_item = (uint16_t)ts.menu_item % ts.Layout->MENUSIZE;
+    return menu[current_item].entryItem != NULL && UiMenu_IsGroup(menu[current_item].entryItem);
+}
+
+bool UiMenu_CurrentItemIsEditable(void)
+{
+    if (ts.menu_item < 0 || ts.Layout->MENUSIZE == 0)
+    {
+        return false;
+    }
+
+    const uint16_t current_item = (uint16_t)ts.menu_item % ts.Layout->MENUSIZE;
+    return menu[current_item].entryItem != NULL && UiMenu_IsItem(menu[current_item].entryItem);
+}
+
+void UiMenu_ActivateCurrentItem(void)
+{
+    if (UiMenu_CurrentItemIsGroup())
+    {
+        ts.menu_var = UiMenu_GroupIsUnfolded(menu[(uint16_t)ts.menu_item % ts.Layout->MENUSIZE].entryItem) ? -1 : 1;
+        UiMenu_RenderMenu(MENU_PROCESS_VALUE_CHANGE);
+        ts.menu_var = 0;
+    }
 }
 
 void UiMenu_RenderChangeItem(int16_t pot_diff)

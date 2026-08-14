@@ -16,7 +16,7 @@
 #define __UI_LCD_HY28_H
 
 #include "uhsdr_types.h"
-
+#include "stm32f4xx_hal.h"
 
 
 #define RGB(red,green,blue)(uint16_t)(((red>>3)<<11)|((green>>2)<<5)|(blue>> 3))
@@ -28,14 +28,14 @@
 #define Black          		0x0000
 #define Grey           		RGB(0xb8,0xbc,0xa8)	//=0xBDF5
 #define Blue           		RGB(0x50,0x50,0xFF)	// 更亮的蓝色	//原始值 - 0x001F =#0000FF
-#define Blue2           		0x051F				// =#00A0FF
-#define Red            			RGB(0xFF,0x38,0x38)	// 更亮（更易看清）的红色	//原始值 0xF800 =#FF0000
+#define Blue2           	0x051F				// =#00A0FF
+#define Red            		RGB(0xFF,0x38,0x38)	// 更亮（更易看清）的红色	//原始值 0xF800 =#FF0000
 #define	Red2				RGB(0xFF,0x80,0x80)	// 更“亮”的红色（接近粉色）
 #define Red3				RGB(0xFF,0xC0,0xC0) // 粉红色、淡红色
 #define Magenta        		RGB(0xFF,0x30,0xFF)	// 更亮的洋红色	//原始值 0xF81F =#FF00FF
 #define Green          		0x07E0				// =#00FF00
 #define Cyan           		0x7FFF
-#define Yellow          		RGB(0xFF,0xFF,0x20)	// 更偏黄且更亮	//原始值 - 0xFFE0 =#FFFF00
+#define Yellow          	RGB(0xFF,0xFF,0x20)	// 更偏黄且更亮	//原始值 - 0xFFE0 =#FFFF00
 
 #define Orange				RGB(0xFF,0xA8,0x20)	// 更偏橙且更亮	//原始值 - RGB(0xF6,0xA0,0x1A)
 #define Cream				RGB(0xED,0xE7,0xD7)

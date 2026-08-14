@@ -16,7 +16,7 @@
         "--clang-tidy",
         "--completion-style=detailed",
         "--header-insertion=iwyu",
-        "--query-driver=${env:HOME}/.local/bin/arm-none-eabi-gcc,/usr/bin/arm-none-eabi-gcc,/usr/local/bin/arm-none-eabi-gcc"
+        "--query-driver=${env:HOME}/.local/opt/gcc-arm-none-eabi-10.3-2021.10/bin/arm-none-eabi-gcc,${env:HOME}/.local/bin/arm-none-eabi-gcc,/usr/bin/arm-none-eabi-gcc,/usr/local/bin/arm-none-eabi-gcc"
     ],
 
     // Keep the existing Python setting, but make it independent of the host

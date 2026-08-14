@@ -15,6 +15,7 @@
 #ifndef UI_LCD_LAYOUTS_H_
 #define UI_LCD_LAYOUTS_H_
 
+#include <stdint.h>
 
 #define COL_SPECTRUM_GRAD					0x40
 #define Grid                RGB(COL_SPECTRUM_GRAD,COL_SPECTRUM_GRAD,COL_SPECTRUM_GRAD)      // 频谱网格颜色；COL_SPECTRUM_GRAD = 0x40

@@ -55,7 +55,11 @@ const Keypad_KeyPhys_t bm_set_normal_arr[] =
         {BUTTON_BNDM_PIO,   BUTTON_BNDM,    BUTTON_BNDM_PRESSED,    "S4"},
         {BUTTON_G4_PIO,     BUTTON_G4,      BUTTON_G4_PRESSED,      "S5"},
         {BUTTON_M3_PIO,     BUTTON_M3,      BUTTON_M3_PRESSED,      "S6"},
+#ifdef UI_BRD_MCHF
+        {BUTTON_STEPM_PIO,  BUTTON_STEPM,   BUTTON_E4_SWITCH_PRESSED, "E4SW"},
+#else
         {BUTTON_STEPM_PIO,  BUTTON_STEPM,   BUTTON_STEPM_PRESSED,   "S7"},
+#endif
         {BUTTON_STEPP_PIO,  BUTTON_STEPP,   BUTTON_STEPP_PRESSED,   "S8"},
         {BUTTON_M1_PIO,     BUTTON_M1,      BUTTON_M1_PRESSED,      "S9"},
         {BUTTON_F3_PIO,     BUTTON_F3,      BUTTON_F3_PRESSED,      "S10"},
@@ -91,7 +95,7 @@ const Keypad_KeyPhys_t bm_set_rtc_arr[] =
         {BUTTON_BNDM_PIO,       BUTTON_BNDM,    BUTTON_BNDM_PRESSED,    "S4"},
         {BUTTON_G4_PIO,         BUTTON_G4,      BUTTON_G4_PRESSED,      "S5"},
         {BUTTON_M3_PIO,         BUTTON_M3,      BUTTON_M3_PRESSED,      "S6"},
-        {BUTTON_STEPM_PIO,      BUTTON_STEPM,   BUTTON_STEPM_PRESSED,   "S7"},
+        {BUTTON_STEPM_PIO,      BUTTON_STEPM,   BUTTON_E4_SWITCH_PRESSED, "E4SW"},
         {BUTTON_STEPP_PIO,      BUTTON_STEPP,   BUTTON_STEPP_PRESSED,   "S8"},
         {BUTTON_M1_PIO_RTC,     BUTTON_M1_RTC,  BUTTON_M1_PRESSED,      "S9"},
         {BUTTON_F3_PIO_RTC,     BUTTON_F3_RTC,  BUTTON_F3_PRESSED,      "S10"},
@@ -122,7 +126,11 @@ const UhsdrButtonLogical_t buttons[BUTTON_NUM] =
         {BUTTON_BNDM_PRESSED,   "Band-"},   // 3 / S4
         {BUTTON_G4_PRESSED,     "G4"},     // 4 / S5
         {BUTTON_M3_PRESSED,     "M3"},     // 5 / S6
+#ifdef UI_BRD_MCHF
+        {BUTTON_E4_SWITCH_PRESSED, "E4 Switch"}, // 6 / PC4 (原 Step-)
+#else
         {BUTTON_STEPM_PRESSED,  "Step-"},  // 6 / S7
+#endif
         {BUTTON_STEPP_PRESSED,  "Step+"},  // 7 / S8
         {BUTTON_M1_PRESSED,     "M1"},     // 8 / S9
         {BUTTON_F3_PRESSED,     "F3"},     // 9 / S10

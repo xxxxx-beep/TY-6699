@@ -6,7 +6,7 @@
                 "${workspaceFolder}/**"
             ],
             "defines": [],
-            "compilerPath": "${env:HOME}/.local/bin/arm-none-eabi-gcc",
+            "compilerPath": "${env:HOME}/.local/opt/gcc-arm-none-eabi-10.3-2021.10/bin/arm-none-eabi-gcc",
             "compileCommands": "${workspaceFolder}/build/compile_commands.json",
             "cStandard": "gnu11",
             "cppStandard": "gnu++17",

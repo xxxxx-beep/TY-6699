@@ -15,6 +15,8 @@
 #ifndef __UI_ROTARY_H
 #define __UI_ROTARY_H
 
+#include "uhsdr_board.h"
+
 // 某些编码器带有定位(detent),每次咔哒
 // 会产生 x 数量的脉冲
 #define USE_DETENTED_ENCODERS
@@ -61,15 +63,15 @@ typedef struct EncoderSelection
 void UiRotaryFreqEncoderInit(void);
 
 /**
- * @brief 初始化编码器 1(ENC1,用于音频增益)
+ * @brief 旧版 ENC1 初始化兼容入口；单编码器布局中不启动硬件
  */
 void UiRotaryEncoderOneInit(void);
 /**
- * @brief 初始化编码器 2(ENC2,用于 RF 增益)
+ * @brief 旧版 ENC2 初始化兼容入口；单编码器布局中不启动硬件
  */
 void UiRotaryEncoderTwoInit(void);
 /**
- * @brief 初始化编码器 3(ENC3)
+ * @brief 旧版 ENC3 初始化兼容入口；单编码器布局中不启动硬件
  */
 void UiRotaryEncoderThreeInit(void);
 /**

@@ -85,8 +85,17 @@ const encoder_io_t encoderIO[4] =
  */
 void UiRotaryEncoderInit(uint8_t id)
 {
+#ifdef UI_BRD_MCHF
+    // MCHF 单编码器硬件布局只允许启动 E4/ENCFREQ（TIM8，PC6/PC7）。
+    // 保留 ENC1-ENC3 的 ID 与旧接口，避免上层尚未迁移的读取代码越界或崩溃。
+    if (id != ENCFREQ)
+    {
+        return;
+    }
+#endif
+
     const encoder_io_t* encIO = &encoderIO[id];
-    // 初始化编码器 1
+    // 初始化编码器状态
     encSel[id].value_old      = 0;
     encSel[id].value_new          = ENCODER_RANGE;
     encSel[id].de_detent          = 0;
@@ -128,12 +137,21 @@ void UiRotaryEncoderInit(uint8_t id)
  */
 void UiRotaryFreqEncoderInit(void)
 {
+#ifdef UI_BRD_MCHF
+    // CubeMX 启动代码会先配置 TIM3/TIM4/TIM5。单编码器 MCHF 在这里释放
+    // E1-E3 的定时器时钟和 GPIO，使 PB4/PB5、PD12/PD13、PA0/PA1 不再
+    // 作为编码器输入运行。
+    HAL_TIM_Encoder_DeInit(&htim3);
+    HAL_TIM_Encoder_DeInit(&htim4);
+    HAL_TIM_Encoder_DeInit(&htim5);
+#endif
+
     ///RCC_APB2PeriphClockCmd(RCC_APB2Periph_TIM8, ENABLE);
     UiRotaryEncoderInit(ENCFREQ);
 }
 
 /**
- * @brief 初始化编码器 1(ENC1,用于音频增益)
+ * @brief 旧版 ENC1 初始化兼容入口；单编码器布局中不启动硬件
  */
 void UiRotaryEncoderOneInit(void)
 {
@@ -142,7 +160,7 @@ void UiRotaryEncoderOneInit(void)
 }
 
 /**
- * @brief 初始化编码器 2(ENC2,用于 RF 增益)
+ * @brief 旧版 ENC2 初始化兼容入口；单编码器布局中不启动硬件
  */
 void UiRotaryEncoderTwoInit(void)
 {
@@ -151,7 +169,7 @@ void UiRotaryEncoderTwoInit(void)
 }
 
 /**
- * @brief 初始化编码器 3(ENC3)
+ * @brief 旧版 ENC3 初始化兼容入口；单编码器布局中不启动硬件
  */
 void UiRotaryEncoderThreeInit(void)
 {
@@ -173,7 +191,9 @@ int UiDriverEncoderRead(const uint32_t encId)
     int pot_diff = 0;
     int32_t delta;
 
-    if (encId < ENC_MAX)
+    // ENC1-ENC3 在单编码器布局中不会启动；其 tim 保持为 NULL。
+    // 旧 UI 代码在完成迁移前仍可能轮询这些 ID，此时安全地返回无变化。
+    if (encId < ENC_MAX && encSel[encId].tim != NULL)
     {
         encSel[encId].value_new = encSel[encId].tim->CNT;
 

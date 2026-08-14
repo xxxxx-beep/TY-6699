@@ -254,11 +254,17 @@ void Board_InitFull()
     // 根据按键映射 bm 初始化键盘硬件
     Keypad_KeypadInit();
 
-    // 编码器初始化
+#ifdef UI_BRD_MCHF
+    // MCHF 单编码器布局：仅保留 E4/频率编码器（TIM8，PC6/PC7）。
+    // UiRotaryFreqEncoderInit() 会释放启动早期配置过的 E1-E3 定时器与 GPIO。
+    UiRotaryFreqEncoderInit();
+#else
+    // 其他 UI 板保持原有四编码器硬件布局。
     UiRotaryFreqEncoderInit();
     UiRotaryEncoderOneInit();
     UiRotaryEncoderTwoInit();
     UiRotaryEncoderThreeInit();
+#endif
 
     // 初始化数模转换器
     Board_Dac_Init();
