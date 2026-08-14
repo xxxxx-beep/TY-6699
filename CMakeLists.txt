@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.20)
 
-project(mchf_f4_1024k LANGUAGES C CXX ASM)
+project(TY188-Cmake LANGUAGES C CXX ASM)
 
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
