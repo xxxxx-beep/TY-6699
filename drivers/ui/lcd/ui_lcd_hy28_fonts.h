@@ -13,6 +13,7 @@
 
 #ifndef __UI_LCD_HY28_FONTS_H
 #define __UI_LCD_HY28_FONTS_H
+#include <stdint.h>
 
 typedef struct
 {

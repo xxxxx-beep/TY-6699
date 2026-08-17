@@ -15,8 +15,8 @@
 #ifndef __UI_ROTARY_H
 #define __UI_ROTARY_H
 
+#include <stdint.h>
 #include "uhsdr_board.h"
-
 // 某些编码器带有定位(detent),每次咔哒
 // 会产生 x 数量的脉冲
 #define USE_DETENTED_ENCODERS

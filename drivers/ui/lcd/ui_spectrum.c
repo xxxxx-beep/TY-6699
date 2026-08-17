@@ -1031,30 +1031,38 @@ static void UiSpectrum_InitSpectrumDisplayData()
     //
     // load buffer containing waterfall colours
     //
-
-    const uint16_t* wfall_scheme = NULL;
-
-    switch(ts.waterfall.color_scheme)
+    // 反转灰度方案不单独建表，直接由 waterfall_grey 反转生成
+    //
+    if (ts.waterfall.color_scheme == WFALL_GRAY_INVERSE)
     {
-    case WFALL_HOT_COLD:
-        wfall_scheme = &waterfall_cold_hot[0];
-        break;
-    case WFALL_RAINBOW:
-        wfall_scheme = &waterfall_rainbow[0];
-        break;
-    case WFALL_BLUE:
-        wfall_scheme = &waterfall_blue[0];
-        break;
-    case WFALL_GRAY_INVERSE:
-        wfall_scheme = &waterfall_grey_inverse[0];
-        break;
-    case WFALL_GRAY:
-    default:
-        wfall_scheme =  &waterfall_grey[0];
-        break;
+        for (int i = 0; i < NUMBER_WATERFALL_COLOURS; i++)
+        {
+            sd.waterfall_colours[i] = waterfall_grey[NUMBER_WATERFALL_COLOURS - 1 - i];
+        }
     }
+    else
+    {
+        const uint16_t* wfall_scheme = NULL;
 
-    memcpy(sd.waterfall_colours,wfall_scheme,sizeof(*wfall_scheme)* NUMBER_WATERFALL_COLOURS);
+        switch(ts.waterfall.color_scheme)
+        {
+        case WFALL_HOT_COLD:
+            wfall_scheme = &waterfall_cold_hot[0];
+            break;
+        case WFALL_RAINBOW:
+            wfall_scheme = &waterfall_rainbow[0];
+            break;
+        case WFALL_BLUE:
+            wfall_scheme = &waterfall_blue[0];
+            break;
+        case WFALL_GRAY:
+        default:
+            wfall_scheme =  &waterfall_grey[0];
+            break;
+        }
+
+        memcpy(sd.waterfall_colours,wfall_scheme,sizeof(*wfall_scheme)* NUMBER_WATERFALL_COLOURS);
+    }
 
     // erase previous position memory
     // Load "top" color of palette (the 65th) with that to be used for the center grid color
