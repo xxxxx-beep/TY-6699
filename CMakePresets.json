@@ -13,12 +13,31 @@
         "CMAKE_TOOLCHAIN_FILE": "${sourceDir}/cmake/arm-none-eabi-gcc.cmake",
         "ARM_TOOLCHAIN_DIR": "$env{HOME}/.local/opt/gcc-arm-none-eabi-10.3-2021.10"
       }
+    },
+    {
+      "name": "f4-ve-512k",
+      "displayName": "STM32F407VE 512KB (trimmed)",
+      "description": "512KB flash variant: DEBUG off, unused Codec2/FreeDV modes disabled (FreeDV 1600 only).",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build-ve",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "CMAKE_TOOLCHAIN_FILE": "${sourceDir}/cmake/arm-none-eabi-gcc.cmake",
+        "MCHF_F4_FLASH_SIZE": "512k"
+      }
     }
   ],
   "buildPresets": [
     {
       "name": "f4-debug",
       "configurePreset": "f4-debug",
+      "targets": [
+        "mchf-bl-fw"
+      ]
+    },
+    {
+      "name": "f4-ve-512k",
+      "configurePreset": "f4-ve-512k",
       "targets": [
         "mchf-bl-fw"
       ]

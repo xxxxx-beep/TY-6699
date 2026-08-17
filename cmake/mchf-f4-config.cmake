@@ -1,5 +1,7 @@
+# Flash 容量变体:VG=1024k(全功能),VE=512k(裁剪 Codec2/FreeDV 未用模式 + 关 DEBUG)
+set(MCHF_F4_FLASH_SIZE "1024k" CACHE STRING "STM32F4 flash size variant: 1024k (VG) or 512k (VE)")
 set(MCHF_F4_LINKER_SCRIPT
-    ${CMAKE_CURRENT_SOURCE_DIR}/linker/arm-gcc-link_f4_flash1024k.ld)
+    ${CMAKE_CURRENT_SOURCE_DIR}/linker/arm-gcc-link_f4_flash${MCHF_F4_FLASH_SIZE}.ld)
 
 set(MCHF_F4_DEFINITIONS
     ARM_MATH_CM4
@@ -14,6 +16,18 @@ set(MCHF_F4_DEFINITIONS
     RF_BRD_MCHF
     UI_BRD_MCHF
     FDV_ARM_MATH)
+
+# 512k 变体专属裁剪:关 DEBUG 宏,并禁用未使用的 Codec2/FreeDV 模式
+# (固件运行时只用 FreeDV 1600 = Codec2 1300;禁用后 LTO + --gc-sections
+#  可移除 1200(jvm 码书 40KB)/700C(newamp1 码书 80KB)等不可达死代码)
+if(MCHF_F4_FLASH_SIZE STREQUAL "512k")
+    list(REMOVE_ITEM MCHF_F4_DEFINITIONS DEBUG)
+    list(APPEND MCHF_F4_DEFINITIONS
+        CODEC2_MODE_EN_DEFAULT=0
+        CODEC2_MODE_1300_EN=1
+        FREEDV_MODE_EN_DEFAULT=0
+        FREEDV_MODE_1600_EN=1)
+endif()
 
 set(MCHF_F4_INCLUDE_DIRS
     ${CMAKE_CURRENT_SOURCE_DIR}/basesw/mcHF/Inc
