@@ -139,7 +139,7 @@ static uint16_t Si570_ReadRegisters(uint8_t* regs)
  * @brief 读取 Si570 寄存器并与本地设置副本进行校验
  * @return 匹配返回 OSC_OK，I2C 不工作返回 OSC_COMM_ERROR，其他情况返回 OSC_ERROR_VERIFY
  */
-static Oscillator_ResultCodes_t Si570_VerifyFrequencyRegisters()
+static Oscillator_ResultCodes_t Si570_VerifyFrequencyRegisters(void)
 {
     Oscillator_ResultCodes_t retval = OSC_OK;
     uchar	regs[6];
@@ -205,7 +205,7 @@ static uint16_t Si570_ClearRegisterBits(uint8_t si570_address, uint8_t regaddr ,
  * @brief 执行小频率变更（使用 FREEZE_M 方式，适用于 ±3500 ppm 以内的变化）
  * @return 成功返回 OSC_OK，I2C 通信失败返回 OSC_COMM_ERROR，校验失败返回 OSC_ERROR_VERIFY
  */
-static Oscillator_ResultCodes_t Si570_SmallFrequencyChange()
+static Oscillator_ResultCodes_t Si570_SmallFrequencyChange(void)
 {
     uint16_t ret;
     Oscillator_ResultCodes_t retval = OSC_OK;
@@ -234,7 +234,7 @@ static Oscillator_ResultCodes_t Si570_SmallFrequencyChange()
  * @brief 执行大频率变更（使用 FREEZE_DCO 方式，适用于超出 ±3500 ppm 的变化）
  * @return 成功返回 OSC_OK，I2C 通信失败返回 OSC_COMM_ERROR，校验失败返回 OSC_ERROR_VERIFY
  */
-static Oscillator_ResultCodes_t Si570_LargeFrequencyChange()
+static Oscillator_ResultCodes_t Si570_LargeFrequencyChange(void)
 {
     uint16_t ret;
     uint8_t reg_135, reg_137;
@@ -499,7 +499,7 @@ static Oscillator_ResultCodes_t Si570_PrepareChangeFrequency(float64_t new_freq)
  *
  * @return 大步长返回 true，小步长返回 false
  */
-static bool Si570_IsNextStepLarge()
+static bool Si570_IsNextStepLarge(void)
 {
     return os.next_is_small == false;
 }
@@ -509,7 +509,7 @@ static bool Si570_IsNextStepLarge()
  * @return 成功返回 OSC_OK；I2C 通信失败返回 OSC_COMM_ERROR（在 I2C 速度非常高时可能发生）；
  *         OSC_ERROR_VERIFY 理论上不应再发生
  */
-static Oscillator_ResultCodes_t Si570_ChangeToNextFrequency()
+static Oscillator_ResultCodes_t Si570_ChangeToNextFrequency(void)
 {
     Oscillator_ResultCodes_t retval = OSC_OK;
     Si570_FreqConfig* next_config_ptr = &os.next_config;
@@ -548,7 +548,7 @@ static Oscillator_ResultCodes_t Si570_ChangeToNextFrequency()
 /**
  * @brief 计算 Si570 的启动频率（从当前寄存器值反推）
  */
-static void Si570_CalcSufHelper()
+static void Si570_CalcSufHelper(void)
 {
     uchar si_regs[6];
     int hs_div;
@@ -572,7 +572,7 @@ static void Si570_CalcSufHelper()
  * @brief 返回 Si570 的启动频率值，仅在 Si570 初始化后调用
  * @return 启动频率（单位：MHz）
  */
-float   Si570_GetStartupFrequency()
+float   Si570_GetStartupFrequency(void)
 {
     return os.fout;
 }
@@ -581,7 +581,7 @@ float   Si570_GetStartupFrequency()
  * @brief 返回 Si570 的 I2C 地址
  * @return Si570 的 I2C 地址
  */
-uint8_t   Si570_GetI2CAddress()
+uint8_t   Si570_GetI2CAddress(void)
 {
     return os.si570_address;
 }
@@ -604,7 +604,7 @@ static void Si570_SetPPM(float32_t ppm)
  * @brief 复位 Si570 配置：调用 RECALL 命令恢复出厂设置，然后重新读取寄存器并计算晶振频率
  * @return 0 表示成功，非 0 表示错误码（1=写失败, 2=读失败, 3=超时, 4=读寄存器失败）
  */
-static uint8_t Si570_ResetConfiguration()
+static uint8_t Si570_ResetConfiguration(void)
 {
     uint8_t retval = 0;
 
@@ -693,7 +693,7 @@ static Oscillator_ResultCodes_t Si570_PrepareNextFrequency(ulong freq, int temp_
  *
  * @return 在中断中调用振荡器函数是否安全，安全返回 true
  */
-bool Si570_ReadyForIrqCall()
+bool Si570_ReadyForIrqCall(void)
 {
     return (SI570_I2C->Lock == HAL_UNLOCKED);
 }
@@ -702,7 +702,7 @@ bool Si570_ReadyForIrqCall()
  * @brief 检查振荡器（Si570）是否存在且可用
  * @return 存在返回 true，不存在返回 false
  */
-static bool Oscillator_IsPresent()
+static bool Oscillator_IsPresent(void)
 {
     return os.present;
 }
@@ -711,7 +711,7 @@ static bool Oscillator_IsPresent()
  * @brief 获取振荡器支持的最小频率
  * @return 最小频率（单位：Hz）
  */
-static uint32_t Si570_getMinFrequency()
+static uint32_t Si570_getMinFrequency(void)
 {
 #ifdef RF_BRD_LAPWING
     return 1240000000L;
@@ -724,7 +724,7 @@ static uint32_t Si570_getMinFrequency()
  * @brief 获取振荡器支持的最大频率
  * @return 最大频率（单位：Hz）
  */
-static uint32_t Si570_getMaxFrequency()
+static uint32_t Si570_getMaxFrequency(void)
 {
 #ifdef RF_BRD_LAPWING
     return 1300000000L;
@@ -766,7 +766,7 @@ const OscillatorInterface_t osc_si570 =
 /**
  * @brief 初始化 Si570 振荡器：探测 I2C 地址、复位配置、检测启动频率、设置基址寄存器
  */
-void Si570_Init()
+void Si570_Init(void)
 {
 
 	os.base_reg = 13;	// 先用寄存器 13+ 测试 7ppm 的 SI570

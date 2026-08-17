@@ -406,7 +406,7 @@ static bool Si5351a_ApplyConfig(Si5351a_Config_t* config)
  * @brief 检测 SI5351A 芯片是否已被识别并存在于总线上
  * @return 芯片存在返回 true，否则返回 false
  */
-bool Si5351a_IsPresent()
+bool Si5351a_IsPresent(void)
 {
 	return si5351a_state.is_present;
 }
@@ -425,7 +425,7 @@ static void Si5351a_SetPPM(float32_t ppm)
  * @param temp_factor  温度补偿因子（未使用）
  * @return 成功返回 OSC_OK，无法调谐返回 OSC_TUNE_IMPOSSIBLE
  */
-static Oscillator_ResultCodes_t Si5351a_PrepareNextFrequency(uint32_t freq, int temp_factor)
+static Oscillator_ResultCodes_t Si5351a_PrepareNextFrequency(ulong freq, int temp_factor)
 {
     UNUSED(temp_factor);
 
@@ -448,7 +448,7 @@ static Oscillator_ResultCodes_t Si5351a_PrepareNextFrequency(uint32_t freq, int 
  * @brief 将振荡器切换到已准备好的下一个频率
  * @return 切换成功返回 OSC_OK，通信失败返回 OSC_COMM_ERROR
  */
-static Oscillator_ResultCodes_t Si5351a_ChangeToNextFrequency()
+static Oscillator_ResultCodes_t Si5351a_ChangeToNextFrequency(void)
 {
 	Oscillator_ResultCodes_t retval = OSC_COMM_ERROR;
 	if (Si5351a_ApplyConfig(&si5351a_state.next) == true)
@@ -463,7 +463,7 @@ static Oscillator_ResultCodes_t Si5351a_ChangeToNextFrequency()
  * @brief 判断下一次频率切换是否为大步进
  * @return 始终返回 false（SI5351A 无大步进限制）
  */
-static bool              Si5351a_IsNextStepLarge()
+static bool              Si5351a_IsNextStepLarge(void)
 {
 	return false;
 }
@@ -474,7 +474,7 @@ static bool              Si5351a_IsNextStepLarge()
  * 否则可能发生死锁。
  * @return 若在中断中调用振荡器函数是安全的则返回 true
  */
-bool Si5351a_ReadyForIrqCall()
+bool Si5351a_ReadyForIrqCall(void)
 {
     return (SI5351A_I2C->Lock == HAL_UNLOCKED);
 }
@@ -486,7 +486,7 @@ bool Si5351a_ReadyForIrqCall()
  * @brief 获取振荡器可输出的最低频率
  * @return 最低输出频率（单位：Hz）
  */
-static uint32_t Si5351a_getMinFrequency()
+static uint32_t Si5351a_getMinFrequency(void)
 {
     return SI5351_MIN_PLL / (SI5351_MAX_DIVIDER / 4);
 }
@@ -495,7 +495,7 @@ static uint32_t Si5351a_getMinFrequency()
  * @brief 获取振荡器可输出的最高频率
  * @return 最高输出频率（单位：Hz）
  */
-static uint32_t Si5351a_getMaxFrequency()
+static uint32_t Si5351a_getMaxFrequency(void)
 {
     // 这是一个实验值
     // 超出数据手册规格，但
@@ -522,7 +522,7 @@ const OscillatorInterface_t osc_si5351a =
  * @brief 初始化 SI5351A 振荡器驱动
  * 清零内部状态，检测芯片是否存在，并在存在时关闭所有输出、清零相位偏移。
  */
-void Si5351a_Init()
+void Si5351a_Init(void)
 {
 	si5351a_state.current.frequency = 0;
 	si5351a_state.next.frequency = 0;

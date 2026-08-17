@@ -15,7 +15,7 @@
 #ifndef __MCHF_TYPES_H
 #define __MCHF_TYPES_H
 
-#include <stdint.h>
+#include <stdbool.h>
 #include "arm_math.h"
 // 定义 float32_t 类型
 

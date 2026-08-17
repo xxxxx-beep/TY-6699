@@ -15,6 +15,8 @@
 #ifndef UI_UI_VKEYBRD_H_
 #define UI_UI_VKEYBRD_H_
 
+#include "uhsdr_types.h"
+
 
 typedef uint8_t (*VKeyStateFunc)(uint8_t KeyNum, uint32_t param);
 typedef void (*TouchFunc)(uint8_t KeyNum, uint32_t param);

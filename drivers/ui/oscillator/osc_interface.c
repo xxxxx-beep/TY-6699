@@ -21,14 +21,14 @@
 // -------------------------------------------------------------------------------------
 // 本机振荡器
 // ------------------
-static void OscDummy_Init();
+static void OscDummy_Init(void);
 
 const OscillatorInterface_t* osc;
 
 /** @brief 检测虚拟振荡器是否存在（始终返回 false，作为占位实现）
  *  @return 始终返回 false
  */
-static bool OscDummy_IsPresent()
+static bool OscDummy_IsPresent(void)
 {
 	return false;
 }
@@ -37,7 +37,7 @@ static bool OscDummy_IsPresent()
  */
 static void OscDummy_SetPPM(float32_t ppm)
 {
-
+	(void)ppm;
 }
 
 /** @brief 准备虚拟振荡器的下一个频率（空实现，直接返回成功）
@@ -47,19 +47,20 @@ static void OscDummy_SetPPM(float32_t ppm)
  */
 static Oscillator_ResultCodes_t OscDummy_PrepareNextFrequency(ulong freq, int temp_factor)
 {
+	(void)freq; (void)temp_factor;
 	return OSC_OK;
 }
 /** @brief 切换到虚拟振荡器的下一个已准备频率（空实现，直接返回成功）
  *  @return 始终返回 OSC_OK
  */
-static Oscillator_ResultCodes_t OscDummy_ChangeToNextFrequency()
+static Oscillator_ResultCodes_t OscDummy_ChangeToNextFrequency(void)
 {
 	return OSC_OK;
 }
 /** @brief 判断虚拟振荡器的下一步频率切换是否为大步进（始终返回 false）
  *  @return 始终返回 false
  */
-static bool              OscDummy_IsNextStepLarge()
+static bool              OscDummy_IsNextStepLarge(void)
 {
 	return false;
 }
@@ -69,19 +70,19 @@ static bool              OscDummy_IsNextStepLarge()
  * 否则可能发生死锁
  * @return 若在中断中调用振荡器函数是安全的则返回 true
  */
-static bool              OscDummy_ReadyForIrqCall()
+static bool              OscDummy_ReadyForIrqCall(void)
 {
     return true;
 }
 
 /** @brief 获取振荡器支持的最低输出频率（虚拟振荡器为 1 Hz） */
-static uint32_t OscDummy_getMinFrequency()
+static uint32_t OscDummy_getMinFrequency(void)
 {
     return 1; // 1 Hz（1 赫兹）
 }
 
 /** @brief 获取振荡器支持的最高输出频率（虚拟振荡器为 UINT32_MAX-1） */
-static uint32_t OscDummy_getMaxFrequency()
+static uint32_t OscDummy_getMaxFrequency(void)
 {
     return UINT32_MAX-1;
 }
@@ -103,13 +104,13 @@ const OscillatorInterface_t osc_dummy =
 };
 
 /** @brief 初始化虚拟振荡器：将全局振荡器接口指针指向虚拟振荡器实例 */
-static void OscDummy_Init()
+static void OscDummy_Init(void)
 {
 	osc = &osc_dummy;
 }
 
 /** @brief 初始化振荡器子系统：按 Si5351A、Si570 顺序探测硬件，均未检测到时回退为虚拟振荡器，最后初始化软件 TCXO */
-void Osc_Init()
+void Osc_Init(void)
 {
 #ifdef USE_OSC_SI5351A
 	if (osc == NULL)

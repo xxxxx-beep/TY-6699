@@ -696,7 +696,7 @@ void AudioDriver_Init()
     TxProcessor_Init();
 
     // Audio filter enabled
-    ads.af_disabled--;
+    if (ads.af_disabled) { ads.af_disabled--; }
     ts.dsp.inhibit--;
 
     assert(ads.af_disabled == 0);

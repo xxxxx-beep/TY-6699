@@ -228,8 +228,8 @@ typedef struct AudioDriverState
     //
     // 锁定音频滤波器标志
     //
-    volatile bool					af_disabled;			// 若为 TRUE，则禁用音频滤波（用于改变滤波器带宽等）
-    volatile bool					tx_filter_adjusting;	// 用于在相位调整期间禁用发射 I/Q 滤波器
+    volatile uint8_t				af_disabled;			// 嵌套计数器：非 0 则禁用音频滤波（用于改变滤波器带宽等）。原为 bool，但代码以 ++/-- 嵌套计数使用，bool 下多次嵌套会破坏计数
+    volatile uint8_t				tx_filter_adjusting;	// 嵌套计数器：非 0 则在相位调整期间禁用发射 I/Q 滤波器。原为 bool，但代码以 ++/-- 嵌套计数使用（TxProcessor_Set 与 AudioFilter_SetTxHilbertFIR 会嵌套），bool 下嵌套后会导致滤波被永久禁用
 
     float					codec_gain_calc;    // 频谱增益值
 

@@ -1257,7 +1257,7 @@ void AudioFilter_SetTxHilbertFIR(void)
     arm_fir_init_f32(&Fir_TxFreeDV_Interpolate_I, Fir_TxFreeDV_Interpolate.numTaps, Fir_TxFreeDV_Interpolate.pCoeffs, Fir_TxFreeDV_Interpolate_State_I, IQ_TX_BLOCK_SIZE);
     arm_fir_init_f32(&Fir_TxFreeDV_Interpolate_Q, Fir_TxFreeDV_Interpolate.numTaps, Fir_TxFreeDV_Interpolate.pCoeffs, Fir_TxFreeDV_Interpolate_State_Q, IQ_TX_BLOCK_SIZE);
 
-    ads.tx_filter_adjusting--;        // re-enable TX I/Q filter now that we are done
+    if (ads.tx_filter_adjusting) { ads.tx_filter_adjusting--; }        // re-enable TX I/Q filter now that we are done
 }
 
 void AudioFilter_GetNamesOfFilterPath(uint16_t filter_path,const char** filter_names)

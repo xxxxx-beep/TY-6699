@@ -399,7 +399,7 @@ int32_t FreeDV_SetMode(uint8_t fdv_mode, int32_t firstTime)
     }
 
     // 打开接收音频处理，FreeDV 已准备工作
-    ads.af_disabled--;
+    if (ads.af_disabled) { ads.af_disabled--; }
 
     return retval;
 }

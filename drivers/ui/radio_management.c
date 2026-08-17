@@ -1378,7 +1378,7 @@ bool RadioManagement_FreqIsInEnabledBand ( uint32_t freq )
  * @param freq 频率，单位 Hz
  * @return 业余波段信息；若不属于已知业余波段则返回通用波段信息
  */
-const BandInfo* RadioManagement_GetBand(uint32_t freq)
+const BandInfo* RadioManagement_GetBand(ulong freq)
 {
     static const BandInfo* band_scan_old = &bi_gen_all;
 

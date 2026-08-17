@@ -138,7 +138,7 @@
 // 如果只定义了 EXTERNAL_USE_GFX_CONFIG 而未定义任何 USE_GFX_...
 // 你将得到一个使用虚拟显示驱动的无显示系统
 #ifndef EXTERNAL_USE_GFX_CONFIG
-    //#define USE_GFX_ILI932x
+    #define USE_GFX_ILI932x
     //#define USE_GFX_ILI9486
     #define USE_GFX_ST7789V
     // SSD1289 支持尚不可用，目前还需要同时启用 USE_GFX_ILI932x。

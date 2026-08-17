@@ -18,6 +18,7 @@
 #include "profiling.h"
 #include <assert.h>
 
+#include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <math.h>
@@ -1416,7 +1417,7 @@ static inline void UiDriver_FButton_F5Tune()
  * @param value 要显示的数值
  */
 void UiDriver_EncoderDisplaySimple(const uint8_t column, const uint8_t row, const char *label, bool encoder_active,
-		uint32_t value)
+		ulong value)
 {
 
 	char temp[5];
@@ -2228,7 +2229,7 @@ static void UiDriver_DrawPowerMeterLabels()
     const int32_t maxW = ((mchf_pa.max_power > 5000) ? mchf_pa.max_power : 5000)  / 1000;
 
     // 获取以 0.5W 步进取下一个整数值的功率增量
-    const float32_t PWR_INCR = (maxW % 5 == 0)? (maxW/10.0) : (maxW/5+1)/2.0  ; //.
+    const float32_t PWR_INCR = (maxW % 5 == 0)? (maxW/10.0) : ((float32_t)maxW/5+1)/2.0  ; //.
 
 	// 起始文本
 
@@ -3427,7 +3428,7 @@ static void UiDriver_TimeScheduler()
 	if(ts.txrx_mode == TRX_MODE_TX)
 	{
 
-		if((state == TRX_STATE_RX_TO_TX))
+		if(state == TRX_STATE_RX_TO_TX)
 		{
 			// 我们刚切换到发射
 			if((ts.dmod_mode != DEMOD_CW))        // 我们是否刚以语音模式进入发射模式?
@@ -5653,7 +5654,7 @@ static void UiDriver_DisplayNoiseBlanker(bool encoder_active)
 			}
 			label = "NB";
 			value = ts.dsp.nb_setting;
-			snprintf(temp,5,"%3ld",value);
+			snprintf(temp,5,"%3ld",(long)value);
 			val_txt = temp;
 		}
 
@@ -7632,7 +7633,7 @@ void UiAction_ChangeSpectrumZoomLevelUp()
  */
 void UiAction_ChangeFrequencyToNextKhz()
 {
-	df.tune_new = floor((float32_t)(df.tune_new) / 1000) * 1000;	// 将末三位设置为“0”
+	df.tune_new = floor((float32_t)(df.tune_new) / 1000) * 1000;   // 将末三位设置为"0"
 	UiDriver_FrequencyUpdateLOandDisplay(true);
 }
 
@@ -8494,14 +8495,14 @@ static void UiDriver_HandleTouchScreen(bool is_long_press)
 /**
  * @brief 函数：执行相关界面驱动操作
  */
-static void UiDriver_HandleTouchScreenShortPress(bool is_long_press)
+static void UiDriver_HandleTouchScreenShortPress()
 {
     UiDriver_HandleTouchScreen(false);
 }
 /**
  * @brief 函数：执行相关界面驱动操作
  */
-static void UiDriver_HandleTouchScreenLongPress(bool is_long_press)
+static void UiDriver_HandleTouchScreenLongPress()
 {
     UiDriver_HandleTouchScreen(true);
 }
@@ -8676,7 +8677,7 @@ void UiDriver_TaskHandler_HighPrioTasks()
 {
     // 在修改下方任何内容之前，请先阅读上方那段冗长的注释！！！
     // 没错，先去读！谢谢！
-    if (ads.af_disabled == false)
+    if (ads.af_disabled == 0)
     {
         // 仅当接收数据处理处于活动状态时，才处理这些音频事务
 #ifdef USE_FREEDV

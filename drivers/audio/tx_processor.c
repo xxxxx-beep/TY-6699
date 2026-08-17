@@ -115,7 +115,7 @@ void TxProcessor_Set(uint8_t dmod_mode)
 
     AudioFilter_SetTxHilbertFIR();
 
-    ads.tx_filter_adjusting--;        // enable TX filtering after adjustment
+    if (ads.tx_filter_adjusting) { ads.tx_filter_adjusting--; }        // enable TX filtering after adjustment
 }
 
 /**
@@ -420,7 +420,7 @@ static void TxProcessor_FilterAudio(bool do_bandpass, bool do_bass_treble, float
     }
 
     // if the filters are being adjusted, we simply skip them for that brief period
-    if (do_bass_treble && ads.tx_filter_adjusting == false)
+    if (do_bass_treble && ads.tx_filter_adjusting == 0)
     {
         // biquad filter for bass & treble --> NOT enabled when using USB Audio (eg. for Digimodes)
         arm_biquad_cascade_df1_f32 (&IIR_TX_biquad, outBlock,outBlock, blockSize);
