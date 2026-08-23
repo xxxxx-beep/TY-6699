@@ -7356,7 +7356,7 @@ void UiDriver_StartUpScreenInit()
 	//nextY = UiLcdHy28_PrintTextCentered(ts.Layout->StartUpScreen_START.x, nextY, 320, TRX_HW_CREATOR, White,Black, 0);
 #endif
 
-	snprintf(tx,100,"RS-918Plus");
+	snprintf(tx,100,"%s",TRX_MODEL_NAME);
 	nextY = UiLcdHy28_PrintTextCentered(ts.Layout->StartUpScreen_START.x, nextY + 8, 320, tx, Yellow, Black, 1);
 
 	nextY = UiLcdHy28_PrintTextCentered(ts.Layout->StartUpScreen_START.x, nextY + 3, 320, "" UHSDR_LICENCE "\n" UHSDR_REPO, White, Black, 0);

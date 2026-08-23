@@ -124,23 +124,23 @@ enum
 // Default power factors for 5 watt and FULL settings in percent
 // These power factors are based on the original fixed values
 //
-#define TX_POWER_FACTOR_80_DEFAULT	0
-#define	TX_POWER_FACTOR_60_DEFAULT	0
-#define	TX_POWER_FACTOR_40_DEFAULT	0
-#define	TX_POWER_FACTOR_30_DEFAULT	0
-#define	TX_POWER_FACTOR_20_DEFAULT	0
-#define	TX_POWER_FACTOR_17_DEFAULT	0
-#define	TX_POWER_FACTOR_15_DEFAULT	0
-#define	TX_POWER_FACTOR_12_DEFAULT	0
-#define	TX_POWER_FACTOR_10_DEFAULT	0
-#define TX_POWER_FACTOR_6_DEFAULT	0
-#define TX_POWER_FACTOR_4_DEFAULT	0
-#define TX_POWER_FACTOR_2_DEFAULT	0
-#define TX_POWER_FACTOR_70_DEFAULT	0
-#define TX_POWER_FACTOR_23_DEFAULT	0
-#define TX_POWER_FACTOR_2200_DEFAULT	0
-#define TX_POWER_FACTOR_630_DEFAULT	0
-#define TX_POWER_FACTOR_160_DEFAULT	0
+#define TX_POWER_FACTOR_80_DEFAULT	    220
+#define	TX_POWER_FACTOR_60_DEFAULT	    220
+#define	TX_POWER_FACTOR_40_DEFAULT	    220
+#define	TX_POWER_FACTOR_30_DEFAULT	    220
+#define	TX_POWER_FACTOR_20_DEFAULT	    220
+#define	TX_POWER_FACTOR_17_DEFAULT	    220
+#define	TX_POWER_FACTOR_15_DEFAULT	    220
+#define	TX_POWER_FACTOR_12_DEFAULT	    220
+#define	TX_POWER_FACTOR_10_DEFAULT	    220
+#define TX_POWER_FACTOR_6_DEFAULT	    220
+#define TX_POWER_FACTOR_4_DEFAULT	    220
+#define TX_POWER_FACTOR_2_DEFAULT	    220
+#define TX_POWER_FACTOR_70_DEFAULT	    220
+#define TX_POWER_FACTOR_23_DEFAULT	    220
+#define TX_POWER_FACTOR_2200_DEFAULT	220
+#define TX_POWER_FACTOR_630_DEFAULT	    220
+#define TX_POWER_FACTOR_160_DEFAULT	    220
 //
 // Enumeration of colours used in spectrum scope display
 //
@@ -518,7 +518,8 @@ typedef struct TransceiverState
 
 #ifdef UI_BRD_MCHF
     // the default screen needs no reversed touch
-#define FLAGS1_CONFIG_DEFAULT (FLAGS1_WFALL_ENABLED|FLAGS1_SCOPE_ENABLED)
+    // RS-918: 默认启用 SAM 模式与带外发射
+#define FLAGS1_CONFIG_DEFAULT (FLAGS1_WFALL_ENABLED|FLAGS1_SCOPE_ENABLED|FLAGS1_SAM_ENABLE|FLAGS1_TX_OUTSIDE_BANDS)
 #define TOUCHSCREEN_DF_MIRROR	TOUCHSCREEN_NO_MIRROR_NOFLIP
 #endif
 #ifdef UI_BRD_OVI40
@@ -537,7 +538,8 @@ typedef struct TransceiverState
 #define FLAGS2_TOUCHSCREEN_FLIP_XY	 	0x20    // 1 if touchscreen x and y are flipped
 #define FLAGS2_HIGH_BAND_BIAS_REDUCE    0x40    // 1 if bias values for higher bands  above 8Mhz have lower influence factor
 #define FLAGS2_UI_INVERSE_SCROLLING		0x80    // 1 if inverted Enc2/Enc3 UI actions, clockwise goes previous UiMenu_RenderChangeItem, folds up menu groups
-#define FLAGS2_CONFIG_DEFAULT (FLAGS2_HIGH_BAND_BIAS_REDUCE|FLAGS2_LOW_BAND_BIAS_REDUCE)
+    // RS-918: 默认启用 FM 模式、放宽存频/发射的带外限制
+#define FLAGS2_CONFIG_DEFAULT (FLAGS2_HIGH_BAND_BIAS_REDUCE|FLAGS2_LOW_BAND_BIAS_REDUCE|FLAGS2_FM_MODE_ENABLE|FLAGS2_FREQ_MEM_LIMIT_RELAX)
 
     uint32_t	sysclock;				// This counts up from zero when the unit is powered up at precisely 100 Hz over the long term.  This
     // is NEVER reset and is used for timing certain events.

@@ -32,14 +32,14 @@
       "name": "f4-debug",
       "configurePreset": "f4-debug",
       "targets": [
-        "mchf-bl-fw"
+        "all"
       ]
     },
     {
       "name": "f4-ve-512k",
       "configurePreset": "f4-ve-512k",
       "targets": [
-        "mchf-bl-fw"
+        "all"
       ]
     }
   ]

@@ -71,11 +71,11 @@ uint16_t    UiConfiguration_SaveEepromValues(void);
 #define LINEOUT_GAIN_MAX        0x50    // 最大线路输出增益设置，单位 dB 步进
 
 
-#define AUDIO_GAIN_DEFAULT  16      // 默认音频增益
+#define AUDIO_GAIN_DEFAULT  30      // 默认音频增益
 #define AUDIO_GAIN_MAX      30      // 最大音频增益设置
 
-#define DIG_GAIN_MAX        31      // 最大音频增益设置
-#define DIG_GAIN_DEFAULT    16      // 默认音频增益
+#define DIG_GAIN_MAX        31      // 最大数字(DIG)模式增益设置
+#define DIG_GAIN_DEFAULT    16      // 默认数字(DIG)模式增益
 
 //
 // 以下定义菜单系统中的最大音量设置
@@ -94,7 +94,7 @@ uint16_t    UiConfiguration_SaveEepromValues(void);
 
 //
 #define PA_BIAS_MAX         115     // 最大 PA 偏置设置
-#define PA_BIAS_DEFAULT     0       // 默认 PA 偏置设置
+#define PA_BIAS_DEFAULT     50       // 默认 PA 偏置设置
 #define PA_BIAS_LOW_LIMIT   20      // 最小偏置设置（低于此值时显示红色）
 //
 #define BIAS_OFFSET         25      // 加到偏置设置上的偏移值
@@ -130,10 +130,10 @@ uint16_t    UiConfiguration_SaveEepromValues(void);
 #define SENSOR_NULL_DEFAULT         100
 
 
-#define SPEC_COLOUR_TRACE_DEFAULT   SPEC_WHITE
+#define SPEC_COLOUR_TRACE_DEFAULT   SPEC_RED1   // RS-918: 频谱迹线默认红色
 #define SPEC_COLOUR_TRACEBW_DEFAULT SPEC_WHITE
 #define SPEC_COLOUR_BACKGRBW_DEFAULT 20
-#define SPEC_COLOUR_GRID_DEFAULT    SPEC_GREY4
+#define SPEC_COLOUR_GRID_DEFAULT    SPEC_BLACK  // RS-918: 频谱网格默认黑色
 #define SPEC_COLOUR_SCALE_DEFAULT   SPEC_GREY4
 #define FILTER_DISP_COLOUR_DEFAULT  SPEC_GREY4
 

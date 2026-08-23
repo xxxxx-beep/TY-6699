@@ -455,14 +455,14 @@ extern uint32_t fm_tone_burst_freq[FM_TONE_BURST_MAX+1];
 #define	BEEP_DURATION		2			// 蜂鸣持续时间，单位为百分之一秒
 
 #define MAX_BEEP_LOUDNESS		21		// 蜂鸣响度最大设置值
-#define DEFAULT_BEEP_LOUDNESS	10		// 键盘蜂鸣默认响度
+#define DEFAULT_BEEP_LOUDNESS	15		// 键盘蜂鸣默认响度 (RS-918: beep vol 15)
 
 // 音频压缩器调节限制所用的因子
 //
 #define	TX_AUDIO_COMPRESSION_MIN		-1	// -1 = 关闭
 #define TX_AUDIO_COMPRESSION_MAX        13  // 0 = 最低压缩，12 = 最高压缩，13 = EEPROM 值（“CUS”= 自定义），由用户选择
 #define	TX_AUDIO_COMPRESSION_SV			13
-#define	TX_AUDIO_COMPRESSION_DEFAULT	2
+#define	TX_AUDIO_COMPRESSION_DEFAULT	10	// RS-918: 发射音频压缩默认 10
 //
 //
 #define RX_DECIMATION_RATE_8KHZ			6		// 接收函数在 8 kHz 采样率下的抽取/插值率

@@ -573,7 +573,7 @@ static const RegisterValueSetInfo_t ili9486_regs =
 
 #ifdef USE_GFX_ST7789V
 
-#define ST7789V_MADCTL  (0x60)  // MY|MV|RGB -> landscape 320x240 Mirror (bit3 RGB set: R5G6B5, no R/B swap)
+#define ST7789V_MADCTL  (0xA0)  // MY|MV|RGB -> landscape 320x240 Mirror (bit3 RGB set: R5G6B5, no R/B swap) 
 
 static const RegisterValue_t st7789v[] =
 {

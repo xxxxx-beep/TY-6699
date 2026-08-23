@@ -140,7 +140,7 @@ enum
 
 //#define FFT_WINDOW_DEFAULT                  FFT_WINDOW_BLACKMAN
 
-#define SPECTRUM_SIZE_DEFAULT               SPECTRUM_NORMAL
+#define SPECTRUM_SIZE_DEFAULT               SPECTRUM_BIG   // RS-918: 频谱显示默认大尺寸
 
 
 // 频谱范围工作常量

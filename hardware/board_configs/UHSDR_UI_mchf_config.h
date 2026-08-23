@@ -35,6 +35,11 @@
     #define TRX_ID ""
 #endif // TRX_ID
 
+// 开机启动画面显示的型号名称（第二行，黄色大字）
+#ifndef TRX_MODEL_NAME
+    #define TRX_MODEL_NAME "SDR 100"
+#endif // TRX_MODEL_NAME
+
 #ifndef TRX_HW_LIC
     #define TRX_HW_LIC ""
     #define TRX_HW_CREATOR ""

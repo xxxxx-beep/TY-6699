@@ -21,3 +21,16 @@ endif()
 include(cmake/mchf-f4-dsp.cmake)
 include(cmake/mchf-f4-app.cmake)
 include(cmake/mchf-f4-bootloader.cmake)
+
+# CMake writes absolute paths into compile_commands.json, so if the project
+# folder is moved/copied to a new location the stale database breaks clangd.
+# This target rewrites it to use relative paths (portable), and re-runs it on
+# every build after CMake regenerates the database.  See
+# cmake/relativize_compile_commands.py for details.
+add_custom_target(mchf-relativize-compile-commands ALL
+    COMMAND ${Python3_EXECUTABLE}
+            "${CMAKE_CURRENT_SOURCE_DIR}/cmake/relativize_compile_commands.py"
+            "${CMAKE_BINARY_DIR}/compile_commands.json"
+            "${CMAKE_CURRENT_SOURCE_DIR}"
+    COMMENT "Relativizing compile_commands.json (portable clangd)"
+    VERBATIM)

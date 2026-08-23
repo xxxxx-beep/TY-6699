@@ -50,6 +50,10 @@
     #define TRX_ID "mchf"
 #endif // TRX_ID
 
+#if !defined(TRX_MODEL_NAME)
+    #define TRX_MODEL_NAME "RS-918Plus"
+#endif // TRX_MODEL_NAME
+
 #if !defined(TRX_HW_LIC)
     #define TRX_HW_LIC "CC BY-NC-SA 3.0"
     #define TRX_HW_CREATOR "K. Atanassov, M0NKA, www.m0nka.co.uk"

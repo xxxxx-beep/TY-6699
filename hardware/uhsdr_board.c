@@ -240,6 +240,15 @@ void Board_InitFull()
 #endif
     {
         ts.rtc_present = Rtc_isEnabled();
+#ifdef USE_RTC_LSE
+        // 开机自动启动 RTC:检测到备用电池(备份寄存器在断电后仍保持)
+        // 时直接启动 LSE 振荡器与 RTC,无需再通过 "RTC Start" 菜单手动确认
+        if (ts.vbat_present)
+        {
+            Rtc_Start();
+            ts.rtc_present = true;
+        }
+#endif
     }
 #ifdef UI_BRD_MCHF
     // 在初始化 GPIO 之前，我们需要先确定使用哪种键盘布局。
