@@ -22,6 +22,7 @@
       "binaryDir": "${sourceDir}/build-ve",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Debug",
+        "CMAKE_TRY_COMPILE_TARGET_TYPE": "STATIC_LIBRARY",
         "CMAKE_TOOLCHAIN_FILE": "${sourceDir}/cmake/arm-none-eabi-gcc.cmake",
         "MCHF_F4_FLASH_SIZE": "512k"
       }
@@ -32,14 +33,14 @@
       "name": "f4-debug",
       "configurePreset": "f4-debug",
       "targets": [
-        "all"
+        "mchf-bl-fw"
       ]
     },
     {
       "name": "f4-ve-512k",
       "configurePreset": "f4-ve-512k",
       "targets": [
-        "all"
+        "mchf-bl-fw"
       ]
     }
   ]
