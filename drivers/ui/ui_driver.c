@@ -4154,10 +4154,10 @@ static void UiDriver_E4FormatQuickValue(uint8_t item, char* out, size_t out_len)
 #define E4_PANEL_ROW_H             12U
 #define E4_PANEL_ACTIVE_Y          (E4_PANEL_Y + 2U * E4_PANEL_ROW_H)
 #define E4_PANEL_ACTIVE_H          (2U * E4_PANEL_ROW_H)
-#define E4_ADJ_VISIBLE_COUNT       6U
-#define E4_QUICK_VISIBLE_COUNT     6U
-#define E4_ADJ_PANEL_H             (7U * E4_PANEL_ROW_H)
-#define E4_QUICK_PANEL_H           (7U * E4_PANEL_ROW_H)
+#define E4_ADJ_VISIBLE_COUNT       5U
+#define E4_QUICK_VISIBLE_COUNT     5U
+#define E4_ADJ_PANEL_H             (6U * E4_PANEL_ROW_H)
+#define E4_QUICK_PANEL_H           (6U * E4_PANEL_ROW_H)
 #define E4_PANEL_FRAME_H           (E4_QUICK_PANEL_H + 4U)
 #define E4_PANEL_CLEAR_H           E4_PANEL_FRAME_H
 #define E4_PANEL_FONT              0U       /* 8x12 bold fixed-width font */
@@ -5819,7 +5819,7 @@ static void UiDriver_DisplayModulationType()
  * @param txt_len txt 数组的长度
  * @param power_mW 功率值，为 0 时结果为 "FULL"
  */
-void UiDriver_Power2String(char* txt, size_t txt_len,ulong power_mW)
+void UiDriver_Power2String(char* txt, size_t txt_len,uint32_t power_mW)
 {
     if (power_mW == 0 )
     {
@@ -5827,15 +5827,15 @@ void UiDriver_Power2String(char* txt, size_t txt_len,ulong power_mW)
     }
     else if (power_mW < 100)
     {
-        snprintf(txt,txt_len,"%ldmW",power_mW);
+        snprintf(txt,txt_len,"%ldmW",(long)power_mW);
     }
     else if (power_mW < 1000)
     {
-        snprintf(txt,txt_len,"0.%ldW",power_mW/100);
+        snprintf(txt,txt_len,"0.%ldW",(long)(power_mW/100));
     }
     else
     {
-        snprintf(txt,txt_len,"%ldW",power_mW/1000);
+        snprintf(txt,txt_len,"%ldW",(long)(power_mW/1000));
     }
 }
 

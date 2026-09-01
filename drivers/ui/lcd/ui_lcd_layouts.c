@@ -117,7 +117,7 @@
 
 //AGC 显示框
 #define R320240_AGC_MASK_X                    0
-#define R320240_AGC_MASK_Y                    117
+#define R320240_AGC_MASK_Y                    130
 #define R320240_AGC_MASK_W                    58
 #define R320240_AGC_MASK_H                    13
 
@@ -137,7 +137,7 @@
 #define R320240_SM_IND_H 						(72 - 14)
 
 #define R320240_LEFTBOXES_IND_X              	0
-#define R320240_LEFTBOXES_IND_Y              	130
+#define R320240_LEFTBOXES_IND_Y              	134
 #define R320240_LEFTBOX_WIDTH 					58 //用于左下方的控件
 #define R320240_LEFTBOX_ROW_H  					28
 #define R320240_LEFTBOX_ROW_2ND_OFF  			13
@@ -262,7 +262,7 @@ const LcdLayout LcdLayouts[LcdLayoutsCount]=
 
 				.PWR_NUM_IND = { 1, 80},
 
-				.CW_DECODER_WPM = { 0, 108},
+				.CW_DECODER_WPM = { 0, 146},
 
 				.SNAP_CARRIER = { 27, 122},
 
@@ -270,8 +270,8 @@ const LcdLayout LcdLayouts[LcdLayoutsCount]=
 				.TextMsg_buffer_max=44,
 				.TextMsg_font=4,
 
-				.FREEDV_SNR = { 5, 116},
-				.FREEDV_BER = { 5, 104},
+				.FREEDV_SNR = { 5, 152},
+				.FREEDV_BER = { 5, 144},
 				.FREEDV_FONT=4,
 
 				.SM_IND={.x=R320240_SM_IND_X,.y=R320240_SM_IND_Y,.h=R320240_SM_IND_H,.w=R320240_SM_IND_W},
