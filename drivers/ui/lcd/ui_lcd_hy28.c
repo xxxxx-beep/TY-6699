@@ -2600,7 +2600,35 @@ const uhsdr_display_info_t display_infos[] = {
                 .spi_cs_port = LCD_CSA_PIO,
                 .spi_cs_pin = LCD_CSA,
                 .is_spi = true,
-                .spi_speed = false
+                /*
+                 * SPI 时钟:false = SPI_PRESCALE_LCD_DEFAULT = APB1 42MHz/4 = 10.5MHz
+                 *           true  = SPI_PRESCALE_LCD_HIGH    = APB1 42MHz/2 = 21MHz
+                 *
+                 * 为什么敢提到 21MHz(改前必读):
+                 * 1. 本板 LCD 走 SPI2,音频 codec 走 SPI3(I2S3),两者外设、引脚、
+                 *    时钟源(SPI2 来自 APB1,I2S3 来自 PLLI2S)、DMA 流
+                 *    (LCD = DMA1 Stream4,I2S3 = Stream2 RX + Stream5 TX)全部独立。
+                 * 2. 这里只改 SPI2 的 BR[2:0] 分频位,APB1 与 PLLI2S 一个周期都不动,
+                 *    所以 I2S 的采样率与位时钟不可能受影响。
+                 * 3. 更关键的是 DMA 仲裁:LCD 的 Stream4 是 DMA_PRIORITY_LOW,
+                 *    音频两条都是 DMA_PRIORITY_HIGH,仲裁是每次数据传输重新进行的,
+                 *    所以 LCD 只能在音频不要的周期里插空,提频不会挤掉音频 DMA。
+                 *    音频块处理还跑在 NVIC 优先级 2 的 DMA1_Stream2 中断里,
+                 *    而 LCD 的 Stream4 是 14,永远抢不了。
+                 * 4. 收益:每次显示的 SPI 时间减半,主循环被
+                 *    RadioManagement_TxRxSwitching_Disable() 包住的阻塞时间也随之减半
+                 *    (转旋钮时按 PTT 的延迟直接受益)。
+                 *
+                 * 风险只在硬件侧:ST7789 手册各版本对串行写时钟上限的说法不一致
+                 * (V1.2 给 66ns ≈ 15MHz,也有资料标到 62.5MHz)。STM32F4 的 SPI
+                 * 预分频只有 2/4/8...,10.5 → 21MHz 是唯一可选的下一档,没有折中值。
+                 * 若出现花屏、噪点、闪点或开机画面异常,把 true 改回 false 重新编译即可。
+                 *
+                 * XPT2046 触摸屏虽然共用 SPI2,但它自己会先切到
+                 * SPI_PRESCALE_TS_DEFAULT(42MHz/64 = 656kHz)再读,读完恢复
+                 * lcd_spi_prescaler,所以触摸读数速率不受这里影响。
+                 */
+                .spi_speed = true
         },
 #endif
 #if defined(USE_GFX_ILI9486)
