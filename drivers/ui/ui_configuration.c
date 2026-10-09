@@ -541,6 +541,27 @@ static uint32_t UiConfiguration_LimitFrequency(BandInfo_c* bandInfo, const uint3
     return do_reset == true? resetval : retval;
 }
 
+/**
+ * @brief 对"上次使用的频率"只做可调范围钳位,不做波段归属重置
+ *
+ * 频率是唯一事实来源:ts.band 由频率反推(见 UiDriver_DisplayBandForFreq)。
+ * 因此开机时不能因为"存回的频率不在存档波段内"就把它重置为预设值 ——
+ * 那会造成"关机前在 14.400 MHz,开机却回到 14.003 MHz"。
+ * 这里只在频率无效(EEPROM 读失败得到 0)或超出可调范围时才回落到波段预设值。
+ *
+ * @param band 存档波段(仅在频率无效/超范围时用来取预设值)
+ * @param freq 从 EEPROM 读回的频率
+ * @return 可用的频率;无效或超出可调范围时返回该波段的硬编码预设值
+ */
+static uint32_t UiConfiguration_ClampToTunableRange(const BandInfo* band, uint32_t freq)
+{
+    if (freq < RADIO_BAND_SELECT_MIN_FREQ || freq > RADIO_BAND_SELECT_WRAP_FREQ)
+    {
+        return band->tune + DEFAULT_FREQ_OFFSET;    // 无效值 → 回落该波段预设值
+    }
+    return freq;
+}
+
 void UiReadSettingsBandMode(const uint8_t i, const uint16_t band_mode, const uint16_t band_freq_high, const uint16_t  band_freq_low, VfoReg* vforeg, bool load_default)
 {
     uint32_t value32;
@@ -924,11 +945,18 @@ void UiConfiguration_LoadEepromValues(bool load_freq_mode_defaults, bool load_ee
     // Try to read Freq saved values
     UiReadSettingEEPROM_UInt32(EEPROM_FREQ_HIGH,EEPROM_FREQ_LOW,&value32,0,0,0xffffffff, load_eeprom_defaults);
     {
+        // 频率是唯一事实来源:
+        //   - 显式要求加载默认值时,用存档波段的硬编码预设值;
+        //   - 否则原样恢复上次使用的频率,只做可调范围钳位,不再因"不在存档波段内"重置
+        //     (见 UiConfiguration_ClampToTunableRange 的说明)。
+        df.tune_new = (load_eeprom_defaults || load_freq_mode_defaults)
+                ? ts.band->tune + DEFAULT_FREQ_OFFSET
+                : UiConfiguration_ClampToTunableRange(ts.band, value32);
 
-        // We have loaded from eeprom the last used band, but can't just
-        // load saved frequency, as it could be out of band, so do a
-        // boundary check first (also check to see if defaults should be loaded)
-        df.tune_new = UiConfiguration_LimitFrequency(ts.band, value32, load_eeprom_defaults || load_freq_mode_defaults);
+        // 立刻用频率反推 ts.band。这样即使 EEPROM 里存的波段索引与频率不一致
+        // (例如存了 Gen 的 17,而 EEPROM_BAND_MODE 的读取范围只到 MAX_BANDS-1=16),
+        // 也能自愈;Bnd 标签从开机第一帧起就与频率一致。
+        ts.band = RadioManagement_GetClosestBand(df.tune_new);
     }
     // Try to read saved per-band values for frequency, mode and filter
 
@@ -1015,6 +1043,13 @@ uint16_t UiConfiguration_SaveEepromValues(void)
             ConfigStorage_CopySerial2RAMCache();
         }
 
+        // 注:ts.band 现在由频率推导(RadioManagement_GetClosestBand),永远不是 Gen,
+        // 所以 IsGenericBand(ts.band) 恒为 false —— 即使频率在业余波段之外,
+        // 当前频率也会被保存,下次开机原样恢复。这个判断保留是为了兼容 CAT 沙箱。
+        //
+        // 已知代价:下面把 df.tune_new 写进"最近波段"的 vfo 槽位,该值可能落在该带之外;
+        // 下次开机 UiReadSettingsBandMode() → UiConfiguration_LimitFrequency() 会把它
+        // 重置成该带的预设值。这只影响 VFO A/B 的逐波段回忆,不影响主频率。
         if(RadioManagement_IsGenericBand(ts.band) == false && ts.cat_band_index == 255)			// not in a sandbox
         {
             // save current band/frequency/mode settings

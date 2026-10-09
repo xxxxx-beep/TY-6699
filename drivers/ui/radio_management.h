@@ -389,6 +389,17 @@ uint32_t RadioManagement_GetRealFreqTranslationMode(uint32_t txrx_mode, uint32_t
  */
 const BandInfo* RadioManagement_GetBand(ulong freq);
 /**
+ * @brief 返回该频率"应该使用"的业余波段(按到波段区间的距离取最近者),永远不含 Gen
+ *
+ * 与 RadioManagement_GetBand() 分工不同,详见 radio_management.c 中的函数说明:
+ * 本函数用于推导 ts.band(Bnd 标签、vfo 槽位、EEPROM、CAT),不用于显示 Gen/广播段名,
+ * 也不用于功率系数或发射限制。那些仍然走 RadioManagement_GetBand()。
+ *
+ * @param freq 频率,单位 Hz
+ * @return 最近的业余波段;若一个可用波段都没有则退回 RadioManagement_GetBand(freq)
+ */
+const BandInfo* RadioManagement_GetClosestBand(uint32_t freq);
+/**
  * @brief 判断给定频率是否位于指定频段的范围内
  * @param bandinfo 指向该频段信息的指针
  * @param freq 待检查的频率

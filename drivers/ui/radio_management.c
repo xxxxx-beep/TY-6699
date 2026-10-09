@@ -393,6 +393,7 @@ float32_t RadioManagement_CalculatePowerFactorScale(float32_t powerMw)
  * @brief 设置指定频段的发射功率系数
  *
  * 依赖的全局变量: ts.pwr_adj, ts.power_level, df.tune_old, ts.flags2 & FLAGS2_LOW_BAND_BIAS_REDUCE
+ *                 (带外时还调用 RadioManagement_GetClosestBand,间接依赖 ts.band 的推导规则)
  * 影响的全局变量:    ts.tx_power_factor
  * @param band 频段信息
  * @param power 请求的功率（mW），0 表示全功率
@@ -402,23 +403,24 @@ static bool RadioManagement_SetBandPowerFactor(const BandInfo* band, int32_t pow
 {
     float32_t   pf_bandvalue;    // 用作功率输出缩放百分比的暂存变量
 
-    // FIXME: 此代码需要修复，"TX Outside" 的临时处理方式至少应在较低波段降低功率系数
     if (RadioManagement_IsGenericBand(band)) // 当前位于发射波段之外
     {
-        // 在波段之外发射 **非常粗糙的临时做法**
-        //  FIXME: 应基于所选频率附近的两个频率点计算，并进行插值/外推
-        uint32_t freq_min = RadioManagement_GetBandInfo(BAND_MODE_80)->tune;
-        float32_t adj_min = ts.pwr_adj[ADJ_REF_PWR][BAND_MODE_80] / (RadioManagement_IsPowerFactorReduce(freq_min)? 400.0: 100.0);
+        // ---- 带外发射的功率系数:采用"最近业余波段"的校准值 ----
+        // 上游 UHSDR 在这里用的是"80m 与 10m 两个点做线性插值/外推"的粗糙近似,
+        // 并在注释里自称 FIXME。本项目已改为:
+        //   ts.band 恒等于"离当前频率最近的业余波段"(见 UiDriver_DisplayBandForFreq),
+        //   即频率与波段设置已经一一对应,那么带外的功率系数理应跟随同一个最近波段。
+        // 好处:
+        //   1) 与带内完全一致,跨越波段边界时输出功率连续,不会跳变;
+        //   2) 不再在 1.8MHz / 32MHz 两端做外推(原算法取 80m 的 tune 1.813MHz 作
+        //      freq_min,因此 160m 的校准值在原算法中根本用不到);
+        //   3) 每个波段有自己的 PA 校准值,用最近波段比跨 26MHz 插值更接近实际增益。
+        // 注意:这只影响功率系数(校准值),是否允许带外发射由 FLAGS1_TX_OUTSIDE_BANDS
+        //       在 RadioManagement_SetPowerLevel() 中决定。
+        const BandInfo* closest = RadioManagement_GetClosestBand(df.tune_old);
 
-        uint32_t freq_max = RadioManagement_GetBandInfo(BAND_MODE_10)->tune;
-        float32_t adj_max = ts.pwr_adj[ADJ_REF_PWR][BAND_MODE_10] / (RadioManagement_IsPowerFactorReduce(freq_max)? 400.0: 100.0);
-
-        float32_t delta_f = (float32_t)df.tune_old - (float32_t)freq_min; // 必须转换为有符号类型
-        float32_t delta_points = freq_max - freq_min;
-
-        float32_t freq_mult = delta_f / delta_points;
-
-        pf_bandvalue =  freq_mult * (adj_max - adj_min) + adj_min;
+        pf_bandvalue = ts.pwr_adj[power == 0?ADJ_FULL_POWER:ADJ_REF_PWR][closest->band_mode];
+        pf_bandvalue /= RadioManagement_IsPowerFactorReduce(df.tune_old)? 400: 100;
     }
     else
     {
@@ -478,15 +480,23 @@ bool RadioManagement_SetPowerLevel(const BandInfo* band, power_level_t power_lev
     {
         if (RadioManagement_IsGenericBand(band))
         {
+            // ---- 带外(Gen)发射:功率限制已解除,但保留警告 ----
+            // 上游 UHSDR 在此把请求功率硬钳到 50mW,导致带外只能"象征性"发射。
+            // 本项目按用户要求解除该限制:
+            //   开关 ON  -> 不再改动 power,按用户选择的功率等级正常输出;
+            //   开关 OFF -> 仍然给 5mW(实际上等于禁止带外发射),维持原有安全语义。
+            // 两种情况下都保持 power_modified = true,它不再表示"功率被调低了",
+            // 而是表示"当前发射条件非标准,请注意"。显示端据此把 PW_IND 画成橙底:
+            //   ui_driver.c 的 UiDriver_DisplayPowerLevel() -> bg_clr = Orange。
+            // 千万不要因为"功率没被改"就把 power_modified 置 false,否则橙底警告会消失。
+            // 警告:带外发射请勿接天线,务必使用假负载!
             if(ts.flags1 & FLAGS1_TX_OUTSIDE_BANDS)
             {
-                power = 50; // 约 50 mW 的上限;
-                power_modified = true;
-                // 我永远不会使用这个功能 (DF8OE)
+                power_modified = true;    // 仅作橙底提示,不修改 power
             }
             else
             {
-                power = 5; // 5mW，在误调用本函数时使用极低的功率值
+                power = 5; // 5mW,在误调用本函数时使用极低的功率值
                 power_modified = true;
             }
         }
@@ -1407,6 +1417,103 @@ const BandInfo* RadioManagement_GetBand(ulong freq)
     band_scan_old = band_scan; // 记住上次的结果
 
     return band_scan;       // 返回波段
+}
+
+/**
+ * @brief 返回该频率"应该使用"的业余波段(按频率到波段区间的距离取最近者)
+ *
+ * 与 RadioManagement_GetBand() 的分工(两者必须区分清楚,不要互相替代):
+ *   - RadioManagement_GetBand()   频率落在业余波段之外时返回 bi_gen_all(size==0),
+ *                                 它服务于"当前实际是什么情况"的显示与计算:
+ *                                 276,107 处派生波段框显示的 Gen/广播段名(11m/31m 等)、
+ *                                 功率系数插值、发射限制。这些行为全部保持原样。
+ *   - RadioManagement_GetClosestBand() 永远返回一个真实业余波段(size != 0),
+ *                                 它服务于"应当使用哪套波段设置"的推导:
+ *                                 ts.band 以及依赖它的 Bnd 标签、vfo[] 槽位、EEPROM、CAT。
+ *
+ * 判据:频率到区间 [tune, tune+size] 的距离最小;距离相等时取 tune 较小者,保证结果确定。
+ * 因此该规则把可调范围切成若干连续区间。以默认的 "R1+2+3" 波段集与 1.800~32.000 MHz
+ * 可调范围为例,实际分界为
+ *   2.750 / 4.525 / 6.225 / 8.700 / 12.075 / 16.209 / 19.584 / 23.170 / 26.495 MHz
+ * 依次分隔 160m | 80m | 60m | 40m | 30m | 20m | 17m | 15m | 12m | 10m。
+ * 注意:这些分界只是上述判据的推论,代码里不硬编码;换区域波段集(各 size 不同)时自动改变。
+ *
+ * @param freq 频率,单位 Hz
+ * @return 最近的业余波段;若一个可用波段都没有,则退回 RadioManagement_GetBand(freq)
+ */
+const BandInfo* RadioManagement_GetClosestBand(uint32_t freq)
+{
+    const BandInfo* retval = NULL;
+    uint32_t best_dist = 0;
+
+    // 第一趟只在已启用的波段里找;若 band_enabled[] 尚未填充(一个都没启用),
+    // 第二趟退化为在所有真实业余波段里找,以免依赖初始化顺序。
+    for (int pass = 0; pass < 2 && retval == NULL; pass++)
+    {
+        const bool use_enabled_only = (pass == 0);
+
+        if (use_enabled_only)
+        {
+            bool any_enabled = false;
+            for (int idx = 0; idx < MAX_BANDS; idx++)
+            {
+                if (band_enabled[idx])
+                {
+                    any_enabled = true;
+                    break;
+                }
+            }
+            if (any_enabled == false)
+            {
+                continue;   // 没有已启用波段,交给第二趟
+            }
+        }
+
+        for (int idx = 0; idx < MAX_BANDS; idx++)
+        {
+            const BandInfo* bi = bandInfo[idx];
+
+            if (bi == NULL || RadioManagement_IsGenericBand(bi))
+            {
+                continue;   // 跳过 Gen(size==0):它不是"应该使用的波段"
+            }
+            if (use_enabled_only && (band_enabled[idx] == false))
+            {
+                continue;
+            }
+
+            const uint32_t band_start = bi->tune;
+            const uint32_t band_end   = bi->tune + bi->size;
+
+            uint32_t dist;
+            if (freq < band_start)
+            {
+                dist = band_start - freq;
+            }
+            else if (freq > band_end)
+            {
+                dist = freq - band_end;
+            }
+            else
+            {
+                dist = 0;   // 落在带内
+            }
+
+            if ((retval == NULL) || (dist < best_dist)
+                    || ((dist == best_dist) && (bi->tune < retval->tune)))
+            {
+                retval = bi;
+                best_dist = dist;
+            }
+        }
+    }
+
+    if (retval == NULL)
+    {
+        retval = RadioManagement_GetBand(freq);   // 退化:至少返回 Gen,绝不返回空指针
+    }
+
+    return retval;
 }
 
 /**

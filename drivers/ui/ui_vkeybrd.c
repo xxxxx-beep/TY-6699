@@ -388,7 +388,9 @@ static void UiVk_BndSelVKeyCallBackShort(uint8_t KeyNum, uint32_t param)
 	{
 		if(param < MAX_BANDS && band_enabled[param])
 		{
-			UiDriver_SelectBandMemory(get_active_vfo(), param);
+			// 选波段 = 跳到该波段的硬编码预设值,与波段键一致
+			// (注:本硬件无触摸电路,此路径不可达,仅为保持语义一致)
+			UiDriver_SelectBandPreset(get_active_vfo(), param);
 		}
 	}
 }
@@ -536,10 +538,14 @@ static void UiVk_FSetNumKeyUpdate()
 	UiVk_EnableFrequencySet=1;
 	if(UiVk_BandChangeEN==0)
 	{
-		if( RadioManagement_FreqIsInBand(ts.band,freq) == false)
+		// 判据改为可调范围,而不是"当前波段区间"。
+		// 原因:ts.band 现在由频率就近推导(Bnd 永远显示真实业余波段),
+		// 频率本身不再被波段区间约束,输完频率后 Bnd 会自动跟随。
+		// (注:本硬件无触摸电路,此路径不可达,仅为保持语义一致)
+		if(freq < RADIO_BAND_SELECT_MIN_FREQ || freq > RADIO_BAND_SELECT_WRAP_FREQ)
 		{
 			textColor=RGB(0xff,0xff,0x00);
-			UiVk_EnableFrequencySet=0;		//不允许设置当前波段范围之外的频率
+			UiVk_EnableFrequencySet=0;		//不允许设置可调范围之外的频率
 			sprintf(txtInfo,"Out of range");
 		}
 	}
@@ -652,11 +658,13 @@ static void UiVk_FSetNumKeyVKeyCallBackShort(uint8_t KeyNum, uint32_t param)
 
 			if(UiVk_BandChangeEN)
 			{
-				const BandInfo* bi = RadioManagement_GetBand(freq);
+				// 用"应当使用的波段"来选槽位,与 Bnd 标签的推导保持一致
+				// (ts.band 现在是真实业余波段,band_scan 必然是可选的,
+				//  下面 UiDriver_SelectBandMemory() 不会因 !band_enabled 而早退丢弃输入)
+				// 注:本硬件无触摸电路,此路径不可达,仅为保持语义一致
+				const BandInfo* bi = RadioManagement_GetClosestBand(freq);
 
-				//若处于已知波段且相关波段记忆已启用，则切换到相关波段记忆索引；
-				//否则保持当前波段记忆
-				if(RadioManagement_IsGenericBand(bi) == false && band_enabled[bi->band_mode] == true)
+				if(band_enabled[bi->band_mode] == true)
 				{
 					band_scan= bi->band_mode;
 				}
@@ -664,6 +672,8 @@ static void UiVk_FSetNumKeyVKeyCallBackShort(uint8_t KeyNum, uint32_t param)
 
 			//修改波段记忆中存储的频率，然后
 			//切换到该波段记忆（这会隐式改变频率）。
+			//注意:这里必须用 SelectBandMemory(载入槽位值)而不是 SelectBandPreset,
+			//     否则刚输入的频率会被预设值覆盖掉。
             uint16_t vfo_sel = get_active_vfo();
 			vfo[vfo_sel].band[band_scan].dial_value=freq;
 			UiDriver_SelectBandMemory(vfo_sel, band_scan);

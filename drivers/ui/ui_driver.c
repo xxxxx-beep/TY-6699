@@ -292,27 +292,63 @@ ui_driver_mode_t ui_driver_state = { .dmod_mode = 255, .digital_mode = 255 }; //
 bool filter_path_change = false;
 
 #ifdef UI_BRD_MCHF
+/**
+ * @defgroup E4_Core E4 编码器核心控制
+ * @brief MCHF 板单编码器用户界面核心逻辑
+ *
+ * E4 编码器系统是 mcHF/RS-918 设备的主要用户交互方式，
+ * 通过单个编码器实现参数调整和快捷功能访问。
+ * @{
+ */
+
+/**
+ * @brief E4 编码器控制状态枚举
+ *
+ * 定义 E4 编码器的所有可能状态，状态机根据当前状态
+ * 决定显示内容和编码器行为。
+ */
 typedef enum
 {
-    UI_E4_ADJ_NAV = 0,
-    UI_E4_ADJ_SET,
-    UI_E4_QCK_NAV,
-    UI_E4_QCK_SET,
-    UI_E4_TUNING,
-    UI_E4_MENU_NAV,
-    UI_E4_MENU_SET
+    UI_E4_ADJ_NAV = 0,  ///< ADJ 导航模式：浏览可调整参数列表
+    UI_E4_ADJ_SET,      ///< ADJ 设置模式：调整当前选中参数的值
+    UI_E4_QCK_NAV,      ///< QCK 导航模式：浏览快捷功能列表
+    UI_E4_QCK_SET,      ///< QCK 设置模式：调整当前快捷功能的值
+    UI_E4_TUNING,       ///< 调谐模式：调整频率
+    UI_E4_MENU_NAV,     ///< 菜单导航模式：浏览菜单
+    UI_E4_MENU_SET      ///< 菜单设置模式：调整菜单项值
 } UiE4ControlState;
 
+/** @brief 当前 E4 编码器状态 */
 static UiE4ControlState ui_e4_state = UI_E4_ADJ_NAV;
+
+/** @brief 当前选中的 ADJ 参数索引 */
 static uint8_t ui_e4_adjust_item = 0;
+
+/** @brief 当前选中的 QCK 功能索引 */
 static uint8_t ui_e4_quick_item = 0;
 
-static void UiDriver_E4RenderPanel(void);
-static void UiDriver_E4RenderStatus(void);
-static void UiDriver_E4HandleShortPress(void);
-static void UiDriver_E4HandleLongPress(void);
-static void UiDriver_CheckSingleEncoder(void);
-static void UiDriver_E4RenderStepMarker(void);
+/**
+ * @brief BW 键长按后进入的"只调带宽"模式标志
+ *
+ * 为 true 时 E4 编码器只调整接收滤波器带宽(路径),不移动任何 E4 选项。
+ * 该标志与 ui_e4_state / ui_e4_adjust_item / ui_e4_quick_item 完全独立:
+ * 进入和退出都不修改这些变量,因此"其他选项不动、退出后回到原本选项"
+ * 是结构性保证,而不是靠保存-恢复实现。
+ *
+ * 由 BW 键(BUTTON_G4_PRESSED)长按切换,见 UiAction_ChangeRxFilterOrFmToneBurst()。
+ * 不写入 EEPROM:重启后回到普通状态。
+ */
+static bool ui_e4_bw_mode = false;
+
+/* E4 核心函数声明 */
+static void UiDriver_E4RenderPanel(void);      ///< 渲染 E4 主面板
+static void UiDriver_E4RenderStatus(void);     ///< 渲染 E4 状态指示
+static void UiDriver_E4HandleShortPress(void); ///< 处理编码器短按
+static void UiDriver_E4HandleLongPress(void);  ///< 处理编码器长按
+static void UiDriver_CheckSingleEncoder(void); ///< 检查单编码器输入
+static void UiDriver_E4RenderStepMarker(void); ///< 渲染调谐步进标记
+
+/** @} */ // end of E4_Core group
 #endif
 
 /**
@@ -768,14 +804,44 @@ void UiDriver_TextMsgPutSign(const char *s)
 }
 
 /**
- * @brief 绘制左侧信息框(标签 + 数值/文本)
- * @param row 框的行号(水平布局为列号)
- * @param label 标签文本
+ * @defgroup LEFTBOX_Column 左侧信息框列 (320x240)
+ * @brief MCHF 板左侧垂直排列的 4 个信息框
+ *
+ * LEFTBOX 列包含 4 个统一对齐的信息框：
+ * - AGC 框 (y=131): 显示 AGC 状态
+ * - DSP 框 (y=145): 显示 DSP 模式 (由 E4 面板管理)
+ * - FILTER 框 (y=159): 显示滤波器带宽
+ * - DIGMODE 框 (y=188): 显示数字模式
+ *
+ * 所有框统一参数：
+ * - x=0, w=58 (左右对齐)
+ * - 垂直间距 1px (上下等距)
+ * - 蓝色边框，激活时橙色
+ * @{
+ */
+
+/**
+ * @brief 绘制左侧信息框 (标签 + 数值/文本)
+ *
+ * 这是 LEFTBOX 列的核心绘制函数，用于显示带标签和数值的信息框。
+ * 支持两种布局模式：
+ * - MCHF 板：使用预定义的 LEFTBOX_xxx 布局 (320x240)
+ * - 其他板：使用 LEFTBOXES_IND 行列布局
+ *
+ * @param row 框的行号 (MCHF: 0=DSP, 1=FILTER; 其他: 行列索引)
+ * @param label 标签文本 (显示在框的上部)
  * @param encoder_active 该框对应的编码器是否处于激活状态
- * @param text 要显示的文本内容
- * @param color 文本颜色
- * @param clr_val 数值文本的颜色
+ *                      (激活时：橙色背景，黑色文字)
+ * @param text 要显示的文本内容 (显示在框的下部)
+ * @param color 文本颜色 (非激活状态)
+ * @param clr_val 数值文本的颜色 (text_is_value=true 时使用)
  * @param text_is_value 为 true 时 text 按数值右对齐显示
+ *
+ * @note MCHF 板布局 (320x240):
+ *       - row 0: LEFTBOX_DSP (y=145, h=13) - 由 E4 面板管理
+ *       - row 1: LEFTBOX_FILTER (y=159, h=28) - 滤波器带宽
+ *
+ * @see UiDriver_E4RenderDSPStatus(), UiDriver_DisplayFilter()
  */
 static void UiDriver_LeftBoxDisplay(const uint8_t row, const char *label, bool encoder_active,
 		const char* text, uint32_t color, uint32_t clr_val, bool text_is_value)
@@ -783,11 +849,28 @@ static void UiDriver_LeftBoxDisplay(const uint8_t row, const char *label, bool e
 
 	uint32_t label_color = encoder_active?Black:color;
 
-	// 激活元素的最大可见性
+	// 激活元素使用最大可见性配色：橙色背景，黑色文字
 	uint32_t bg_color = encoder_active?Orange:Blue;
 	uint32_t brdr_color = encoder_active?Orange:Blue;
 
-	uint16_t posX, posY;
+	uint16_t posX, posY, box_w, box_h;
+
+#ifdef UI_BRD_MCHF
+	// MCHF 板使用统一的 LEFTBOX 布局定义
+	// 所有框 x=0, w=58，垂直等距排列
+	const UiArea_t* box = NULL;
+	switch(row)
+	{
+	case 0: box = &ts.Layout->LEFTBOX_DSP; break;    // DSP 框 (y=145)
+	case 1: box = &ts.Layout->LEFTBOX_FILTER; break; // 带宽框 (y=159)
+	default: box = &ts.Layout->LEFTBOX_FILTER; break;
+	}
+	posX = box->x;
+	posY = box->y;
+	box_w = box->w;
+	box_h = box->h;
+#else
+	// 其他板使用 LEFTBOXES_IND 行列布局
 	if(ts.Layout->LEFTBOXES_MODE==MODE_HORIZONTAL)
 	{
 		posX=ts.Layout->LEFTBOXES_IND.x+ (row * ts.Layout->LEFTBOXES_IND.w);
@@ -798,26 +881,35 @@ static void UiDriver_LeftBoxDisplay(const uint8_t row, const char *label, bool e
 		posX=ts.Layout->LEFTBOXES_IND.x;
 		posY=ts.Layout->LEFTBOXES_IND.y + (row * ts.Layout->LEFTBOXES_IND.h);
 	}
+	box_w = ts.Layout->LEFTBOXES_IND.w;
+	box_h = ts.Layout->LEFTBOXES_IND.h;
+#endif
 
-
-	UiLcdHy28_DrawEmptyRect(posX, posY, ts.Layout->LEFTBOXES_IND.h - 2, ts.Layout->LEFTBOXES_IND.w - 2, brdr_color);
-	UiLcdHy28_PrintTextCentered(posX + 1, posY + 1,ts.Layout->LEFTBOXES_IND.w - 3, label,
+	// 绘制外边框 (1px)
+	UiLcdHy28_DrawEmptyRect(posX, posY, box_h - 2, box_w - 2, brdr_color);
+	// 绘制标签背景并居中显示标签文本
+	UiLcdHy28_PrintTextCentered(posX + 1, posY + 1, box_w - 3, label,
 			label_color, bg_color, 0);
 
-	// 这会引起闪烁,但我现在懒得修
-	UiLcdHy28_DrawFullRect(posX + 1, posY + 1 + 12, ts.Layout->LEFTBOXES_IND.h - 4 - 11, ts.Layout->LEFTBOXES_IND.w - 3, text_is_value?Black:bg_color);
+	// 绘制数值区域背景
+	// TODO: 这会引起闪烁,但我现在懒得修
+	UiLcdHy28_DrawFullRect(posX + 1, posY + 1 + 12, box_h - 4 - 11, box_w - 3, text_is_value?Black:bg_color);
 	if (text_is_value)
 	{
-		UiLcdHy28_PrintTextRight((posX + ts.Layout->LEFTBOXES_IND.w - 4), (posY + 1 + ts.Layout->LEFTBOXES_ROW_2ND_OFF), text,
+		// 数值模式：右对齐显示
+		UiLcdHy28_PrintTextRight((posX + box_w - 4), (posY + 1 + ts.Layout->LEFTBOXES_ROW_2ND_OFF), text,
 				clr_val, text_is_value?Black:bg_color, 0);
 	}
 	else
 	{
-		UiLcdHy28_PrintTextCentered((posX + 1), (posY + 1 + ts.Layout->LEFTBOXES_ROW_2ND_OFF),ts.Layout->LEFTBOXES_IND.w - 3, text,
+		// 文本模式：居中显示
+		UiLcdHy28_PrintTextCentered((posX + 1), (posY + 1 + ts.Layout->LEFTBOXES_ROW_2ND_OFF), box_w - 3, text,
 				color, bg_color, 0);
 	}
 
 }
+
+/** @} */ // end of LEFTBOX_Column group
 
 /**
  * @brief 切换 LCD 熄屏的"静默"(背光定时关闭)模式
@@ -843,7 +935,17 @@ static void UiDriver_LcdBlankingStealthSwitch()
 void UiDriver_DisplayFilter()
 {
 	const char* filter_ptr;
-	uint32_t font_clr= filter_path_change?Black:White;
+
+#ifdef UI_BRD_MCHF
+	// mcHF/RS-918:BW 键长按进入带宽调节模式时点亮 FILTER 框,
+	// 表示 E4 编码器当前只调这个框的带宽。
+	// (原方案是 filter_path_change + 第三编码器,但 mcHF 没有 E1~E3,
+	//  UiDriver_CheckSingleEncoder() 取代了 ENC1/2/3 的轮询。)
+	const bool encoder_active = ui_e4_bw_mode;
+#else
+	const bool encoder_active = filter_path_change;
+#endif
+	uint32_t font_clr= encoder_active?Black:White;
 
 	const char *filter_names[2];
 
@@ -857,7 +959,7 @@ void UiDriver_DisplayFilter()
 		filter_ptr = " ";
 	}
 
-	UiDriver_LeftBoxDisplay(1,filter_names[0],filter_path_change,filter_ptr,font_clr, font_clr,false);
+	UiDriver_LeftBoxDisplay(1,filter_names[0],encoder_active,filter_ptr,font_clr, font_clr,false);
 }
 
 // TODO: 这部分大部分应该属于射频管理(radio management),而非 UI
@@ -1139,7 +1241,14 @@ void UiDriver_Init()
 
 	osc->setPPM((float)ts.freq_cal/10.0);
 
-	df.tune_new = vfo[get_active_vfo()].band[ts.band->band_mode].dial_value;		// 根据恢复的设置初始化"调谐旋钮"频率
+	// 注意:这里曾经有一行
+	//     df.tune_new = vfo[get_active_vfo()].band[ts.band->band_mode].dial_value;
+	// 用"当前波段的 VFO 槽位值"覆盖刚恢复的频率。在旧模型里槽位与
+	// EEPROM_FREQ_HIGH/LOW 通常同值,所以看不出区别;但现在频率是唯一事实来源,
+	// 而槽位值会被 UiConfiguration_LimitFrequency() 按波段区间"净化"
+	// (落在带外就重置为预设值),保留它会让"关机前在 14.400 / 9.500,开机回到预设值"。
+	// 因此频率完全由 UiConfiguration_LoadEepromValues() 决定:
+	//   显式加载默认值 → 当前波段预设值;否则 → 原样恢复上次频率(只钳位可调范围)。
 	df.tune_old = 0; // 借此在主循环开始运行时强制执行一次频率变更
 
 	ts.cw_lsb = RadioManagement_CalculateCWSidebandMode();			// 根据恢复的频率确定 CW 边带模式
@@ -2740,8 +2849,25 @@ void UiDriver_DisplayBandForFreq(uint32_t freq)
 	// 此处我们维护上次显示频段的本地状态
     const BandInfo* band = RadioManagement_GetBand(freq);
 
+    // ---- 频率是唯一事实来源:ts.band 跟随频率推导 ----
+    // 这里用的是 GetClosestBand() 而不是上面的 GetBand():
+    //   GetBand()        带外返回 Gen,服务于"当前实际情况"的显示/计算(band_effective)。
+    //   GetClosestBand() 永远返回一个真实业余波段,服务于"应当使用哪套波段设置"的推导。
+    // 因此 Bnd 标签不会出现 "Gen";"不在业余波段"的提示由 276,107 处的派生波段框
+    // (UiDriver_DisplayBand,显示 Gen / 11m / 31m 等)承担,两者分工不同,不要合并。
+    const BandInfo* bnd = RadioManagement_GetClosestBand(freq);
+    if (bnd != ts.band)
+    {
+        ts.band = bnd;
+        UiDriver_DisplayMemoryLabel();       // 刷新 "Bnd20m" 标签
+        UiDriver_RefreshEncoderDisplay();    // 刷新 E4 QCK 面板的 BND 行
+    }
+
     // 发射频段是否确实发生了变化?
     // 或者我们是否处于通用频段(即发射频段之外)
+    // 注意:ts.band_effective 不能删除,也不能用 ts.band 替代 —— uhsdr_main.c 把它
+    // 初始化为 NULL,用于强制开机后第一次重绘波段名与功率;且 Gen 时 IsGenericBand()
+    // 为真,广播段名(随频率变化)与功率需要持续重画。
 	if(band != ts.band_effective || RadioManagement_IsGenericBand(band))
 	{
 		UiDriver_DisplayBand(band);    // 是,用当前频段更新显示
@@ -3589,12 +3715,20 @@ static void UiDriver_ChangeToNextDemodMode(bool select_alternative_mode)
 }
 
 /**
- * @brief 切换频段内存。设置 VFO 使用指定频段内存的值。不保存"旧"值。
+ * @brief 波段切换的统一实现:按给定频率切到指定波段
+ *
+ * 本函数只负责"切到某个波段、并把频率设为 new_freq",new_freq 从哪来由调用者决定。
+ * 对外只暴露两个语义明确的入口:
+ *   - UiDriver_SelectBandMemory() 用 vfo 槽位里存的频率(虚拟键盘手输频率走这条)
+ *   - UiDriver_SelectBandPreset()  用硬编码预设值(波段键 / 触摸选波段走这条)
+ * 之所以要分开:虚拟键盘是先把输入频率写进 vfo 槽位再调用切换函数的,
+ * 如果切换函数一律跳预设值,手输频率就会被丢弃。
  *
  * @param vfo_sel	使用的 VFO A/B
  * @param new_band_index 新的频段索引
+ * @param new_freq	切换后要设置的拨盘频率(Hz)
  */
-void UiDriver_SelectBandMemory(uint16_t vfo_sel, uint8_t new_band_index)
+static void UiDriver_ApplyBandSelection(uint16_t vfo_sel, uint8_t new_band_index, uint32_t new_freq)
 {
 		if(vfo_sel >= VFO_MAX || new_band_index >= MAX_BANDS || !band_enabled[new_band_index])
 		{
@@ -3602,7 +3736,7 @@ void UiDriver_SelectBandMemory(uint16_t vfo_sel, uint8_t new_band_index)
 		}
 
 		// TODO: 与 UiDriverProcessFunctionKeyClick 中约第 2053 行的代码非常相似
-		df.tune_new = vfo[vfo_sel].band[new_band_index].dial_value;	// 从 VFO 加载值
+		df.tune_new = new_freq;
 
 		bool new_lsb = RadioManagement_CalculateCWSidebandMode();
 
@@ -3633,8 +3767,135 @@ void UiDriver_SelectBandMemory(uint16_t vfo_sel, uint8_t new_band_index)
 }
 
 /**
+ * @brief 切换频段内存。设置 VFO 使用指定频段内存中存储的频率。不保存"旧"值。
+ *
+ * @note 本入口保持"载入槽位里存的值"这一原始语义,供虚拟键盘手输频率使用
+ *       (它先把输入值写进 vfo 槽位)。波段键请使用 UiDriver_SelectBandPreset()。
+ *
+ * @param vfo_sel	使用的 VFO A/B
+ * @param new_band_index 新的频段索引
+ */
+void UiDriver_SelectBandMemory(uint16_t vfo_sel, uint8_t new_band_index)
+{
+	if (vfo_sel >= VFO_MAX || new_band_index >= MAX_BANDS)
+	{
+		return;		// 越界时不能让下面的数组下标访问越界
+	}
+	UiDriver_ApplyBandSelection(vfo_sel, new_band_index, vfo[vfo_sel].band[new_band_index].dial_value);
+}
+
+/**
+ * @brief 跳转到指定波段的硬编码预设值
+ *
+ * 预设值 = bandInfo[].tune + DEFAULT_FREQ_OFFSET,即
+ *   160m 1.813 / 80m 3.503 / 60m 5.253 / 40m 7.003 / 30m 10.103 /
+ *   20m 14.003 / 17m 18.071 / 15m 21.003 / 12m 24.893 / 10m 28.003 MHz
+ * 这些值来自硬编码的波段表,用户不可修改,也不受"上次在这里调到多少"影响。
+ *
+ * @param vfo_sel	使用的 VFO A/B
+ * @param new_band_index 新的频段索引
+ */
+void UiDriver_SelectBandPreset(uint16_t vfo_sel, uint8_t new_band_index)
+{
+	if (new_band_index >= MAX_BANDS)
+	{
+		return;
+	}
+
+	uint32_t preset = RadioManagement_GetBandInfo(new_band_index)->tune + DEFAULT_FREQ_OFFSET;
+
+	// 防御性钳位:正常波段表里预设值必然落在可调范围内,这里只是防止越界设频
+	if (preset < RADIO_BAND_SELECT_MIN_FREQ)
+	{
+		preset = RADIO_BAND_SELECT_MIN_FREQ;
+	}
+	else if (preset > RADIO_BAND_SELECT_WRAP_FREQ)
+	{
+		preset = RADIO_BAND_SELECT_WRAP_FREQ;
+	}
+
+	UiDriver_ApplyBandSelection(vfo_sel, new_band_index, preset);
+}
+
+/**
+ * @brief 按预设值(tune)升序查找上/下一个已启用波段,越界回绕
+ *
+ * 用预设值排序而不是 band_mode 枚举顺序,是因为枚举顺序里 2200m/630m/160m
+ * 排在最后,按表序循环会出现"从 23cm 跳到 2200m"这类不按频率走的跳变。
+ * 回绕时:向上取预设值最小者,向下取预设值最大者。
+ *
+ * @param current_tune 当前波段的预设值(bandInfo[].tune)
+ * @param is_up true = 向更高频率的波段
+ * @return 目标波段索引;若一个已启用波段都没有则返回 0(调用方会因 band_enabled 而放弃)
+ */
+static uint8_t UiDriver_NextBandByPreset(uint32_t current_tune, bool is_up)
+{
+	uint8_t  best = 0;
+	uint32_t best_tune = 0;
+	bool     found = false;
+
+	// 第一趟:严格高于/低于当前预设值中最近的一个
+	for (int idx = 0; idx < MAX_BANDS; idx++)
+	{
+		if (band_enabled[idx] == false)
+		{
+			continue;
+		}
+
+		const uint32_t tune = RadioManagement_GetBandInfo((uint8_t)idx)->tune;
+
+		bool candidate;
+		if (is_up)
+		{
+			candidate = (tune > current_tune) && (found == false || tune < best_tune);
+		}
+		else
+		{
+			candidate = (tune < current_tune) && (found == false || tune > best_tune);
+		}
+
+		if (candidate)
+		{
+			best = (uint8_t)idx;
+			best_tune = tune;
+			found = true;
+		}
+	}
+
+	if (found)
+	{
+		return best;
+	}
+
+	// 第二趟:已到端点,回绕到另一端
+	for (int idx = 0; idx < MAX_BANDS; idx++)
+	{
+		if (band_enabled[idx] == false)
+		{
+			continue;
+		}
+
+		const uint32_t tune = RadioManagement_GetBandInfo((uint8_t)idx)->tune;
+
+		if ((found == false)
+				|| (is_up ? (tune < best_tune) : (tune > best_tune)))
+		{
+			best = (uint8_t)idx;
+			best_tune = tune;
+			found = true;
+		}
+	}
+
+	return best;
+}
+
+/**
  * @brief 发起频段切换。
  * @param is_up 选择下一个更高的频段,否则切换到下一个更低的频段
+ *
+ * @note 切换目标是硬编码预设值(见 UiDriver_SelectBandPreset),不是上次调谐到的频率。
+ *       基准取自 ts.band —— 它现在由当前频率推导(见 UiDriver_DisplayBandForFreq),
+ *       因此频率落在业余波段之外时,Bnd 显示的是"应当使用的波段",±1 档也以它为基准。
  */
 static void UiDriver_ChangeBand(bool is_up)
 {
@@ -3649,6 +3910,8 @@ static void UiDriver_ChangeBand(bool is_up)
 
 
 		// 保存旧频段值
+		// 注意:这段保存只服务于 VFO A/B 的逐波段回忆,波段键本身已不再读它
+		// (UiDriver_SelectBandPreset 一律用硬编码预设值)。
 		if(curr_band_index < (MAX_BANDS) && ts.cat_band_index == 255)
 		{
 			// 保存拨盘值,但仅在不处于"CAT 模式"时
@@ -3661,22 +3924,10 @@ static void UiDriver_ChangeBand(bool is_up)
 			ts.cat_band_index = 255;
 		}
 
-		uint8_t   new_band_index = curr_band_index;     // 新选频段的索引
-		// 如果没有启用其他频段,则保持在当前频段
+		// 按预设值顺序找上/下一个已启用波段,越界回绕
+		const uint8_t new_band_index = UiDriver_NextBandByPreset(ts.band->tune, is_up);
 
-		// 从当前频段的后一个(is_up)或前一个(!is_up)索引开始检查,
-		// 直到找到已启用的频段
-		for (int idx  = 1; idx <= MAX_BANDS; idx++)
-		{
-		    uint32_t test_idx = (curr_band_index + ((is_up == true) ? idx : (MAX_BANDS-idx)))% MAX_BANDS;
-		    if (band_enabled[test_idx])
-		    {
-		        new_band_index = test_idx;
-		        break; // 找到当前频段之后第一个已启用的频段
-		    }
-		}
-
-		UiDriver_SelectBandMemory(vfo_sel, new_band_index);
+		UiDriver_SelectBandPreset(vfo_sel, new_band_index);
 	}
 }
 
@@ -3850,82 +4101,102 @@ static bool UiDriver_CheckFrequencyEncoder()
  */
 #ifdef UI_BRD_MCHF
 
+/**
+ * @brief E4 ADJ 模式可调整参数枚举
+ *
+ * 定义 ADJ (调整) 模式下所有可通过编码器调整的参数。
+ * 参数按功能分组排列，部分参数仅在特定条件下可用。
+ */
 typedef enum
 {
-    E4_ADJ_AF_GAIN = 0,
-    E4_ADJ_RF_GAIN,
-    E4_ADJ_RIT,
-    E4_ADJ_INPUT_GAIN,
-    E4_ADJ_TX_COMP,
-    E4_ADJ_NB_LEVEL,
-    E4_ADJ_NR_LEVEL,
-    E4_ADJ_BASS,
-    E4_ADJ_TREBLE,
-    E4_ADJ_NOTCH_FREQ,
-    E4_ADJ_PEAK_FREQ,
-    E4_ADJ_CW_SPEED,
-    E4_ADJ_SIDETONE,
-    E4_ADJ_RTTY_SPEED,
-    E4_ADJ_RTTY_SHIFT,
-    E4_ADJ_PSK_SPEED,
-    E4_ADJ_QUICK,
-    E4_ADJ_COUNT
+    E4_ADJ_AF_GAIN = 0,   ///< 音频增益 (AF Gain)
+    E4_ADJ_RF_GAIN,       ///< RF 增益 / FM 静噪阈值
+    E4_ADJ_RIT,           ///< RIT 偏移 (仅接收模式)
+    E4_ADJ_INPUT_GAIN,    ///< 输入增益 (MIC/LINE)
+    E4_ADJ_TX_COMP,       ///< 发射压缩器等级
+    E4_ADJ_NB_LEVEL,      ///< 噪声抑制器 (NB) 强度
+    E4_ADJ_NR_LEVEL,      ///< 降噪 (NR) 强度
+    E4_ADJ_BASS,          ///< 低音增益
+    E4_ADJ_TREBLE,        ///< 高音增益
+    E4_ADJ_NOTCH_FREQ,    ///< 手动陷波频率
+    E4_ADJ_PEAK_FREQ,     ///< 峰值滤波频率
+    E4_ADJ_CW_SPEED,      ///< CW 键控速度 (WPM)
+    E4_ADJ_SIDETONE,      ///< 侧音增益
+    E4_ADJ_RTTY_SPEED,    ///< RTTY 速度
+    E4_ADJ_RTTY_SHIFT,    ///< RTTY 频移
+    E4_ADJ_PSK_SPEED,     ///< PSK 速度
+    E4_ADJ_QUICK,         ///< 快捷功能入口
+    E4_ADJ_COUNT          ///< 参数总数
 } UiE4AdjustId;
 
+/**
+ * @brief E4 QCK 模式快捷功能枚举
+ *
+ * 定义 QCK (快捷) 模式下所有可用的快捷功能。
+ * 这些功能提供快速访问常用设置的途径。
+ */
 typedef enum
 {
-    E4_QCK_NB = 0,
-    E4_QCK_DSP,
-    E4_QCK_INPUT,
-    E4_QCK_MACRO,
-    E4_QCK_KEYER_MODE,
-    E4_QCK_DIGITAL_MODE,
-    E4_QCK_FILTER,
-    E4_QCK_BAND,
-    E4_QCK_DYNAMIC_TUNE,
-    E4_QCK_SPECTRUM,
-    E4_QCK_COUNT
+    E4_QCK_NB = 0,        ///< 噪声抑制器开关
+    E4_QCK_DSP,           ///< DSP 模式切换
+    E4_QCK_INPUT,         ///< 发射输入源选择
+    E4_QCK_MACRO,         ///< 宏按键
+    E4_QCK_KEYER_MODE,    ///< 键控模式
+    E4_QCK_DIGITAL_MODE,  ///< 数字模式选择
+    E4_QCK_FILTER,        ///< 滤波器选择
+    E4_QCK_BAND,          ///< 频段选择
+    E4_QCK_DYNAMIC_TUNE,  ///< 动态调谐
+    E4_QCK_SPECTRUM,      ///< 频谱显示
+    E4_QCK_COUNT          ///< 功能总数
 } UiE4QuickId;
 
+/**
+ * @brief E4 项目文本结构
+ *
+ * 存储每个 E4 项目的短名称 (用于紧凑行显示)
+ * 和长名称 (用于活动行显示)。
+ */
 typedef struct
 {
-    const char* short_name;
-    const char* long_name;
+    const char* short_name;  ///< 短名称 (3-4字符)
+    const char* long_name;   ///< 长名称 (完整描述)
 } UiE4ItemText;
 
+/** @brief ADJ 模式参数文本表 */
 static const UiE4ItemText ui_e4_adjust_text[E4_ADJ_COUNT] =
 {
-    { "AFG", "Audio Gain" },
-    { "AGC", "RF/SQL Gain" },
-    { "RIT", "RIT Offset" },
-    { "IN",  "Input Gain" },
-    { "CMP", "TX Compress" },
-    { "NB",  "NB Strength" },
-    { "NR",  "NR Strength" },
-    { "BAS", "Bass Gain" },
-    { "TRB", "Treble Gain" },
-    { "MNT", "Notch Freq" },
-    { "PEK", "Peak Freq" },
-    { "WPM", "CW Speed" },
-    { "STG", "Sidetone Gain" },
-    { "RTS", "RTTY Speed" },
-    { "SFT", "RTTY Shift" },
-    { "PSK", "PSK Speed" },
-    { "Q",   "Quick Actions" }
+    { "AFG", "Audio Gain" },      // E4_ADJ_AF_GAIN
+    { "AGC", "RF/SQL Gain" },     // E4_ADJ_RF_GAIN
+    { "RIT", "RIT Offset" },      // E4_ADJ_RIT
+    { "IN",  "Input Gain" },      // E4_ADJ_INPUT_GAIN
+    { "CMP", "TX Compress" },     // E4_ADJ_TX_COMP
+    { "NB",  "NB Strength" },     // E4_ADJ_NB_LEVEL
+    { "NR",  "NR Strength" },     // E4_ADJ_NR_LEVEL
+    { "BAS", "Bass Gain" },       // E4_ADJ_BASS
+    { "TRB", "Treble Gain" },     // E4_ADJ_TREBLE
+    { "MNT", "Notch Freq" },      // E4_ADJ_NOTCH_FREQ
+    { "PEK", "Peak Freq" },       // E4_ADJ_PEAK_FREQ
+    { "WPM", "CW Speed" },        // E4_ADJ_CW_SPEED
+    { "STG", "Sidetone Gain" },   // E4_ADJ_SIDETONE
+    { "RTS", "RTTY Speed" },      // E4_ADJ_RTTY_SPEED
+    { "SFT", "RTTY Shift" },      // E4_ADJ_RTTY_SHIFT
+    { "PSK", "PSK Speed" },       // E4_ADJ_PSK_SPEED
+    { "Q",   "Quick Actions" }    // E4_ADJ_QUICK
 };
 
+/** @brief QCK 模式快捷功能文本表 */
 static const UiE4ItemText ui_e4_quick_text[E4_QCK_COUNT] =
 {
-    { "NB",  "Noise Blank" },
-    { "DSP", "DSP Mode" },
-    { "IN",  "TX Input" },
-    { "MAC", "Macro Keys" },
-    { "KMD", "Keyer Mode" },
-    { "DIG", "Digital Mode" },
-    { "FIL", "Filter" },
-    { "BND", "Band" },
-    { "DYN", "Dynamic Tune" },
-    { "SCP", "Spectrum" }
+    { "NB",  "Noise Blank" },     // E4_QCK_NB
+    { "DSP", "DSP Mode" },        // E4_QCK_DSP
+    { "IN",  "TX Input" },        // E4_QCK_INPUT
+    { "MAC", "Macro Keys" },      // E4_QCK_MACRO
+    { "KMD", "Keyer Mode" },      // E4_QCK_KEYER_MODE
+    { "DIG", "Digital Mode" },    // E4_QCK_DIGITAL_MODE
+    { "FIL", "Filter" },          // E4_QCK_FILTER
+    { "BND", "Band" },            // E4_QCK_BAND
+    { "DYN", "Dynamic Tune" },    // E4_QCK_DYNAMIC_TUNE
+    { "SCP", "Spectrum" }         // E4_QCK_SPECTRUM
 };
 
 static int8_t UiDriver_E4Direction(int32_t pot_diff)
@@ -4147,21 +4418,40 @@ static void UiDriver_E4FormatQuickValue(uint8_t item, char* out, size_t out_len)
     }
 }
 
-#define E4_PANEL_X                 0U
-#define E4_PANEL_Y                 16U
-#define E4_PANEL_FRAME_Y           15U
-#define E4_PANEL_W                 116U
-#define E4_PANEL_ROW_H             12U
-#define E4_PANEL_ACTIVE_Y          (E4_PANEL_Y + 2U * E4_PANEL_ROW_H)
-#define E4_PANEL_ACTIVE_H          (2U * E4_PANEL_ROW_H)
-#define E4_ADJ_VISIBLE_COUNT       5U
-#define E4_QUICK_VISIBLE_COUNT     5U
-#define E4_ADJ_PANEL_H             (6U * E4_PANEL_ROW_H)
-#define E4_QUICK_PANEL_H           (6U * E4_PANEL_ROW_H)
-#define E4_PANEL_FRAME_H           (E4_QUICK_PANEL_H + 4U)
-#define E4_PANEL_CLEAR_H           E4_PANEL_FRAME_H
-#define E4_PANEL_FONT              0U       /* 8x12 bold fixed-width font */
-#define E4_STATUS_TEXT_MAX         16U
+/**
+ * @defgroup E4_Panel E4 编码器面板布局 (320x240)
+ * @brief MCHF 板专用的单编码器用户界面系统
+ *
+ * E4 面板是 mcHF/RS-918 设备的核心用户界面组件，提供：
+ * - 5行参数显示区域 (ADJ/QCK 模式)
+ * - 中央高亮活动行 (2行高)
+ * - 橙色边框标识
+ * - 与 LEFTBOX 列协同工作
+ *
+ * 布局结构：
+ * - 面板区域: x=0, y=16, w=116, h=72 (6行)
+ * - 活动行: y=40, h=24 (第3-4行)
+ * - 边框: 2px 橙色
+ * @{
+ */
+
+#define E4_PANEL_X                 0U      ///< 面板左上角 X 坐标
+#define E4_PANEL_Y                 16U     ///< 面板左上角 Y 坐标
+#define E4_PANEL_FRAME_Y           15U     ///< 面板边框起始 Y 坐标 (含1px边框)
+#define E4_PANEL_W                 116U    ///< 面板宽度 (像素)
+#define E4_PANEL_ROW_H             12U     ///< 单行高度 (像素)
+#define E4_PANEL_ACTIVE_Y          (E4_PANEL_Y + 2U * E4_PANEL_ROW_H)  ///< 活动行起始 Y
+#define E4_PANEL_ACTIVE_H          (2U * E4_PANEL_ROW_H)               ///< 活动行高度 (2行)
+#define E4_ADJ_VISIBLE_COUNT       5U      ///< ADJ 模式可见行数
+#define E4_QUICK_VISIBLE_COUNT     5U      ///< QCK 模式可见行数
+#define E4_ADJ_PANEL_H             (6U * E4_PANEL_ROW_H)  ///< ADJ 面板总高度
+#define E4_QUICK_PANEL_H           (6U * E4_PANEL_ROW_H)  ///< QCK 面板总高度
+#define E4_PANEL_FRAME_H           (E4_QUICK_PANEL_H + 4U) ///< 含边框总高度
+#define E4_PANEL_CLEAR_H           E4_PANEL_FRAME_H        ///< 清屏高度
+#define E4_PANEL_FONT              0U      ///< 面板字体 (8x12 粗体等宽)
+#define E4_STATUS_TEXT_MAX         16U     ///< 状态文本最大长度
+
+/** @} */ // end of E4_Panel group
 
 static bool ui_e4_step_marker_drawn = false;
 static uint16_t ui_e4_marker_x = 0;
@@ -4282,26 +4572,127 @@ static void UiDriver_E4RenderQuickPanel(void)
     UiDriver_E4DrawBorder(E4_PANEL_X, E4_PANEL_FRAME_Y, E4_PANEL_W, E4_PANEL_FRAME_H, Orange, 2U);
 }
 
+/**
+ * @brief 渲染 DSP 状态框
+ *
+ * 在 LEFTBOX_DSP 区域 (x=0, y=145, w=58, h=13) 显示当前 DSP 模式。
+ * 此框是 LEFTBOX 列的第 2 个框，位于 AGC 框下方、滤波器框上方。
+ *
+ * 显示内容根据激活的 DSP 功能组合：
+ * - "DSP OFF" - 无 DSP 功能激活 (灰色)
+ * - "NR" - 噪声抑制激活
+ * - "A-NOTCH" - 自动陷波激活
+ * - "NR+NOTC" - NR + 自动陷波同时激活
+ * - "M-NOTCH" - 手动陷波激活
+ * - "PEAK" - 峰值滤波激活
+ * - "ERROR" - 未知组合 (灰色)
+ *
+ * @note 此函数由 UiDriver_E4RenderPanel() 调用，确保与 E4 面板同步刷新
+ * @see UiDriver_E4RenderPanel(), UiDriver_GetActiveDSPFunctions()
+ */
+static void UiDriver_E4RenderDSPStatus(void)
+{
+    // 使用统一的 LEFTBOX_DSP 布局定义 (x=0, y=145, w=58, h=13)
+    const UiArea_t* dsp = &ts.Layout->LEFTBOX_DSP;
+
+    uint32_t dsp_functions_active = UiDriver_GetActiveDSPFunctions();
+    const char* mode_text = "DSP";
+    uint32_t text_color = White;
+
+    // 根据激活的 DSP 功能选择显示文本
+    switch (dsp_functions_active)
+    {
+    case 0:
+        mode_text = "DSP OFF";
+        text_color = Grey2;  // 未激活时使用灰色
+        break;
+    case DSP_NR_ENABLE:
+        mode_text = "NR";
+        break;
+    case DSP_NOTCH_ENABLE:
+        mode_text = "A-NOTCH";
+        break;
+    case DSP_NOTCH_ENABLE | DSP_NR_ENABLE:
+        mode_text = "NR+NOTC";
+        break;
+    case DSP_MNOTCH_ENABLE:
+        mode_text = "M-NOTCH";
+        break;
+    case DSP_MPEAK_ENABLE:
+        mode_text = "PEAK";
+        break;
+    default:
+        mode_text = "ERROR";
+        text_color = Grey2;
+        break;
+    }
+
+    // 绘制边框（与 LeftBoxDisplay 保持一致：h-2, w-2）
+    UiLcdHy28_DrawEmptyRect(dsp->x, dsp->y, dsp->h - 2, dsp->w - 2, Blue);
+    // 填充背景
+    UiLcdHy28_DrawFullRect(dsp->x + 1, dsp->y + 1, dsp->h - 2, dsp->w - 2, Blue);
+    // 显示文本（垂直居中）
+    UiLcdHy28_PrintTextCentered(dsp->x + 1, dsp->y, dsp->w - 3, mode_text,
+            text_color, Blue, 0);
+}
+
+/**
+ * @brief 渲染 E4 编码器主面板
+ *
+ * 这是 E4 用户界面的核心渲染函数，负责绘制整个编码器面板区域。
+ * 面板支持两种模式：
+ * - ADJ (调整模式): 显示可调整的参数列表
+ * - QCK (快捷模式): 显示快捷功能列表
+ *
+ * 面板结构 (5行可见 + 1行活动行):
+ * - 行 0-1: 上方参数行 (紧凑显示)
+ * - 行 2-3: 中央活动行 (高亮显示，2行高)
+ * - 行 4: 下方参数行 (紧凑显示)
+ *
+ * 渲染流程：
+ * 1. 检查屏幕尺寸和菜单模式 (仅 320x240，非菜单模式)
+ * 2. 确保当前选择有效
+ * 3. 清除面板区域 (防止 ADJ/QCK 切换残留)
+ * 4. 根据当前状态渲染 ADJ 或 QCK 面板
+ * 5. 在面板下方绘制 DSP 状态框
+ *
+ * @note 此函数在以下情况被调用：
+ *       - 编码器旋转时
+ *       - 编码器按钮按下时
+ *       - 相关参数值改变时
+ *       - 屏幕刷新时
+ *
+ * @see UiDriver_E4RenderAdjustPanel(), UiDriver_E4RenderQuickPanel(),
+ *      UiDriver_E4RenderDSPStatus(), UiDriver_E4EnsureSelection()
+ */
 static void UiDriver_E4RenderPanel(void)
 {
+    // 仅在 320x240 分辨率且非菜单模式下渲染
     if (ts.Layout->Size.x != 320 || ts.menu_mode)
     {
         return;
     }
 
+    // 确保当前选择的项目有效 (处理模式切换后的无效选择)
     UiDriver_E4EnsureSelection();
-    // Always clear the largest panel so ADJ/QCK transitions cannot leave the
-    // third lower row or its outer frame behind.
+
+    // 清除整个面板区域，防止 ADJ/QCK 切换时留下残留显示
+    // 使用最大高度确保完全清除
     UiLcdHy28_DrawFullRect(E4_PANEL_X, E4_PANEL_FRAME_Y, E4_PANEL_CLEAR_H, E4_PANEL_W, Black);
 
+    // 根据当前状态渲染对应的面板
     if (ui_e4_state == UI_E4_QCK_NAV || ui_e4_state == UI_E4_QCK_SET)
     {
-        UiDriver_E4RenderQuickPanel();
+        UiDriver_E4RenderQuickPanel();   // 快捷功能面板
     }
     else
     {
-        UiDriver_E4RenderAdjustPanel();
+        UiDriver_E4RenderAdjustPanel();  // 参数调整面板
     }
+
+    // 在 E4 面板下方绘制 DSP 状态框 (y=145)
+    // 确保 DSP 状态与面板同步更新
+    UiDriver_E4RenderDSPStatus();
 }
 
 static void UiDriver_E4StepText(char* out, size_t out_len)
@@ -4337,7 +4728,9 @@ static void UiDriver_E4ClearStepMarker(void)
 static void UiDriver_E4RenderStepMarker(void)
 {
     UiDriver_E4ClearStepMarker();
-    if (ui_e4_state != UI_E4_TUNING || df.tuning_step == 0U)
+    // BW 调节模式期间编码器不再调谐,即使 ui_e4_state 仍是 TUNING
+    // (从调谐模式直接长按 BW 进入)也不显示调谐位数标记。
+    if (ui_e4_state != UI_E4_TUNING || ui_e4_bw_mode || df.tuning_step == 0U)
     {
         return;
     }
@@ -4384,16 +4777,24 @@ static void UiDriver_E4RenderStatus(void)
     }
 
     char status[E4_STATUS_TEXT_MAX];
-    switch (ui_e4_state)
+    // BW 键长按进入的带宽调节模式优先显示,提示编码器当前只调带宽
+    if (ui_e4_bw_mode)
     {
-    case UI_E4_ADJ_NAV: snprintf(status, sizeof(status), "ADJ NAV"); break;
-    case UI_E4_ADJ_SET: snprintf(status, sizeof(status), "ADJ SET"); break;
-    case UI_E4_QCK_NAV: snprintf(status, sizeof(status), "QCK NAV"); break;
-    case UI_E4_QCK_SET: snprintf(status, sizeof(status), "QCK SET"); break;
-    case UI_E4_TUNING: UiDriver_E4StepText(status, sizeof(status)); break;
-    case UI_E4_MENU_NAV: snprintf(status, sizeof(status), "MNU NAV"); break;
-    case UI_E4_MENU_SET: snprintf(status, sizeof(status), "MNU SET"); break;
-    default: snprintf(status, sizeof(status), "E4"); break;
+        snprintf(status, sizeof(status), "BW ADJ");
+    }
+    else
+    {
+        switch (ui_e4_state)
+        {
+        case UI_E4_ADJ_NAV: snprintf(status, sizeof(status), "ADJ NAV"); break;
+        case UI_E4_ADJ_SET: snprintf(status, sizeof(status), "ADJ SET"); break;
+        case UI_E4_QCK_NAV: snprintf(status, sizeof(status), "QCK NAV"); break;
+        case UI_E4_QCK_SET: snprintf(status, sizeof(status), "QCK SET"); break;
+        case UI_E4_TUNING: UiDriver_E4StepText(status, sizeof(status)); break;
+        case UI_E4_MENU_NAV: snprintf(status, sizeof(status), "MNU NAV"); break;
+        case UI_E4_MENU_SET: snprintf(status, sizeof(status), "MNU SET"); break;
+        default: snprintf(status, sizeof(status), "E4"); break;
+        }
     }
     // Keep the repaint cell no wider than the longest E4 status. The layout's
     // wider touch region starts 10 px inside the LSB/USB box, so clearing all of
@@ -4518,6 +4919,33 @@ static uint8_t UiDriver_E4NextDigitalMode(uint8_t current, int8_t direction)
     return current;
 }
 
+/**
+ * @brief 按方向切换接收滤波器路径(即带宽档位)
+ *
+ * 统一三处步进行为,保证"按一次 BW 键 == E4 编码器转一格":
+ * - BW 键短按 (UiAction_ChangeFilterBW)
+ * - BW 键长按进入的 BW 调节模式 (UiDriver_CheckSingleEncoder)
+ * - E4 快捷菜单的 FILTER 项 (UiDriver_E4QuickValue)
+ *
+ * @note 必须使用 PATH_ALL_APPLICABLE,不能使用 PATH_USE_RULES:
+ *       PATH_USE_RULES 只认 ts.filter_path_mem[模式][1..4] 里用户配置过的滤波器,
+ *       而该表在 EEPROM 中的默认值是 0 (UNUSED,只有 FM 被
+ *       AudioFilter_SetDefaultMemories() 硬编码填充),因此除 FM 外查找结果会
+ *       原地不动 —— 这正是以前"BW 键按了没反应"的原因。
+ *
+ * @note 两条调用的顺序不能颠倒:新路径先由 NextApplicableFilterPath 写入
+ *       ts.filter_path_mem[模式][0],再由 AudioDriver_SetProcessingChain()
+ *       读回并真正生效(见 audio_driver.c 中该函数的说明)。
+ *
+ * @param direction 大于 0:向上(带宽变大);小于 0:向下
+ */
+static void UiDriver_E4StepFilterPath(int8_t direction)
+{
+    AudioFilter_NextApplicableFilterPath(PATH_ALL_APPLICABLE | (direction < 0 ? PATH_DOWN : PATH_UP),
+            AudioFilter_GetFilterModeFromDemodMode(ts.dmod_mode), ts.filter_path);
+    AudioDriver_SetProcessingChain(ts.dmod_mode, false);
+}
+
 static void UiDriver_E4QuickValue(int8_t direction)
 {
     switch ((UiE4QuickId)ui_e4_quick_item)
@@ -4546,8 +4974,8 @@ static void UiDriver_E4QuickValue(int8_t direction)
         UiDriver_ToggleDigitalMode();
         break;
     case E4_QCK_FILTER:
-        AudioFilter_NextApplicableFilterPath(PATH_ALL_APPLICABLE | (direction < 0 ? PATH_DOWN : PATH_UP), AudioFilter_GetFilterModeFromDemodMode(ts.dmod_mode), ts.filter_path);
-        AudioDriver_SetProcessingChain(ts.dmod_mode, false);
+        // 与 BW 键共用同一实现,保证步进粒度完全一致
+        UiDriver_E4StepFilterPath(direction);
         UiDriver_UpdateDisplayAfterParamChange();
         break;
     case E4_QCK_BAND:
@@ -4576,6 +5004,12 @@ static void UiDriver_E4QuickValue(int8_t direction)
 
 static void UiDriver_E4HandleShortPress(void)
 {
+    if (ui_e4_bw_mode)
+    {
+        // BW 调节模式期间 E4 按键不参与状态机,避免改动 ui_e4_state 而
+        // 破坏"其他选项不动、退出后回到原本选项"。退出请再长按 BW 键。
+        return;
+    }
     switch (ui_e4_state)
     {
     case UI_E4_ADJ_NAV:
@@ -4592,7 +5026,13 @@ static void UiDriver_E4HandleShortPress(void)
         ui_e4_state = UI_E4_QCK_NAV;
         break;
     case UI_E4_TUNING:
-        UiDriver_ChangeTuningStep(true);
+        // E4 TUN 模式下,大字频率的调谐位数按"高位 -> 低位"顺序切换:
+        // 每次短按把调谐步进减小一档,频率下方的白色下划线就从最高位往
+        // 最低位方向移动(普通模式下为 100k -> 10k -> 1k -> 100 -> 10 -> 1 -> 回绕到 100k;
+        // 变频器模式下还会经过 1M / 10M)。
+        // 注意:这里只改 E4 短按的行为,UiDriver_ChangeTuningStep() 函数本身
+        // 以及 STEP+/STEP- 按键、菜单里的调用语义都保持原样,不要顺手改成 true。
+        UiDriver_ChangeTuningStep(false);
         break;
     case UI_E4_MENU_NAV:
         if (UiMenu_CurrentItemIsGroup()) UiMenu_ActivateCurrentItem();
@@ -4618,6 +5058,11 @@ static void UiDriver_E4HandleLongPress(void)
     {
         return;
     }
+    if (ui_e4_bw_mode)
+    {
+        // 同上:E4 长按在 BW 调节模式期间被拦截(否则会跳到 TUNING 而丢失 BW 模式)
+        return;
+    }
     if (ui_e4_state == UI_E4_QCK_NAV || ui_e4_state == UI_E4_QCK_SET)
         ui_e4_state = UI_E4_ADJ_NAV;
     else if (ui_e4_state == UI_E4_TUNING)
@@ -4630,6 +5075,26 @@ static void UiDriver_E4HandleLongPress(void)
 
 static void UiDriver_CheckSingleEncoder(void)
 {
+    if (ui_e4_bw_mode)
+    {
+        // BW 调节模式(由 BW 键长按进入):编码器只改变带宽,
+        // 不移动任何 E4 选项,也不参与调谐/菜单。
+        // 注意:本分支必须放在下面的 UI_E4_TUNING 分支之前 —— 从调谐模式
+        // 直接长按 BW 进入时 ui_e4_state 仍是 UI_E4_TUNING,若顺序颠倒,
+        // 编码器会继续调谐而不是调带宽。
+        const int32_t bw_diff = UiDriverEncoderRead(ENCFREQ);
+        if (bw_diff == 0)
+        {
+            return;
+        }
+        UiDriver_LcdBlankingStartTimer();
+        UiDriver_E4StepFilterPath(UiDriver_E4Direction(bw_diff));
+        // 更新带宽显示、频谱带宽条、FILTER 框以及 E4 面板(选项本身不变,
+        // 只是各行的数值可能随模式/参数变化),无需额外调用 RenderStatus。
+        UiDriver_UpdateDisplayAfterParamChange();
+        return;
+    }
+
     if (ui_e4_state == UI_E4_TUNING)
     {
         // Drain movement while PC4 is held so it cannot be applied after the
@@ -5765,7 +6230,23 @@ static void UiDriver_DisplayRit(bool encoder_active)
 }
 
 /**
- * @brief 函数：执行相关界面驱动操作
+ * @brief 显示数字模式/调制方式 (LEFTBOX_DIGMODE 框)
+ *
+ * 在 LEFTBOX 列的第4个框 (y=188) 显示当前解调模式或数字模式。
+ * 显示内容根据当前解调模式动态变化：
+ * - DEMOD_DIGI: 显示数字模式标签 (RTTY, PSK, FreeDV 等)
+ * - DEMOD_LSB/USB: 显示 "SSB"
+ * - DEMOD_CW: 显示 "CW"
+ * - 其他: 显示空白
+ *
+ * 颜色方案：
+ * - 背景: DV 模式时为橙色，否则为蓝色
+ * - 文本: 启用时为白色/黑色，禁用时为灰色
+ *
+ * @note MCHF 板使用 LEFTBOX_DIGMODE 布局 (x=0, y=188, w=58, h=13)
+ *       其他板使用 DIGMODE 布局
+ *
+ * @see UiDriver_DisplayDigitalMode(), LEFTBOX_Column
  */
 static void UiDriver_DisplayModulationType()
 {
@@ -5776,7 +6257,7 @@ static void UiDriver_DisplayModulationType()
 	char txt_SSB[]="SSB";
 	char txt_CW[]="CW";
 
-	//const char* txt = digimodes[ts.digital_mode].label;
+	// 根据解调模式选择显示文本
 	const char* txt;
 	switch(ts.dmod_mode)
 	{
@@ -5803,15 +6284,21 @@ static void UiDriver_DisplayModulationType()
 		txt = txt_empty;
 	}
 
-    // 绘制框线
+    // 绘制框线和文本
+#ifdef UI_BRD_MCHF
+	// MCHF 板：使用 LEFTBOX_DIGMODE 布局 (x=0, y=188, w=58)
+	UiLcdHy28_DrawStraightLine(ts.Layout->LEFTBOX_DIGMODE.x,(ts.Layout->LEFTBOX_DIGMODE.y - 1),ts.Layout->LEFTBOX_DIGMODE.w,LCD_DIR_HORIZONTAL,bgclr);
+	UiLcdHy28_PrintTextCentered(ts.Layout->LEFTBOX_DIGMODE.x,ts.Layout->LEFTBOX_DIGMODE.y,ts.Layout->LEFTBOX_DIGMODE.w,txt,color,bgclr,0);
+#else
+	// 其他板：使用 DIGMODE 布局
 	UiLcdHy28_DrawStraightLine(ts.Layout->DIGMODE.x,(ts.Layout->DIGMODE.y - 1),ts.Layout->DIGMODE.w,LCD_DIR_HORIZONTAL,bgclr);
 	UiLcdHy28_PrintTextCentered(ts.Layout->DIGMODE.x,ts.Layout->DIGMODE.y,ts.Layout->DIGMODE.w,txt,color,bgclr,0);
+#endif
 	if(disp_resolution!=RESOLUTION_320_240)
 	{
 		UiLcdHy28_DrawStraightLineDouble(ts.Layout->DIGMODE.x,ts.Layout->DIGMODE.y+12,ts.Layout->DIGMODE.w,LCD_DIR_HORIZONTAL,bgclr);
 		UiLcdHy28_DrawStraightLine(ts.Layout->DIGMODE.x,ts.Layout->DIGMODE.y+14,ts.Layout->DIGMODE.w,LCD_DIR_HORIZONTAL,Blue);
 	}
-	//fdv_clear_display();
 }
 /**
  * 将毫瓦为单位的功率值转换为可用的以空字符结尾的字符串
@@ -6418,7 +6905,14 @@ void UiDriver_CreateTemperatureDisplay()
 	}
 	else
 	{
-		if (lo.sensor_present == false)
+		if (SoftTcxo_IsSupported() == false)
+		{
+			// 当前 LO(Si5351A)自带 TCXO,固件不做温度补偿,
+			// 因此没有温度读数可显示,不是故障
+			txt = "*  N/A ";
+			txt_color = Grey;
+		}
+		else if (lo.sensor_present == false)
 		{
 			txt = "SENSOR!";
 			txt_color = Red;
@@ -7383,7 +7877,10 @@ void UiDriver_StartUpScreenFinish()
 
 	UiDriver_StartupScreen_LogIfProblem(osc_present_problem, "Local Oscillator NOT Detected!");
 
-	if(!Si5351a_IsPresent() && RadioManagement_TcxoIsEnabled())
+	// 仅当当前 LO 需要外部温度传感器(Si570)且 TCXO 已启用时,
+	// 传感器缺失才算问题。Si5351A 自带 TCXO,不需要 MCP9801,
+	// 因此不得在此报告传感器错误。
+	if(SoftTcxo_IsSupported() && RadioManagement_TcxoIsEnabled())
 	{
 		UiDriver_StartupScreen_LogIfProblem(lo.sensor_present == false, "MCP9801 Temp Sensor NOT Detected!");
 	}
@@ -7866,6 +8363,17 @@ static void UiAction_ChangeFilterBW()
 {
 	if(!ts.tune)
 	{
+#ifdef UI_BRD_MCHF
+		// mcHF/RS-918:短按 BW 键 = 带宽向上调整一档。
+		// 步进粒度与 E4 编码器 FILTER 项完全一致(共用 UiDriver_E4StepFilterPath),
+		// 即"按一次键 == 编码器转一格"。
+		// 菜单模式下不响应:滤波器选择交给菜单的 "Filter Selection" 页面。
+		if (ts.menu_mode)
+		{
+			return;
+		}
+		UiDriver_E4StepFilterPath(1);
+#else
 		if (filter_path_change == true)
 		{
 			filter_path_change = false;
@@ -7877,6 +8385,7 @@ static void UiAction_ChangeFilterBW()
 			AudioDriver_SetProcessingChain(ts.dmod_mode, false);
 			// 我们激活它（实际上是最后使用的、即新选中的那个）；
 		}
+#endif
 		// 切换滤波器
 		UiDriver_UpdateDisplayAfterParamChange();		// 因滤波器变化而重新初始化，包括显示更新
 		UiDriver_DisplayEncoderThreeMode();
@@ -7968,6 +8477,42 @@ static void UiAction_ToggleDspEnable()
  */
 static void UiAction_ChangeRxFilterOrFmToneBurst()
 {
+#ifdef UI_BRD_MCHF
+	// mcHF/RS-918 没有 E1~E3:原方案"长按置 filter_path_change,再由
+	// UiDriver_CheckEncoderThree() 调带宽"在此板上完全不可用
+	// (UiDriver_CheckSingleEncoder() 取代了 ENC1/2/3 的轮询)。
+	//
+	// 现改为:长按把 E4 编码器切成"只调带宽"模式,再次长按退出并回到
+	// 进入前的 E4 状态与选中项 —— ui_e4_state / ui_e4_adjust_item /
+	// ui_e4_quick_item 在 BW 模式期间不会被任何代码修改,因此"其他选项
+	// 不动、退出后回到原本选项"是结构性保证,无需保存-恢复。
+	const bool was_bw_mode = ui_e4_bw_mode;
+	if (ui_e4_bw_mode)
+	{
+		// 再次长按 = 退出。此处刻意不判 ts.tune,避免在 BW 模式中
+		// 打开 TUNE 后长按失效而卡在 BW 模式。
+		ui_e4_bw_mode = false;
+	}
+	else if((!ts.tune) && (ts.txrx_mode == TRX_MODE_RX) && (!ts.menu_mode))
+	{
+		ui_e4_bw_mode = true;
+	}
+	else if((ts.txrx_mode == TRX_MODE_TX) && (ts.dmod_mode == DEMOD_FM))
+	{
+		if(ts.fm_tone_burst_mode != FM_TONE_BURST_OFF)	 	// 音频脉冲模式是否已启用？
+		{
+			ads.fm_conf.tone_burst_active = 1;					// 激活音频脉冲
+			ts.fm_tone_burst_timing = ts.sysclock + FM_TONE_BURST_DURATION;	// 设置音频脉冲的持续时间/时序
+		}
+	}
+	if (ui_e4_bw_mode != was_bw_mode)
+	{
+		// 面板内容与 BW 模式无关(选项不移动),因此只刷新状态栏("BW ADJ")
+		// 与 FILTER 框(橙底高亮),不整块重绘 E4 面板以免闪烁。
+		UiDriver_E4RenderStatus();
+		UiDriver_DisplayFilter();
+	}
+#else
 	if((!ts.tune) && (ts.txrx_mode == TRX_MODE_RX))	  // only allow in receive mode and when NOT in FM
 	{
 		filter_path_change = true;
@@ -7982,6 +8527,7 @@ static void UiAction_ChangeRxFilterOrFmToneBurst()
 			ts.fm_tone_burst_timing = ts.sysclock + FM_TONE_BURST_DURATION;	// 设置音频脉冲的持续时间/时序
 		}
 	}
+#endif
 }
 
 /**
@@ -8198,6 +8744,8 @@ static void UiAction_ToggleMenuMode()
 #ifdef UI_BRD_MCHF
 			ui_e4_state = UI_E4_MENU_NAV;
 			UiMenu_SetCursorEditing(false);
+			// BW 键长按进入的带宽调节模式在菜单中停用(退出菜单后回到 ADJ NAV)
+			ui_e4_bw_mode = false;
 #endif
 			ts.encoder3state = filter_path_change;
 			filter_path_change = false;			// 菜单模式下停用
@@ -9103,25 +9651,25 @@ void UiDriver_TaskHandler_MainTasks()
 				{
 					//UiDriver_UpdateLcdFreq(ads.snap_carrier_freq, Green, UFM_SECONDARY);
 				}
-		// 显示 AGC 框及 AGC 状态
-				// 共有 5 种状态 -> 可合并 1 与 2 -> 反正框标题中已可见
-				// 我们用星号表示正在动作
-				// 1 OFF -> WDSP AGC not active
-				// 2 ON + NO_HANG + NO ACTION		no asterisk
-				// 3 ON + HANG_ACTION + NO ACTION 	white asterisk
-				// 4 ON + ACTION                	green asterisk
-				// 5 ON + ACTION + HANG_ACTION  	blue asterisk
+		// 显示 AGC 框及 AGC 状态 (LEFTBOX_AGC, y=131)
+				// AGC 状态指示：
+				// - 背景白色 + 文本黑色: AGC 挂起动作中
+				// - 背景蓝色 + 文本白色: AGC 正常动作
+				// - 文本 "AGC": AGC 正在动作
+				// - 文本空白: AGC 未激活
 				const char* txt = "   ";
 				uint16_t AGC_bg_clr = Black;
 				uint16_t AGC_fg_clr = Black;
 
 				if(agc_wdsp_conf.hang_action == 1 && agc_wdsp_conf.hang_enable == 1)
 				{
+					// AGC 挂起动作：白色背景，黑色文本
 					AGC_bg_clr = White;
 					AGC_fg_clr = Black;
 				}
 				else
 				{
+					// AGC 正常：蓝色背景，白色文本
 					AGC_bg_clr = Blue;
 					AGC_fg_clr = White;
 				}
@@ -9130,8 +9678,13 @@ void UiDriver_TaskHandler_MainTasks()
 					txt = "AGC";
 				}
 
-//				UiLcdHy28_PrintTextCentered(ts.Layout->DEMOD_MODE_MASK.x - 41,ts.Layout->DEMOD_MODE_MASK.y,ts.Layout->DEMOD_MODE_MASK.w-6,txt,AGC_fg_clr,AGC_bg_clr,0);
+#ifdef UI_BRD_MCHF
+				// MCHF 板：使用 LEFTBOX_AGC 布局 (x=0, y=131, w=58)
+				UiLcdHy28_PrintTextCentered(ts.Layout->LEFTBOX_AGC.x,ts.Layout->LEFTBOX_AGC.y,ts.Layout->LEFTBOX_AGC.w,txt,AGC_fg_clr,AGC_bg_clr,0);
+#else
+				// 其他板：使用 AGC_MASK 布局
 				UiLcdHy28_PrintTextCentered(ts.Layout->AGC_MASK.x,ts.Layout->AGC_MASK.y,ts.Layout->AGC_MASK.w,txt,AGC_fg_clr,AGC_bg_clr,0);
+#endif
 				// 显示 CW 解码器的 WPM 速度
 				if(ts.cw_decoder_enable && ts.dmod_mode == DEMOD_CW)
 				{

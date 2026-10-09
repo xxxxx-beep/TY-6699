@@ -432,11 +432,20 @@ uint32_t UiDriver_GetNBColor(void);
  */
 void UiDriver_InitBandSet(void);
 /**
- * @brief 选择频段内存
+ * @brief 选择频段内存:载入该频段槽位中存储的频率
+ * @note 供虚拟键盘手输频率使用(它先把输入值写进槽位)。波段键请用 UiDriver_SelectBandPreset()。
  * @param vfo_sel VFO 选择
  * @param new_band_index 新的频段索引
  */
 void UiDriver_SelectBandMemory(uint16_t vfo_sel, uint8_t new_band_index);
+
+
+/**
+ * @brief 跳转到指定波段的硬编码预设值(bandInfo[].tune + DEFAULT_FREQ_OFFSET)
+ * @param vfo_sel VFO 选择
+ * @param new_band_index 新的频段索引
+ */
+void UiDriver_SelectBandPreset(uint16_t vfo_sel, uint8_t new_band_index);
 
 
 /**

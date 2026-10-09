@@ -101,6 +101,28 @@ typedef struct {
 	uint16_t LEFTBOXES_ROW_2ND_OFF;
 	uint8_t LEFTBOXES_MODE;
 
+	/**
+	 * @defgroup LEFTBOX_Layout LEFTBOX 列布局 (320x240 MCHF)
+	 * @brief 左侧垂直排列的 4 个信息框统一定义
+	 *
+	 * 布局参数 (320x240):
+	 * - 所有框: x=0, w=58 (左右对齐)
+	 * - 垂直间距: 1px (上下等距)
+	 * - 顺序: AGC -> DSP -> FILTER -> DIGMODE
+	 *
+	 * 各框位置:
+	 * - AGC:     y=131, h=13 (131-144)
+	 * - DSP:     y=145, h=13 (145-158) - 由 E4 面板管理
+	 * - FILTER:  y=159, h=28 (159-187) - 两行显示
+	 * - DIGMODE: y=188, h=13 (188-201)
+	 * @{
+	 */
+	UiArea_t LEFTBOX_AGC;			///< AGC 状态框 (y=131)
+	UiArea_t LEFTBOX_DSP;			///< DSP 模式框 (y=145, E4面板下方)
+	UiArea_t LEFTBOX_FILTER;		///< 滤波器带宽框 (y=159, 两行高)
+	UiArea_t LEFTBOX_DIGMODE;		///< 数字模式框 (y=188)
+	/** @} */
+
 	UiArea_t PW_IND;				// 功率电平
 
 	UiArea_t DIGMODE;				// 数字模式元素

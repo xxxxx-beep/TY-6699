@@ -117,7 +117,7 @@
 
 //AGC 显示框
 #define R320240_AGC_MASK_X                    0
-#define R320240_AGC_MASK_Y                    130
+#define R320240_AGC_MASK_Y                    131
 #define R320240_AGC_MASK_W                    58
 #define R320240_AGC_MASK_H                    13
 
@@ -137,7 +137,7 @@
 #define R320240_SM_IND_H 						(72 - 14)
 
 #define R320240_LEFTBOXES_IND_X              	0
-#define R320240_LEFTBOXES_IND_Y              	134
+#define R320240_LEFTBOXES_IND_Y              	131
 #define R320240_LEFTBOX_WIDTH 					58 //用于左下方的控件
 #define R320240_LEFTBOX_ROW_H  					28
 #define R320240_LEFTBOX_ROW_2ND_OFF  			13
@@ -146,7 +146,7 @@
 #define R320240_ENCODER_IND_Y                	16
 
 #define R320240_DIGMODE_IND_X              		0
-#define R320240_DIGMODE_IND_Y              		191
+#define R320240_DIGMODE_IND_Y              		188
 #define R320240_DIGMODE_IND_W					58
 //------------------------------------------------------------------------------------------------------------------------------------------
 //480x320 触摸屏定义
@@ -252,9 +252,39 @@ const LcdLayout LcdLayouts[LcdLayoutsCount]=
 				.LEFTBOXES_MODE=MODE_VERTICAL,
 				.LEFTBOXES_ROW_2ND_OFF=R320240_LEFTBOX_ROW_2ND_OFF,
 
+				/**
+			 * LEFTBOX 列布局定义 (320x240 MCHF)
+			 *
+			 * 设计原则：
+			 * - 左右对齐：所有框 x=0, w=58
+			 * - 上下等距：相邻框间距 1px
+			 * - 顺序固定：AGC -> DSP -> FILTER -> DIGMODE
+			 *
+			 * 各框说明：
+			 * - AGC (131-144): 显示 AGC 状态和动作指示
+			 * - DSP (145-158): 显示 DSP 模式，由 E4 面板管理
+			 * - FILTER (159-187): 显示滤波器带宽，两行显示
+			 * - DIGMODE (188-201): 显示数字模式/调制方式
+			 */
+				.LEFTBOX_AGC = { .x = 0, .y = 131, .w = 58, .h = 13 },
+				.LEFTBOX_DSP = { .x = 0, .y = 145, .w = 58, .h = 13 },
+				.LEFTBOX_FILTER = { .x = 0, .y = 159, .w = 58, .h = 28 },
+				.LEFTBOX_DIGMODE = { .x = 0, .y = 188, .w = 58, .h = 13 },
+
 				.PW_IND = { .x=R320240_PW_IND_X, .y=R320240_PW_IND_Y, .w=R320240_PW_IND_W},
 				.TEMP_IND={.x = 0, .y = 0},
-				.RTC_IND={.x = 0, .y = 104},
+				/**
+				 * 时间显示 (RTC)
+				 *
+				 * 使用 font 4 (GL_Font8x8, 高 8px)，占用 99~106。
+				 * 位于 TextMsgLine 下方，宽度仅 56px (x=0~55)，
+				 * 不会与右侧大字频率显示互相干涉。
+				 *
+				 * 位置约束：
+				 * - 上方：TextMsgLine 占 91~98
+				 * - 下方：与 CW/FreeDV 状态行 (109) 留 2px 间隙 (107~108)
+				 */
+				.RTC_IND={.x = 0, .y = 99},
 
 				.LOADANDDEBUG_Y=95,
 				.DEBUG_X=0,
@@ -262,16 +292,41 @@ const LcdLayout LcdLayouts[LcdLayoutsCount]=
 
 				.PWR_NUM_IND = { 1, 80},
 
-				.CW_DECODER_WPM = { 0, 146},
+				/**
+				 * CW 解码器速度显示位置
+				 *
+				 * 使用 font 0 (8x12)，占用 109~120。
+				 * 上方与 RTC(99~106) 留 2px 间隙 (107~108)，
+				 * 下方与 SNAP_CARRIER(121~128) 相邻不重叠。
+				 */
+				.CW_DECODER_WPM = { 0, 109},
 
 				.SNAP_CARRIER = { 27, 122},
 
-				.TextMsgLine = { 5, 92},
+				/**
+				 * 文本消息行 (CW 解码输出 / FreeDV 文本)
+				 *
+				 * 使用 font 4 (GL_Font8x8, 高 8px)，占用 91~98。
+				 *
+				 * 必须保持在最上方：本行宽 44 字符 × 7px = 308px，横跨整屏，
+				 * 一旦下移就会与右侧大字频率显示 (TUNE_FREQ, y=100，字高 24px，
+				 * 占 100~123) 干涉。
+				 * 位置约束：E4 面板边框占 15~90，本行需紧贴其下沿 (y >= 91)。
+				 */
+				.TextMsgLine = { 5, 91},
 				.TextMsg_buffer_max=44,
 				.TextMsg_font=4,
 
-				.FREEDV_SNR = { 5, 152},
-				.FREEDV_BER = { 5, 144},
+				/**
+				 * FreeDV 状态显示位置
+				 *
+				 * 使用 font 4 (GL_Font8x8, 高 8px)：BER 占 109~116，SNR 占 117~124。
+				 * 两行之间 8px 行距互不重叠。
+				 * 注：FreeDV 模式不显示 SNAP_CARRIER(121~128)，
+				 * 因此 SNR 末行 124 不会与其冲突。
+				 */
+				.FREEDV_SNR = { 5, 117},
+				.FREEDV_BER = { 5, 109},
 				.FREEDV_FONT=4,
 
 				.SM_IND={.x=R320240_SM_IND_X,.y=R320240_SM_IND_Y,.h=R320240_SM_IND_H,.w=R320240_SM_IND_W},

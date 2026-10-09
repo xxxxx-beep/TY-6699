@@ -291,8 +291,13 @@ typedef struct TransceiverState
 
     // Ham band public flag
     // index of bands table in Flash
-    const BandInfo*     band; // this band does not relate to the real frequency, it "just" a band memory.
-    const BandInfo*     band_effective; // the band the currently selected frequency is in (which may be different from the band memory idx);
+    // band: 由当前频率推导出的"应当使用"的业余波段(RadioManagement_GetClosestBand),
+    //       永远不会是 Gen。它用于 Bnd 标签、vfo[] 槽位索引、EEPROM 与 CAT。
+    //       (历史上这里是一个与频率无关的独立"波段记忆",现已改为随频率推导。)
+    const BandInfo*     band;
+    // band_effective: 当前频率实际落在哪个波段(RadioManagement_GetBand),
+    //       业余波段之外时是 Gen(size==0)。用于显示 Gen/广播段名、功率系数与发射限制。
+    const BandInfo*     band_effective;
 
     bool	rx_temp_mute;
     uint8_t	filter_band;		// filter selection band:  1= 80, 2= 60/40, 3=30/20, 4=17/15/12/10 - used for selection of power detector coefficient selection.
@@ -374,7 +379,11 @@ typedef struct TransceiverState
 
     uint8_t	power_level; // an abstract power level id
     int32_t power; // the actual request power in mW
-    bool    power_modified; // the actual power is lower than the requested power_level, e.g. because of out side band.
+    // 发射条件与请求不符时置位,显示端据此把功率指示器 PW_IND 画成橙底作为警告。
+    // 触发条件:带外(Gen)发射、AM 模式功率限幅。
+    // 注意:带外发射的功率钳制已被解除(见 RadioManagement_SetPowerLevel),
+    //       此标志在带外时表示"条件非标准"而非"功率被调低",不要据此判断实际功率。
+    bool    power_modified;
 
     uint8_t 	tx_audio_source;
     uint8_t     rx_iq_source;
