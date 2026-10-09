@@ -291,6 +291,136 @@ uchar drv_state = 0;
 ui_driver_mode_t ui_driver_state = { .dmod_mode = 255, .digital_mode = 255 }; // 如此初始化,以便在启动时检测到变化
 bool filter_path_change = false;
 
+/**
+ * @defgroup DisplayIncrementalRefresh 屏幕增量刷新
+ * @brief 只重画真正变化的屏幕元素,不把 SPI 带宽浪费在没变的内容上
+ *
+ * ## 为什么需要
+ *
+ * 本机 ST7789 屏走 SPI2:APB1 = 42MHz,SPI_BAUDRATEPRESCALER_4 => SCK = 10.5MHz,
+ * 16bit/像素 => 1.52us/像素,约 0.66M 像素/秒。整屏 320x240 推一遍要 117ms。
+ *
+ * 而频率数字(9 位大字 + 3 个小数点,GL_Font16x24_8b_Square 单元 16x24 = 384 像素)
+ * 一次就要约 4600 像素 ≈ 7ms,副频率 + 内存标签 + E4 状态框再叠约 5.5ms,
+ * 合计约 12.5ms —— 却被 STATE_UPDATE_FREQUENCY 以 100Hz(每 10ms)调用。
+ * 主循环于是长期堵在往屏上推像素,表现为转旋钮时明显的迟滞。
+ *
+ * 这里把"上一次真正画到屏上的内容"缓存下来,只重画变化的部分。
+ * 1kHz 步进调谐通常只有 1 位数字变化,单次刷新的像素量从约 4600 降到约 384。
+ *
+ * ## 使用约定(改动前务必读完)
+ *
+ * 1. 任何"整屏清屏/整体重画"之后必须调用 UiDriver_InvalidateDisplayCaches(),
+ *    否则元素会停在旧内容上不刷新。目前唯一入口是 UiDriver_CreateDesktop()
+ *    (开机画面、按键测试、触摸校准最终都汇聚到它)。
+ * 2. 缓存的键包含屏幕坐标与字体,所以 SPLIT 切换、大小字切换、频率字体设置
+ *    变化都会自动判为"几何变化"并整槽重画。
+ * 3. 只重画变化字符之所以安全,是因为实测各字体的字符单元互不重叠:
+ *    GL_Font16x24_8b_Square 所有符号宽度 <= 15,Spacing = 1,单元宽 16,
+ *    正好等于布局步进 TextWidth("0") = 16;'.' 宽 4(单元 5),而组间距
+ *    group_space - 3*font_width = 8 像素,也放得下。
+ *    GL_Font8x12_bold 是 1bit 字体,绘制单元宽 = cf->Width,步进 = Width + Spacing,
+ *    只会更宽。若以后更换字体,必须重新确认这一点。
+ * @{
+ */
+
+/**
+ * @brief 频率数字增量重绘缓存
+ *
+ * 槽位由 (x, y, 字体) 唯一确定,对应屏幕上的一块频率数字区。
+ * 本机 320x240 布局下同时存在的槽位:
+ *   - 普通模式的大字频率 (TUNE_FREQ)
+ *   - 副频率 (TUNE_SFREQ)
+ *   - SPLIT 模式的小字接收频率 (TUNE_SPLIT_FREQ_X, TUNE_FREQ_Y)
+ *   - SPLIT 模式的小字发射频率 (TUNE_SPLIT_FREQ_X, TUNE_SPLIT_FREQ_Y_TX)
+ * 共 4 个,与 UFD_CACHE_SLOTS 一致。
+ */
+#define UFD_CACHE_SLOTS 4                           ///< 缓存的显示槽位数
+#define UFD_DOT_NUM     3                           ///< 小数点个数(每 3 位数字一组)
+#define UFD_GLYPH_NUM   (MAX_DIGITS + UFD_DOT_NUM)  ///< 每槽缓存条目数:3 个小数点 + MAX_DIGITS 位数字
+
+typedef struct
+{
+    bool     valid;                 ///< 该槽位缓存是否有效
+    uint32_t x;                     ///< 缓存键:显示区基准 X(UiDriver_UpdateFreqDisplay 的 pos_x_loc)
+    uint32_t y;                     ///< 缓存键:显示区基准 Y
+    uint8_t  font;                  ///< 缓存键:字体编号
+    char     ch[UFD_GLYPH_NUM];     ///< 上次真正画到屏上的字符(顺序:先小数点,后数字)
+    uint16_t clr[UFD_GLYPH_NUM];    ///< 上次真正画到屏上的颜色(前导零是用 Black 画 '0' 抹掉的,颜色必须一起比较)
+} ufd_cache_t;
+
+static ufd_cache_t ufd_cache[UFD_CACHE_SLOTS];
+
+/**
+ * @brief 内存标签(Bnd20m / CAT)增量重绘缓存
+ *
+ * 标签内容是 ts.band / ts.cat_band_index 的纯函数,只在换波段时才变,
+ * 但原本每次频率刷新(100Hz)都要重画 8 个字符(约 768 像素 ≈ 1.2ms)。
+ */
+static char     ui_memlabel_text[12];
+static uint16_t ui_memlabel_clr = 0;
+static bool     ui_memlabel_valid = false;
+
+#ifdef UI_BRD_MCHF
+/**
+ * @brief E4 状态文本最大长度
+ *
+ * 定义在这里(而不是 E4 面板那一组常量里)是因为增量刷新缓存也要用它。
+ */
+#define E4_STATUS_TEXT_MAX         16U
+
+/**
+ * @brief E4 状态文字框的屏幕范围,由 UiDriver_E4RenderStatus() 登记
+ *
+ * 副频率显示(320x240 下为 TUNE_SFREQ = 236,80,小字 8x12)与状态框右边缘
+ * 有 3 像素重叠,所以频率数字一旦真的重画进这个范围,状态框就必须跟着补画,
+ * 否则会被啃掉一角。宽度为 0 表示尚未登记(或非 320x240 布局),此时不做判定。
+ */
+static uint16_t ui_e4_status_x = 0;
+static uint16_t ui_e4_status_w = 0;
+static bool     ui_e4_status_dirty = true;      ///< 状态框是否需要强制重画
+
+/** @brief 状态框当前显示的文字,用于判断是否真的需要重画 */
+static char     ui_e4_status_text[E4_STATUS_TEXT_MAX];
+#endif
+
+/**
+ * @brief 使全部显示增量刷新缓存失效,下次调用将整块重画
+ *
+ * 只在屏幕被整体清空/整体重画之后调用,否则元素会停在旧内容上不刷新。
+ */
+static void UiDriver_InvalidateDisplayCaches(void)
+{
+    for (uint32_t i = 0; i < UFD_CACHE_SLOTS; i++)
+    {
+        ufd_cache[i].valid = false;
+    }
+    ui_memlabel_valid = false;
+#ifdef UI_BRD_MCHF
+    ui_e4_status_dirty = true;
+#endif
+}
+
+#ifdef UI_BRD_MCHF
+/**
+ * @brief 频率数字重画到 E4 状态框范围时,标记状态框需要补画
+ *
+ * @param x 本次重画的字符单元左边界
+ * @param w 字符单元宽度
+ */
+static void UiDriver_E4MarkStatusDirtyIfOverlapped(uint16_t x, uint16_t w)
+{
+    if (w != 0U && ui_e4_status_w != 0U
+            && x < (uint16_t)(ui_e4_status_x + ui_e4_status_w)
+            && (uint16_t)(x + w) > ui_e4_status_x)
+    {
+        ui_e4_status_dirty = true;
+    }
+}
+#endif
+
+/** @} */ // end of DisplayIncrementalRefresh group
+
 #ifdef UI_BRD_MCHF
 /**
  * @defgroup E4_Core E4 编码器核心控制
@@ -1967,6 +2097,17 @@ void UiDriver_DisplayDemodMode()
 	}
 	UiLcdHy28_PrintTextCentered(ts.Layout->DEMOD_MODE_MASK.x,ts.Layout->DEMOD_MODE_MASK.y,ts.Layout->DEMOD_MODE_MASK.w,txt,clr_fg,clr_bg,0);
 
+#ifdef UI_BRD_MCHF
+	// 本框的填充范围到 x=156(PrintTextCentered 会补齐左右两侧背景),
+	// 与 E4 状态文字框 (x=151..238, y=79..93) 重叠 6 像素 —— 这是 320x240
+	// 布局既有的冲突。上面这一画会啃掉 "TUN 100 kHz" 左边 6 像素。
+	//
+	// 原先靠"状态文字每 10ms 被重画一次"自愈;现在状态框做了去重(文字没变就不重画),
+	// 所以必须在这里立刻补画一次,让"文字可读"优先于"蓝框背景完整的 6 个像素"。
+	// 这也是唯一会画进状态框的其它元素,所以修复点就放在这里,不做全局广播。
+	UiDriver_E4RenderStatus();
+#endif
+
 	UiDriver_DisplayModulationType();
 }
 
@@ -2071,6 +2212,9 @@ static void UiDriver_DisplayMemoryLabel()
 {
 	char txt[12];
 	uint32_t col = White;
+	// 增量刷新缓存要求内容确定:下面两个分支必然有一个会填满 txt,
+	// 但仍先置空,避免任何情况下把未初始化内容缓存下来。
+	txt[0] = '\0';
 	if (ts.band->band_mode < MAX_BAND_NUM && ts.cat_band_index == 255)
 	{
 
@@ -2087,7 +2231,22 @@ static void UiDriver_DisplayMemoryLabel()
 		snprintf(txt,12,"  CAT   ");
 	}
 	txt[8]='\0'; // "Bnd" + 4 位数字 + "m" = 最多 8 个字符。确保字符串长度不会超过该值。
+
+	// 标签内容只由 ts.band / ts.cat_band_index 决定,换波段才会变;
+	// 但本函数在调谐期间会被 100Hz 调用,每次重画 8 个字符(约 768 像素
+	// ≈ 1.2ms 的 SPI 时间)。内容与颜色都没变就直接返回,不碰屏幕。
+	// 该单元格(320x240 下 x=253..316, y=64..75)与其它元素互不重叠,核对过:
+	// 同一行的 PW_IND(x=116..157)、dBm 单元格(x=161..240)都在它左边;
+	// 上方 S 表只到 y=58,下方副频率/DEMOD/E4 状态框都从 y=79 起。
+	// 因此"不重画"不会让别处画上去的内容残留。
+	if (ui_memlabel_valid && ui_memlabel_clr == col && strcmp(ui_memlabel_text, txt) == 0)
+	{
+		return;
+	}
 	UiLcdHy28_PrintText(ts.Layout->MEMORYLABEL.x,  ts.Layout->MEMORYLABEL.y,txt,col,Black,0);
+	snprintf(ui_memlabel_text, sizeof(ui_memlabel_text), "%s", txt);
+	ui_memlabel_clr = col;
+	ui_memlabel_valid = true;
 }
 
 /**
@@ -2164,6 +2323,11 @@ static void UiDriver_CreateMainFreqDisplay()
     UiLcdHy28_DrawFullRect(x_right - box_width,ts.Layout->TUNE_FREQ.y,24, box_width, Black);
     // 清空大数字频率显示区,该区也是异频(SPLIT)模式的最大显示区域
 
+    // 这一整条频率数字带刚刚被抹黑,频率数字缓存必须失效。
+    // 最容易漏掉的场景:退出 SPLIT 时,大字区被小字数字和 "(A) RX>" 之类
+    // 的标签覆盖过,若不强制整块重画,大字会因为"内容没变"而永远不回来。
+    UiDriver_InvalidateDisplayCaches();
+
     UiDriver_FButton_F3MemSplit();
 	if((is_splitmode()))	 	// 是否处于异频(SPLIT)模式?
 	{
@@ -2234,6 +2398,11 @@ static void UiDriver_CreateDesktop()
 
 	// 清屏
 	UiLcdHy28_LcdClear(Black);
+
+	// 屏幕刚被整体清空,所有增量刷新缓存必须失效,否则频率数字、内存标签、
+	// E4 状态框会因为"内容和缓存一样"而跳过重画,停在空白上。
+	// 开机画面、按键测试、触摸校准最终都汇聚到本函数,所以这里是唯一需要的入口。
+	UiDriver_InvalidateDisplayCaches();
 
 	// 频率
 	UiDriver_CreateMainFreqDisplay();
@@ -2859,6 +3028,14 @@ void UiDriver_DisplayBandForFreq(uint32_t freq)
     if (bnd != ts.band)
     {
         ts.band = bnd;
+
+        // 派生波段框 (UiDriver_DisplayBand, 276,107) 会在大字频率最右侧数字的
+        // 背景列(第 275 列)上刷 Black —— 目前是黑刷黑、看不出问题,但这是
+        // "借了频率数字的缓存假设"的写法。换波段本来就只发生在跨波段时,
+        // 这里顺手让显示缓存失效,换波段后整块重画一次,彻底不留隐患。
+        // 先失效再重画,否则下面 DisplayMemoryLabel() 会白画两遍。
+        UiDriver_InvalidateDisplayCaches();
+
         UiDriver_DisplayMemoryLabel();       // 刷新 "Bnd20m" 标签
         UiDriver_RefreshEncoderDisplay();    // 刷新 E4 QCK 面板的 BND 行
     }
@@ -2973,7 +3150,12 @@ void UiDriver_UpdateFrequency(bool force_update, enum UpdateFrequencyMode_t mode
 
 
 /**
- * @brief 更新频率数字显示(逐位绘制)
+ * @brief 更新频率数字显示(逐位绘制,只重画真正变化的位)
+ *
+ * 绘制位置与字符内容与旧实现完全一致,区别只在于:本次与上次实际画到屏上的
+ * 内容逐条比对,相同的字符直接跳过,不再往 SPI 上推一遍像素。
+ * 详见 @ref DisplayIncrementalRefresh。
+ *
  * @param dial_freq 拨盘频率
  * @param pos_x_loc 显示区域左上角 X 坐标
  * @param pos_y_loc 显示区域左上角 Y 坐标
@@ -3003,20 +3185,27 @@ static void UiDriver_UpdateFreqDisplay(uint64_t dial_freq, uint32_t pos_x_loc, u
 
     const uint16_t x_right = pos_x_loc + (9* font_width);
 
-    for (uint32_t idx = 3; idx < MAX_DIGITS; idx+=3)
+    // ---- 第一步:先算出本次每个条目"应该长什么样",暂不画 ----
+    // 条目顺序必须与原先的绘制顺序一致:先 UFD_DOT_NUM 个小数点,再 MAX_DIGITS 位数字。
+    // 保持这个顺序是为了万一以后换字体导致字符单元互相重叠时,结果仍与整块重画一致。
+    char     want_ch[UFD_GLYPH_NUM];
+    uint16_t want_clr[UFD_GLYPH_NUM];
+    uint16_t want_x[UFD_GLYPH_NUM];
+
+    for (uint32_t idx = 3, slot = 0; idx < MAX_DIGITS; idx+=3, slot++)
     {
         bool noshow = last_non_zero < idx;
         int digit_group = idx / 3; // 每 3 位数字一组
 
-        digit[0] = '.';
-        uint32_t dot_clr = noshow?Black:color;
+        want_ch[slot] = '.';
+        want_clr[slot] = noshow?Black:color;
         if (digit_font != 5)
         {
-            UiLcdHy28_PrintText(x_right - (digit_group * group_space) + font_width/2 + 1  ,pos_y_loc,digit,dot_clr,Black,digit_font);
+            want_x[slot] = x_right - (digit_group * group_space) + font_width/2 + 1;
         }
         else
         {
-            UiLcdHy28_PrintText(x_right - (digit_group * group_space) + font_width ,pos_y_loc,digit,dot_clr,Black,digit_font);
+            want_x[slot] = x_right - (digit_group * group_space) + font_width;
         }
     }
 
@@ -3027,10 +3216,69 @@ static void UiDriver_UpdateFreqDisplay(uint64_t dial_freq, uint32_t pos_x_loc, u
 
         bool noshow = idx > last_non_zero;
         // 不显示前导零,第 0 位除外
-        digit[0] = noshow?'0':0x30 + (digits[idx] & 0x0F);
-        uint32_t digit_clr = noshow?Black:color;
-        // 更新该数字段
-        UiLcdHy28_PrintText(x_right -  digit_idx * font_width - (digit_group * group_space), pos_y_loc, digit, digit_clr, Black, digit_font);
+        want_ch[UFD_DOT_NUM + idx] = noshow?'0':(char)(0x30 + (digits[idx] & 0x0F));
+        want_clr[UFD_DOT_NUM + idx] = noshow?Black:color;
+        want_x[UFD_DOT_NUM + idx] = x_right - digit_idx * font_width - (digit_group * group_space);
+    }
+
+    // ---- 第二步:找到本显示槽位的缓存 ----
+    // 槽位由 (x, y, 字体) 唯一确定;找不到说明是首次绘制或几何变了(SPLIT 切换、
+    // 大小字切换、频率字体设置变化),此时整槽重画。
+    ufd_cache_t* cache = NULL;
+    for (uint32_t i = 0; i < UFD_CACHE_SLOTS; i++)
+    {
+        if (ufd_cache[i].valid && ufd_cache[i].x == pos_x_loc
+                && ufd_cache[i].y == pos_y_loc && ufd_cache[i].font == digit_font)
+        {
+            cache = &ufd_cache[i];
+            break;
+        }
+    }
+    if (cache == NULL)
+    {
+        // 优先占用空闲槽位;全满则复用 0 号槽位(几何变化时本来就是整槽重画,复用是安全的)
+        cache = &ufd_cache[0];
+        for (uint32_t i = 0; i < UFD_CACHE_SLOTS; i++)
+        {
+            if (ufd_cache[i].valid == false)
+            {
+                cache = &ufd_cache[i];
+                break;
+            }
+        }
+        cache->valid = true;
+        cache->x = pos_x_loc;
+        cache->y = pos_y_loc;
+        cache->font = digit_font;
+        for (uint32_t i = 0; i < UFD_GLYPH_NUM; i++)
+        {
+            cache->ch[i] = 0;   // 0 不是任何待画字符(数字是 '0'..'9',小数点是 '.'),保证首次全部重画
+            cache->clr[i] = 0;
+        }
+    }
+
+    // ---- 第三步:只重画与缓存不一致的条目 ----
+    for (uint32_t i = 0; i < UFD_GLYPH_NUM; i++)
+    {
+        if (cache->ch[i] == want_ch[i] && cache->clr[i] == want_clr[i])
+        {
+            // 屏上已经是这个样子了 —— 不必再推一遍像素。
+            // 颜色必须一起比较:前导零是"用 Black 画 '0'"抹掉的,锁频变灰、
+            // 调谐受限变黄、失锁变橙、变频器变蓝时都要靠颜色不同触发重画。
+            continue;
+        }
+
+        digit[0] = want_ch[i];
+        UiLcdHy28_PrintText(want_x[i], pos_y_loc, digit, want_clr[i], Black, digit_font);
+
+#ifdef UI_BRD_MCHF
+        // 副频率最左侧数字与 E4 状态文字框右边缘有 3 像素重叠,
+        // 这里一旦真的画进去,就要请状态框补画,否则它的右边缘会被啃掉。
+        UiDriver_E4MarkStatusDirtyIfOverlapped(want_x[i], font_width);
+#endif
+
+        cache->ch[i] = want_ch[i];
+        cache->clr[i] = want_clr[i];
     }
 }
 
@@ -4449,7 +4697,6 @@ static void UiDriver_E4FormatQuickValue(uint8_t item, char* out, size_t out_len)
 #define E4_PANEL_FRAME_H           (E4_QUICK_PANEL_H + 4U) ///< 含边框总高度
 #define E4_PANEL_CLEAR_H           E4_PANEL_FRAME_H        ///< 清屏高度
 #define E4_PANEL_FONT              0U      ///< 面板字体 (8x12 粗体等宽)
-#define E4_STATUS_TEXT_MAX         16U     ///< 状态文本最大长度
 
 /** @} */ // end of E4_Panel group
 
@@ -4803,10 +5050,30 @@ static void UiDriver_E4RenderStatus(void)
     const uint16_t status_w = UiLcdHy28_TextWidth("TUN 100 kHz", status_font);
     const uint16_t status_x = ts.Layout->TUNE_STEP.x
             + (ts.Layout->TUNE_STEP.w - status_w + 1U) / 2U;
-    UiLcdHy28_DrawFullRect(status_x, ts.Layout->TUNE_STEP.y,
-            ts.Layout->TUNE_STEP.h, status_w, Black);
-    UiLcdHy28_PrintTextCentered(status_x, ts.Layout->TUNE_STEP.y,
-            status_w, status, White, Black, status_font);
+
+    // 把状态框的屏幕范围登记出去,供频率数字重绘判断"是否画进了本框"。
+    ui_e4_status_x = status_x;
+    ui_e4_status_w = status_w;
+
+    // 只有文字真的变了、或频率数字刚画进本框范围时,才擦掉重画。
+    // 本函数在调谐期间会被 UiDriver_FrequencyUpdateLOandDisplay() 以 100Hz 调用,
+    // 而文字只在 E4 状态 / 调谐步进变化时才变 —— 每次省下
+    // DrawFullRect(15x88) + 11 个字符 ≈ 1960 像素 ≈ 3ms 的 SPI 时间。
+    if (ui_e4_status_dirty || strcmp(status, ui_e4_status_text) != 0)
+    {
+        UiLcdHy28_DrawFullRect(status_x, ts.Layout->TUNE_STEP.y,
+                ts.Layout->TUNE_STEP.h, status_w, Black);
+        UiLcdHy28_PrintTextCentered(status_x, ts.Layout->TUNE_STEP.y,
+                status_w, status, White, Black, status_font);
+
+        snprintf(ui_e4_status_text, sizeof(ui_e4_status_text), "%s", status);
+        ui_e4_status_dirty = false;
+    }
+
+    // 调谐位数标记必须每次补画,不做去重:
+    // SPLIT 模式下它画在 (TUNE_FREQ.y+12) 和 (TUNE_SPLIT_FREQ_Y_TX+12),
+    // 前者正落在小字接收频率数字行内,会被频率重绘擦掉,所以这里要最后补一笔。
+    // 它本身很小(双线 16x2,约 64 像素),去重省不下什么。
     UiDriver_E4RenderStepMarker();
 }
 
