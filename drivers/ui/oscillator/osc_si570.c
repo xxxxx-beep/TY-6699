@@ -747,11 +747,22 @@ static uint32_t Si570_translateExt2Osc(uint32_t freq)
     // 频率乘以 4，因为我们使用约翰逊计数器生成相位时钟
 #endif
 }
+
+/** @brief Si570 使用分立晶振,其参考频率随温度漂移,
+ *         因此支持由软件 TCXO + MCP9801 外部温度传感器进行补偿
+ *  @return 始终返回 true
+ */
+static bool Si570_SupportsSoftTcxo(void)
+{
+	return true;
+}
+
 const OscillatorInterface_t osc_si570 =
 {
 		.init = Si570_Init,
 		.isPresent = Oscillator_IsPresent,
 		.setPPM = Si570_SetPPM,
+		.supportsSoftTcxo = Si570_SupportsSoftTcxo,
 		.prepareNextFrequency = Si570_PrepareNextFrequency,
 		.changeToNextFrequency = Si570_ChangeToNextFrequency,
 		.isNextStepLarge = Si570_IsNextStepLarge,

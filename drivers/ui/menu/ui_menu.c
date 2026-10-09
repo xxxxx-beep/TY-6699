@@ -1940,6 +1940,9 @@ void UiMenu_UpdateItem(uint16_t select, MenuProcessingMode_t mode, int pos, int 
                                               1
                                              );
 
+        // 传感器缺失时强制关闭 TCXO(Si570 板上 MCP9801 未焊/故障)。
+        // 注意:不支持软件 TCXO 的振荡器(Si5351A)不会进入本分支,
+        // 因为该菜单项已被 lo.soft_tcxo_supported 隐藏。
         if(lo.sensor_present == false)            // no sensor present
         {
             temp_var_u8 = TCXO_OFF; // force TCXO disabled

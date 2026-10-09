@@ -2677,6 +2677,20 @@ static void AudioDriver_RxProcessor(IqSample_t * const srcCodec, AudioSample_t *
             adb.iq_buf.i_buffer[i] = I2S_correctHalfWord(src[i].l);
             adb.iq_buf.q_buffer[i] = I2S_correctHalfWord(src[i].r);
         }
+#if IQ_HW_POLARITY_SWAP
+        // 修正原理图 I/Q 反接：在软件中交换 I/Q（0.63 板）。
+        // 仅对模拟(codec)IQ 路径生效；USB 数字 IQ 输入不经过混频器，不交换。
+        // 必须在 I/Q 自动校正之前交换，否则校正算法会看到 90° 相位误差而无法收敛。
+        if (rx_iq_source == RX_IQ_CODEC)
+        {
+            for(uint32_t i = 0; i < blockSize; i++)
+            {
+                const float32_t tmp_i = adb.iq_buf.i_buffer[i];
+                adb.iq_buf.i_buffer[i] = adb.iq_buf.q_buffer[i];
+                adb.iq_buf.q_buffer[i] = tmp_i;
+            }
+        }
+#endif
         if (IQ_BIT_SCALE_DOWN != 1.0)
         {
             // we scale everything into the range of +/-32767 if we are getting 32 bit input

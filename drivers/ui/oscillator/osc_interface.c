@@ -40,6 +40,14 @@ static void OscDummy_SetPPM(float32_t ppm)
 	(void)ppm;
 }
 
+/** @brief 虚拟振荡器不支持软件 TCXO 温度补偿
+ *  @return 始终返回 false
+ */
+static bool OscDummy_SupportsSoftTcxo(void)
+{
+	return false;
+}
+
 /** @brief 准备虚拟振荡器的下一个频率（空实现，直接返回成功）
  *  @param freq 目标频率（单位 Hz）
  *  @param temp_factor 温度因子
@@ -93,6 +101,7 @@ const OscillatorInterface_t osc_dummy =
 		.init = OscDummy_Init,
 		.isPresent = OscDummy_IsPresent,
 		.setPPM = OscDummy_SetPPM,
+		.supportsSoftTcxo = OscDummy_SupportsSoftTcxo,
 		.prepareNextFrequency = OscDummy_PrepareNextFrequency,
 		.changeToNextFrequency = OscDummy_ChangeToNextFrequency,
 		.isNextStepLarge = OscDummy_IsNextStepLarge,

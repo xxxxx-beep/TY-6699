@@ -84,6 +84,7 @@ void HAL_GPIO_EXTI_Callback (uint16_t GPIO_Pin)
             }
             break;
         case PADDLE_DIT:
+        case PADDLE_DIT2:
             if((ts.dmod_mode == DEMOD_CW || is_demod_rtty() || is_demod_psk() || ts.cw_text_entry) && Board_DitLinePressed())
             {
                 if (ts.cw_keyer_mode != CW_KEYER_MODE_STRAIGHT)

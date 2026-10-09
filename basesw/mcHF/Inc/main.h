@@ -57,6 +57,9 @@
 #define PADDLE_DAH_GPIO_Port GPIOE
 #define PADDLE_DIT_Pin GPIO_PIN_1
 #define PADDLE_DIT_GPIO_Port GPIOE
+/* 附加的 DIT 输入引脚 PB8：与 PE1 并联使用，任一引脚接地都视为按下 DIT */
+#define PADDLE_DIT2_Pin GPIO_PIN_8
+#define PADDLE_DIT2_GPIO_Port GPIOB
 /* USER CODE BEGIN Private defines */
 
 /* USER CODE END Private defines */

@@ -49,6 +49,13 @@ typedef struct
 	// 启动/运行时重新配置
 	void  (*setPPM)(float32_t ppm);
 
+	// 该振荡器的参考时钟是否对温度敏感,从而可由软件 TCXO
+	// (soft_tcxo.c, 借助 MCP9801 外部温度传感器) 进行补偿。
+	// Si570 为分立晶振,需要补偿并返回 true;
+	// Si5351A 自带 TCXO/晶振,固件不作补偿,返回 false。
+	// 返回 false 时,固件不得探测或读取外部温度传感器。
+	bool  (*supportsSoftTcxo)(void);
+
 	// 常规操作接口
 	// freq 以 Hz 为单位，为 QSD 混频频率，
 	// 若电路需要，内部会将其乘以 4 供约翰逊计数器时钟计数器使用

@@ -503,11 +503,21 @@ static uint32_t Si5351a_getMaxFrequency(void)
     return 290000000 / 4;
 }
 
+/** @brief Si5351A 板载其自身的 TCXO/晶振参考源,固件不对其做
+ *         频率温度补偿(需温度为 0 ppm 的稳定参考时钟)
+ *  @return 始终返回 false;调用方据此不得探测 MCP9801 外部温度传感器
+ */
+static bool Si5351a_SupportsSoftTcxo(void)
+{
+	return false;
+}
+
 const OscillatorInterface_t osc_si5351a =
 {
 		.init = Si5351a_Init,
 		.isPresent = Si5351a_IsPresent,
 		.setPPM = Si5351a_SetPPM,
+		.supportsSoftTcxo = Si5351a_SupportsSoftTcxo,
 		.prepareNextFrequency = Si5351a_PrepareNextFrequency,
 		.changeToNextFrequency = Si5351a_ChangeToNextFrequency,
 		.isNextStepLarge = Si5351a_IsNextStepLarge,

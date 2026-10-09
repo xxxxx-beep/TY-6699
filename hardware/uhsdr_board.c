@@ -780,7 +780,12 @@ bool Board_PttDahLinePressed() {
 /**
  * @brief 检测名为 DIT 的硬件触点是否按下
  * @return 如果按下返回 true，否则返回 false
+ * @note PE1 与 PB8 并联作为 DIT 输入，任一引脚为低电平都视为按下
  */
 bool Board_DitLinePressed() {
-    return  !HAL_GPIO_ReadPin(PADDLE_DIT_PIO,PADDLE_DIT);
+    return  !HAL_GPIO_ReadPin(PADDLE_DIT_PIO,PADDLE_DIT)
+#ifdef PADDLE_DIT2
+         || !HAL_GPIO_ReadPin(PADDLE_DIT2_PIO,PADDLE_DIT2)
+#endif
+            ;
 }

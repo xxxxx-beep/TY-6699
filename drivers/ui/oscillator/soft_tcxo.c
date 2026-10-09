@@ -26,6 +26,7 @@
 #include "uhsdr_board.h"
 #include "soft_tcxo.h"
 #include "radio_management.h"
+#include "osc_interface.h"
 #include "uhsdr_hw_i2c.h"
 
 LoTcxo lo;
@@ -244,15 +245,40 @@ const short tcxo_table_20m[TCXO_TBL_SIZE] =
 };
 
 /**
+ * @brief 查询当前 LO 是否支持软件 TCXO 温度补偿
+ * @return 支持(即需要外部温度传感器)返回 true；Si5351A 等自带 TCXO 的
+ *         振荡器以及尚未探测到振荡器时返回 false
+ */
+bool SoftTcxo_IsSupported()
+{
+    // Osc_Init() 尚未运行或振荡器探测失败时 osc 可能为 NULL
+    if(osc == NULL || osc->supportsSoftTcxo == NULL)
+    {
+        return false;
+    }
+    return osc->supportsSoftTcxo();
+}
+
+/**
  * @brief 初始化软件 TCXO 补偿。
+ *
+ * 仅当当前 LO 需要外部温度传感器时(Si570)才探测 MCP9801。
+ * Si5351A 自带 TCXO/晶振,固件不对其做温度补偿,
+ * 因此不得在此发起任何 MCP9801 的 I2C 事务。
  */
 void SoftTcxo_Init()
 {
 
     lo.comp                 = 0;
+    lo.temp                 = 0;
+    lo.sensor_present       = false;
+    lo.soft_tcxo_supported  = SoftTcxo_IsSupported();
 
-    // 温度传感器设置
-    lo.sensor_present = MCP9801_InitExternalTempSensor() == 0;
+    // 温度传感器设置(仅对支持软件 TCXO 的振荡器)
+    if(lo.soft_tcxo_supported)
+    {
+        lo.sensor_present = MCP9801_InitExternalTempSensor() == 0;
+    }
 }
 
 
@@ -271,8 +297,9 @@ bool SoftTcxo_HandleLoTemperatureDrift()
 
     bool retval = false;
 
-    // 传感器不可用或 TCXO 已禁用时无需处理
-    if((lo.sensor_present == true) && RadioManagement_TcxoIsEnabled())
+    // 当前 LO 不支持软件 TCXO(Si5351A 等自带 TCXO 的振荡器),
+    // 传感器不可用,或 TCXO 已禁用时均无需处理
+    if(SoftTcxo_IsSupported() && (lo.sensor_present == true) && RadioManagement_TcxoIsEnabled())
     {
         {
             // 获取当前温度

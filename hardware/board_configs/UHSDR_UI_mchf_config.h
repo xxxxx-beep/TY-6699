@@ -37,7 +37,7 @@
 
 // 开机启动画面显示的型号名称（第二行，黄色大字）
 #ifndef TRX_MODEL_NAME
-    #define TRX_MODEL_NAME "SDR 6699"
+    #define TRX_MODEL_NAME "6699 SDR"
 #endif // TRX_MODEL_NAME
 
 #ifndef TRX_HW_LIC
@@ -54,6 +54,18 @@
 #define CODEC_IQ_I2C            (&hi2c2)
 
 #define CODEC_NUM               (1)
+
+// ---------------------------------------------------------------------------
+// I/Q 硬件极性修正（0.63 板）
+// 若 RX 路径上 I/Q 画反（交换）或某一通道反相，瀑布图会出现镜像、声音镜像/失真。
+// 软件里交换 I/Q（或对单路取反）在数学上等效，可同时修正"交换"和"反相"两种情况。
+//   0 = 不修正（硬件正确）
+//   1 = 交换 RX 模拟路径的 I/Q（TX 路径不受影响）
+// 注：USB 数字 IQ 输入(RX_IQ_DIGIQ/RX_IQ_DIG)不经过模拟混频器，不受此开关影响。
+// ---------------------------------------------------------------------------
+#ifndef IQ_HW_POLARITY_SWAP
+#define IQ_HW_POLARITY_SWAP     0
+#endif
 
 #define SERIALEEPROM_I2C        (&hi2c2)
 
@@ -132,18 +144,19 @@
 // -----------------------------------------------------------------------------
 // ----                         端口 B                                      ----
 // -----------------------------------------------------------------------------
-// 引脚 0
-#define BUTTON_BNDM             GPIO_PIN_0
+// 引脚 0（原 PB0，改为 PB3）
+#define BUTTON_BNDM             GPIO_PIN_3
 #define BUTTON_BNDM_PIO         GPIOB
 // 引脚 1
 #define TXRX_CNTR                GPIO_PIN_1
 #define TXRX_CNTR_PIO            GPIOB
-// 引脚 2
-#define BUTTON_BNDP             GPIO_PIN_2
-#define BUTTON_BNDP_PIO         GPIOB
+// 引脚 2（原 PB2，改为 PD14）
+#define BUTTON_BNDP             GPIO_PIN_14
+#define BUTTON_BNDP_PIO         GPIOD
 // 引脚 3
-#define BUTTON_M2               GPIO_PIN_3
-#define BUTTON_M2_PIO           GPIOB
+//无实际功能，避让到PE5
+#define BUTTON_M2               GPIO_PIN_5
+#define BUTTON_M2_PIO           GPIOE
 // 引脚 4
 #define ENC_ONE_CH1             GPIO_PIN_4
 #define ENC_ONE_CH1_PIO         GPIOB
@@ -156,8 +169,8 @@
 // 引脚 7
 #define I2C1_SDA_PIN            GPIO_PIN_7
 #define I2C1_SDA_GPIO           GPIOB
-// 引脚 8
-#define BUTTON_G2               GPIO_PIN_8
+// 引脚 8 （原 PB8，改为 PB0）
+#define BUTTON_G2               GPIO_PIN_0
 #define BUTTON_G2_PIO           GPIOB
 // 引脚 9
 #define GREEN_LED               GPIO_PIN_9
@@ -188,8 +201,9 @@
 #define BUTTON_G4               GPIO_PIN_0
 #define BUTTON_G4_PIO           GPIOC
 // 引脚 1
-#define BUTTON_M3               GPIO_PIN_1
-#define BUTTON_M3_PIO           GPIOC
+//无实际功能，避让到PE5
+#define BUTTON_M3               GPIO_PIN_5
+#define BUTTON_M3_PIO           GPIOE
 // 引脚 2
 #define LCD_MISO                GPIO_PIN_2
 #define LCD_MISO_PIO            GPIOC
@@ -232,9 +246,9 @@
 // 引脚 15
 #define BUTTON_F3               GPIO_PIN_15
 #define BUTTON_F3_PIO           GPIOC
-
-#define BUTTON_M1_RTC           GPIO_PIN_14
-#define BUTTON_M1_PIO_RTC       GPIOD
+//无实际功能，避让到PE5
+#define BUTTON_M1_RTC           GPIO_PIN_5
+#define BUTTON_M1_PIO_RTC       GPIOE
 // 引脚 15
 #define BUTTON_F3_RTC           GPIO_PIN_15
 #define BUTTON_F3_PIO_RTC       GPIOD
@@ -301,6 +315,9 @@
 // 引脚 1
 #define PADDLE_DIT              GPIO_PIN_1
 #define PADDLE_DIT_PIO          GPIOE
+// 附加 DIT 输入：PB8 与 PE1 并联，任一引脚接地都视为按下 DIT
+#define PADDLE_DIT2             GPIO_PIN_8
+#define PADDLE_DIT2_PIO         GPIOB
 // 引脚 2
 #define BUTTON_F2               GPIO_PIN_2
 #define BUTTON_F2_PIO           GPIOE
@@ -310,9 +327,9 @@
 // 引脚 4
 #define BUTTON_G3               GPIO_PIN_4
 #define BUTTON_G3_PIO           GPIOE
-// 引脚 5
-#define BUTTON_F5               GPIO_PIN_5
-#define BUTTON_F5_PIO           GPIOE
+// 引脚 14（原 PE5，改为 PC1）
+#define BUTTON_F5               GPIO_PIN_1
+#define BUTTON_F5_PIO           GPIOC
 // 引脚 6
 #define BUTTON_G1               GPIO_PIN_6
 #define BUTTON_G1_PIO           GPIOE

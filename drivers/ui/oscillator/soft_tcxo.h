@@ -37,7 +37,12 @@ typedef struct LoTcxo
     int32_t comp;
     int32_t temp;
 
+    // 外部温度传感器(MCP9801)是否已检测到
     bool    sensor_present;
+    // 当前 LO 是否支持软件 TCXO 温度补偿(即是否需要外部温度传感器)。
+    // 供菜单项 enabled 字段引用,因此必须是 volatile bool 变量而非函数调用。
+    // Si570 为 true,Si5351A 与虚拟振荡器为 false。
+    volatile bool soft_tcxo_supported;
 } LoTcxo;
 
 
@@ -51,3 +56,8 @@ extern LoTcxo lo;
 bool SoftTcxo_HandleLoTemperatureDrift(void);
 /** @brief 初始化软件 TCXO 子系统：复位状态变量，探测外部温度传感器 */
 void SoftTcxo_Init(void);
+/** @brief 查询当前 LO 是否支持软件 TCXO 温度补偿
+ *  @return 支持(即需要外部温度传感器)返回 true；Si5351A 等自带 TCXO 的
+ *          振荡器以及尚未探测到振荡器时返回 false
+ */
+bool SoftTcxo_IsSupported(void);
