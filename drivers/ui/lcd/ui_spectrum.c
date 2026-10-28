@@ -28,11 +28,6 @@
 #include "audio_nr.h"
 #include "psk.h"
 #include "uhsdr_math.h"
-/*
-#if defined(USE_DISP_480_320) || defined(USE_EXPERIMENTAL_MULTIRES)
-#define USE_DISP_480_320_SPEC
-#endif
-*/
 
 
 typedef struct
@@ -1004,25 +999,10 @@ static void UiSpectrum_InitSpectrumDisplayData()
     ts.dial_moved	= 0;
     sd.RedrawType   = 0;
 
-    switch(disp_resolution)
-    {
-
-    case RESOLUTION_320_240:
-    	sd.spec_len = 256;
-    	sd.fft_iq_len = 512;
-    	sd.cfft_instance = &arm_cfft_sR_f32_len256;
-    	break;
-    case RESOLUTION_480_320:
-    	sd.spec_len = 512;
-    	sd.fft_iq_len = 1024;
-    	sd.cfft_instance = &arm_cfft_sR_f32_len512;
-    	break;
-    case RESOLUTION_800_480:	//FIXME: fill with correct values (move to layouts.c ??)
-    	sd.spec_len = 512;
-    	sd.fft_iq_len = 1024;
-    	sd.cfft_instance = &arm_cfft_sR_f32_len512;
-    	break;
-    }
+    // 320x240 单分辨率：固定 256 点 FFT
+    sd.spec_len = 256;
+    sd.fft_iq_len = 512;
+    sd.cfft_instance = &arm_cfft_sR_f32_len256;
 
 
     sd.agc_rate = ((float32_t)ts.spectrum_agc_rate) / SPECTRUM_AGC_SCALING;	// calculate agc rate
@@ -1595,41 +1575,6 @@ static void UiSpectrum_RedrawSpectrum()
  */
 void UiSpectrum_Init()
 {
-
-#ifdef USE_EXPERIMENTAL_MULTIRES
-    if (disp_resolution == RESOLUTION_480_320)
-    {
-        disp_resolution = RESOLUTION_320_240;
-        pos_spectrum = &pos_spectrum_set[0];
-    }
-    else
-    {
-        disp_resolution = RESOLUTION_480_320;
-        pos_spectrum = &pos_spectrum_set[1];
-    }
-    UiSpectrum_WaterfallClearData();
-#endif
-
-/*
-    switch(disp_resolution)
-    {
-#ifdef USE_DISP_480_320
-    case RESOLUTION_480_320:
-    {
-        UiSpectrum_CalculateLayout(ts.spectrum_size == SPECTRUM_BIG, is_scopemode(), is_waterfallmode(), &ts.Layout->SpectrumWindow, 0);
-        break;
-    }
-#endif
-#ifdef USE_DISP_320_240
-    case RESOLUTION_320_240:
-        {
-            const UiArea_t area_320_240 = { .x = 58, .y = 128, .w = 260, .h = 94 };
-            UiSpectrum_CalculateLayout(ts.spectrum_size == SPECTRUM_BIG, is_scopemode(), is_waterfallmode(), &area_320_240, 2);
-            break;
-        }
-#endif
-    }
-  */
     UiSpectrum_CalculateLayout(ts.spectrum_size == SPECTRUM_BIG, &ts.Layout->SpectrumWindow, ts.Layout->SpectrumWindowPadding);
     UiSpectrum_InitSpectrumDisplayData();
     UiSpectrum_Clear();         // clear display under spectrum scope

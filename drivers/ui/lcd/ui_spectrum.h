@@ -175,24 +175,13 @@ enum
     #define WATERFALL_MAX_LINES WATERFALL_MAX_SIZE
 #endif
 
-#ifdef USE_DISP_480_320
-    #ifdef STM32F7
-        #define WATERFALL_MAX_LINES WATERFALL_HEIGHT
-    #endif
-    #ifdef STM32F4
-        #define WATERFALL_MAX_LINES (WATERFALL_HEIGHT/2)
-    #endif
-#endif
 
 // FIXME：这是临时方案
 // 该值需要不小于最长的频谱范围宽度（适用于多种分辨率）
 // 按分辨率从高到低排列
 
-#ifdef USE_DISP_480_320
-    #define SPECTRUM_WIDTH_MAX 480
-#elif defined(USE_DISP_320_240)
-    #define SPECTRUM_WIDTH_MAX 480
-#endif
+// 320x240：频谱缓冲区宽度上限
+#define SPECTRUM_WIDTH_MAX 480
 
 // 频谱显示
 typedef struct SpectrumDisplay

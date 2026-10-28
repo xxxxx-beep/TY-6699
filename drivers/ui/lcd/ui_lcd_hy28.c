@@ -46,24 +46,16 @@
 
 #ifdef USE_DISPLAY_PAR
 
-    #ifdef UI_BRD_OVI40
-        #include "fmc.h"
-        #define MEM_Init() MX_FMC_Init()
-    #else
-        #include "fsmc.h"
-        #define MEM_Init() MX_FSMC_Init()
-    #endif
+    // 仅本项目使用的 MCHF 板：固定走 FSMC 并口
+    #include "fsmc.h"
+    #define MEM_Init() MX_FSMC_Init()
 
 
    	#define LCD_REG_RA8875      (*((volatile unsigned short *) 0x60004000))
     #define LCD_RAM_RA8875      (*((volatile unsigned short *) 0x60000000))
 
     #define LCD_REG      (*((volatile unsigned short *) 0x60000000))
-    #if defined(UI_BRD_MCHF)
     #define LCD_RAM      (*((volatile unsigned short *) 0x60020000))
-    #elif defined(UI_BRD_OVI40)
-    #define LCD_RAM      (*((volatile unsigned short *) 0x60004000))
-    #endif
 #endif
 
 
@@ -2772,49 +2764,15 @@ uint8_t UiLcdHy28_Init()
     mchf_display.display_type = retval;
 
 #ifndef BOOTLOADER_BUILD
-    switch(mchf_display.DeviceCode)
-    {
-    case 0x8875:
-    	ts.Layout=&LcdLayouts[LcdLayout_800x480];
-    	disp_resolution=RESOLUTION_800_480;
-    	break;
-    case 0x9486:
-    case 0x9488:
-    	ts.Layout=&LcdLayouts[LcdLayout_480x320];
-    	disp_resolution=RESOLUTION_480_320;
-    	break;
-    case 0x7789:
-    	ts.Layout=&LcdLayouts[LcdLayout_320x240];
-    	disp_resolution=RESOLUTION_320_240;
-    	break;
-    default:
-    	ts.Layout=&LcdLayouts[LcdLayout_320x240];
-    	disp_resolution=RESOLUTION_320_240;
-    	break;
-    }
+    // 仅使用 320x240 + E4 单编码器布局
+    ts.Layout=&LcdLayouts[LcdLayout_320x240];
+    disp_resolution=RESOLUTION_320_240;
     mchf_display.MAX_X=ts.Layout->Size.x;
     mchf_display.MAX_Y=ts.Layout->Size.y;
 #else
-    switch(mchf_display.DeviceCode)
-    {
-    case 0x8875:
-    	mchf_display.MAX_X=800;
-    	mchf_display.MAX_Y=480;
-    	break;
-    case 0x9486:
-    case 0x9488:
-    	mchf_display.MAX_X=480;
-    	mchf_display.MAX_Y=320;
-    	break;
-    case 0x7789:
-    	mchf_display.MAX_X=320;
-    	mchf_display.MAX_Y=240;
-    	break;
-    default:
-    	mchf_display.MAX_X=320;
-    	mchf_display.MAX_Y=240;
-    	break;
-    }
+    // 引导加载程序阶段同样固定 320x240
+    mchf_display.MAX_X=320;
+    mchf_display.MAX_Y=240;
 #endif
 
     return retval;

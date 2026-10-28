@@ -22,9 +22,6 @@
 
 #ifdef USE_OSC_SI5351A
 // 后续将移除并改为动态配置项
-#ifdef UI_BRD_OVI40
-    #define TEST_QUADRATURE
-#endif
 
 // 参考振荡器晶振频率
 #define SI5351_XTAL_FREQ		27000000			// 晶振频率

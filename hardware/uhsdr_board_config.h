@@ -147,7 +147,8 @@
     #define USE_GFX_ST7789V
     // SSD1289 支持尚不可用，目前还需要同时启用 USE_GFX_ILI932x。
     // #define USE_GFX_SSD1289
-    #define USE_DISP_480_320
+    // 本工程固定 320x240 布局（E4 单编码器），不再启用 480x320 相关代码路径
+    // #define USE_DISP_480_320
     #if defined(STM32F7) || defined(STM32H7)
       #define USE_GFX_RA8875
     #endif

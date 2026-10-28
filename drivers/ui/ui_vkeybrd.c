@@ -361,10 +361,7 @@ void UiVk_DSPVirtualKeys()
 	}
 	else
 	{
-		if(disp_resolution==RESOLUTION_480_320)
-			ts.VirtualKeyPad=&Keypad_DSP480x320;
-		else
-			ts.VirtualKeyPad=&Keypad_DSP320x240;
+		ts.VirtualKeyPad=&Keypad_DSP320x240;
 
 		prev_dsp_functions_active=-1;
 		UiSpectrum_Clear();
@@ -478,7 +475,7 @@ const VKeypad Keypad_BndSel320x240={
 void UiVk_RedrawBndSelVirtualKeys()
 {
 	if((ts.VirtualKeysShown_flag)  &&
-			((ts.VirtualKeyPad==&Keypad_BndSel480x320) || (ts.VirtualKeyPad==&Keypad_BndSel320x240)) )
+			(ts.VirtualKeyPad==&Keypad_BndSel320x240) )
 	{
 		if(prev_BndSel!=ts.band->band_mode)
 		{
@@ -492,17 +489,14 @@ void UiVk_RedrawBndSelVirtualKeys()
 void UiVk_BndSelVirtualKeys()
 {
 	if(ts.VirtualKeysShown_flag &&
-			((ts.VirtualKeyPad==&Keypad_BndSel480x320) || (ts.VirtualKeyPad==&Keypad_BndSel320x240)) )
+			(ts.VirtualKeyPad==&Keypad_BndSel320x240) )
 	{
 		ts.VirtualKeysShown_flag=false;
 		UiSpectrum_Init();
 	}
 	else
 	{
-		if(disp_resolution==RESOLUTION_480_320)
-			ts.VirtualKeyPad=&Keypad_BndSel480x320;
-		else
-			ts.VirtualKeyPad=&Keypad_BndSel320x240;
+		ts.VirtualKeyPad=&Keypad_BndSel320x240;
 
 		prev_BndSel=255;
 		UiSpectrum_Clear();
@@ -730,21 +724,6 @@ const VKey Keys_BndFreqSet[]={
 		{.ShortFnc=UiVk_FSetNumKeyVKeyCallBackShort, .ShortPar=0x0d, .KeyText="OK", .TextColor=RGB(0xc0,0xff,0xc0), .PressedTextColor=col_Keys_BndSel_pr},
 };
 
-const VKeypad Keypad_BndFreqSet480x320={
-	.NumberOfKeys=15,
-	.Rows=3,
-	.Columns=5,
-	.Keys=Keys_BndFreqSet,
-	.KeyWidth=60,
-	.KeyHeight=36,
-	.KeySpacing=8,
-	.Backgr_Wnlarge=4,
-	.Backgr_Hnlarge=4,
-	.VKeyStateCallBack=UiVk_BndFreqSetVKeyInitTypeDraw,
-	.YtopMargin=38,
-	.RedrawFunct=UiVk_RedrawBndFreqSetVirtualKeys
-};
-
 /** @brief 重绘直接频率输入虚拟键盘。 */
 void UiVk_RedrawBndFreqSetVirtualKeys()
 {
@@ -759,16 +738,14 @@ void UiVk_RedrawBndFreqSetVirtualKeys()
 /** @brief 显示或隐藏直接频率输入虚拟键盘。 */
 void UiVk_BndFreqSetVirtualKeys()
 {
-	if(ts.VirtualKeysShown_flag && (ts.VirtualKeyPad==&Keypad_BndFreqSet480x320))
+	if(ts.VirtualKeysShown_flag)
 	{
 		ts.VirtualKeysShown_flag=false;
 		UiSpectrum_Init();
 	}
 	else
 	{
-		if(disp_resolution==RESOLUTION_480_320)
-			ts.VirtualKeyPad=&Keypad_BndFreqSet480x320;
-
+		// 320x240 布局没有直接频率输入键盘，保持原行为
 		UiVk_FreqEditTextCntr=0;
 
 		for(int i=0;i<UiVk_MaxFreqText;i++)
@@ -938,28 +915,10 @@ const VKey Keys_ModSel480x320[]={
 #endif
 };
 
-const VKeypad Keypad_ModSel480x320={
-#ifdef USE_FREEDV
-	.NumberOfKeys=15,
-#else
-	.NumberOfKeys=13,
-#endif
-	.Rows=3,
-	.Columns=5,
-	.Keys=Keys_ModSel480x320,
-	.KeyWidth=70,
-	.KeyHeight=40,
-	.KeySpacing=8,
-	.Backgr_Wnlarge=4,
-	.Backgr_Hnlarge=4,
-	.VKeyStateCallBack=UiVk_ModSelVKeyInitTypeDraw,
-	.RedrawFunct=UiVk_RedrawModSelVirtualKeys
-};
-
 /** @brief 重绘调制方式选择虚拟键盘。 */
 void UiVk_RedrawModSelVirtualKeys()
 {
-	if((ts.VirtualKeysShown_flag) && (ts.VirtualKeyPad==&Keypad_ModSel480x320))
+	if(ts.VirtualKeysShown_flag)
 	{
 			UiVk_prevFreqEditTextCntr=UiVk_FreqEditTextCntr;
 			UiVk_DrawVKeypad();
@@ -969,16 +928,14 @@ void UiVk_RedrawModSelVirtualKeys()
 /** @brief 显示或隐藏调制方式选择虚拟键盘。 */
 void UiVk_ModSelVirtualKeys()
 {
-	if(ts.VirtualKeysShown_flag && (ts.VirtualKeyPad==&Keypad_ModSel480x320))
+	if(ts.VirtualKeysShown_flag)
 	{
 		ts.VirtualKeysShown_flag=false;
 		UiSpectrum_Init();
 	}
 	else
 	{
-		if(disp_resolution==RESOLUTION_480_320)
-			ts.VirtualKeyPad=&Keypad_ModSel480x320;
-
+		// 320x240 布局没有调制方式选择键盘，保持原行为
 		UiSpectrum_Clear();
 		ts.VirtualKeysShown_flag=true;	//必须在 UiSpectrum_Clear 之后设置，因为该函数会清除此标志
 		UiVk_DrawBackGround();

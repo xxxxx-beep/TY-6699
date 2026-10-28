@@ -37,9 +37,7 @@
 										// 请将其设为比 ts.Layout->TextMsg_buffer_max 大一。
 typedef enum
 {
-    RESOLUTION_320_240,
-    RESOLUTION_480_320,
-	RESOLUTION_800_480
+    RESOLUTION_320_240
 } disp_resolution_t;
 
 typedef struct {
@@ -171,8 +169,6 @@ enum MODE_{
 
 enum LcdLayout_{
 	LcdLayout_320x240=0,
-	LcdLayout_480x320,
-	LcdLayout_800x480,
 	LcdLayoutsCount		// 用于确定布局数组的最后一个枚举项；请在其前添加新名称
 };
 
