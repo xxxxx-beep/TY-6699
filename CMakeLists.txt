@@ -19,6 +19,7 @@ if(NOT MCHF_INTELHEX_RESULT EQUAL 0)
     message(FATAL_ERROR "The bundled support/hex2dfu/intelhex package could not be imported")
 endif()
 include(cmake/mchf-f4-dsp.cmake)
+include(cmake/mchf-lvgl.cmake)
 include(cmake/mchf-f4-app.cmake)
 include(cmake/mchf-f4-bootloader.cmake)
 

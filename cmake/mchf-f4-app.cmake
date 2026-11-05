@@ -15,7 +15,16 @@ set_property(TARGET fw-mchf APPEND PROPERTY LINK_DEPENDS
     ${MCHF_F4_LINKER_SCRIPT}
     "${CMAKE_CURRENT_SOURCE_DIR}/linker/arm-gcc-link_f4_main.ld")
 
-target_link_libraries(fw-mchf PRIVATE mchf_f4_dsp m)
+target_link_libraries(fw-mchf PRIVATE mchf_f4_dsp mchf_lvgl m)
+
+# P0 阶段专用开关:打开后在启动画面前调用一次 LVGL 冒烟测试
+# (lv_init/lv_deinit,不绘制任何像素),用来量出 LVGL 被链接进来后的
+# 真实 flash/RAM 增量。默认关闭,关闭时该函数体不构成引用,
+# --gc-sections 会把整个 LVGL 从镜像里剔除。
+option(UHSDR_LVGL_P0 "Call the LVGL smoke test at boot (P0 measurement build)" OFF)
+if(UHSDR_LVGL_P0)
+    target_compile_definitions(fw-mchf PRIVATE UHSDR_LVGL_P0=1)
+endif()
 
 target_link_options(fw-mchf PRIVATE
     ${MCHF_F4_CPU_OPTIONS}

@@ -52,6 +52,7 @@
 #include "ui_driver.h"
 
 #include "ui_configuration.h"
+#include "lv_port.h"
 //#include "config_storage.h"
 
 #include "cw_gen.h"
@@ -7482,6 +7483,11 @@ static void UiDriver_FirmwareVersionUpdateConfig()
  */
 void UiDriver_StartUpScreenInit()
 {
+#ifdef UHSDR_LVGL_P0
+	// P0 体积测量:只做 lv_init/lv_deinit,不绘制任何内容。
+	// 未定义该宏时为空函数,LVGL 不会被链接进来。
+	UiLvgl_P0SmokeTest();
+#endif
 	char   tx[100];
 	//uint32_t clr;
 	// 全部清除

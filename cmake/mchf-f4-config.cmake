@@ -15,7 +15,10 @@ set(MCHF_F4_DEFINITIONS
     __FPU_PRESENT=1U
     RF_BRD_MCHF
     UI_BRD_MCHF
-    FDV_ARM_MATH)
+    FDV_ARM_MATH
+    # 让 lv_conf_internal.h 直接 include "lv_conf.h"(由
+    # drivers/ui/lvgl_port 提供),而不是去相对路径里找。
+    LV_CONF_INCLUDE_SIMPLE)
 
 # 512k 变体专属裁剪:关 DEBUG 宏,并禁用未使用的 Codec2/FreeDV 模式
 # (固件运行时只用 FreeDV 1600 = Codec2 1300;禁用后 LTO + --gc-sections
@@ -63,7 +66,10 @@ set(MCHF_F4_INCLUDE_DIRS
     ${CMAKE_CURRENT_SOURCE_DIR}/drivers/usb/device/class/CDC/Inc
     ${CMAKE_CURRENT_SOURCE_DIR}/drivers/usb/app
     ${CMAKE_CURRENT_SOURCE_DIR}/hardware/board_configs
-    ${CMAKE_CURRENT_SOURCE_DIR}/drivers/usb/host/class/HID/Inc)
+    ${CMAKE_CURRENT_SOURCE_DIR}/drivers/usb/host/class/HID/Inc
+    ${CMAKE_CURRENT_SOURCE_DIR}/third_party/lvgl
+    ${CMAKE_CURRENT_SOURCE_DIR}/third_party/lvgl/include
+    ${CMAKE_CURRENT_SOURCE_DIR}/drivers/ui/lvgl_port)
 
 set(MCHF_F4_CPU_OPTIONS
     -mcpu=cortex-m4
