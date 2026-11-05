@@ -20,7 +20,7 @@
 #ifdef USE_ALTERNATE_NR
 // 此处包含共享缓冲区结构，因为 FreeDV 与降噪功能互斥
 // 它们可以使用同一组缓冲区，在音频中断与用户代码之间交换数据
-#include "freedv_uhsdr.h"
+#include "audio_nr_buffers.h"
 
 #define NR_FFT_SIZE 128
 

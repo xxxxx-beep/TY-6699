@@ -126,11 +126,6 @@ typedef struct {
 	UiCoord_t SNAP_CARRIER;		// 可变频率标记的中心位置
 
 	UiCoord_t PWR_NUM_IND;	// 正向/反向功率数值指示器位置
-
-	UiCoord_t FREEDV_SNR;	// 显示状态的 FreeDV 坐标
-	UiCoord_t FREEDV_BER;
-	uint16_t FREEDV_FONT;
-
 	UiCoord_t DisplayDbm;
 
 	UiCoord_t MEMORYLABEL;

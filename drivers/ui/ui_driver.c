@@ -38,8 +38,6 @@
 #include "ui_lcd_hy28.h"
 #include "ui_spectrum.h"
 
-#include "freedv_uhsdr.h"
-
 // 编码器
 #include "ui_rotary.h"
 
@@ -1708,11 +1706,6 @@ void UiDriver_ModeSpecificDisplayClear(uint8_t dmod_mode, uint8_t digital_mode)
 	{
 		switch(digital_mode)
 		{
-#ifdef USE_FREEDV
-		case DigitalMode_FreeDV:
-			FreeDv_DisplayClear();
-			break;
-#endif
 		case DigitalMode_RTTY:
 		case DigitalMode_BPSK:
 			UiDriver_TextMsgClear();
@@ -1756,11 +1749,6 @@ void UiDriver_ModeSpecificDisplayPrepare(uint8_t dmod_mode, uint8_t digital_mode
 	{
 		switch(digital_mode)
 		{
-#ifdef USE_FREEDV
-		case DigitalMode_FreeDV:
-			FreeDv_DisplayPrepare();
-			break;
-#endif
 		case DigitalMode_RTTY:
 		case DigitalMode_BPSK:
 			UiDriver_TextMsgClear();
@@ -6406,8 +6394,8 @@ static void UiDriver_DisplayRit(bool encoder_active)
 static void UiDriver_DisplayModulationType()
 {
 
-	ushort bgclr = ts.dvmode?Orange:Blue;
-	ushort color = digimodes[ts.digital_mode].enabled?(ts.dvmode?Black:White):Grey2;
+	ushort bgclr = Blue;
+	ushort color = digimodes[ts.digital_mode].enabled?White:Grey2;
 	char txt_empty[]="       ";
 	char txt_SSB[]="SSB";
 	char txt_CW[]="CW";
@@ -6417,13 +6405,6 @@ static void UiDriver_DisplayModulationType()
 	switch(ts.dmod_mode)
 	{
 	case DEMOD_DIGI:
-#if defined(USE_FREEDV)
-	    if  (ts.digital_mode == DigitalMode_FreeDV)
-	    {
-	        txt = freedv_modes[freedv_conf.mode].label;
-	    }
-	    else
-#endif
 	    {
 	        txt = digimodes[ts.digital_mode].label;
 	    }
@@ -8695,12 +8676,6 @@ void UiDriver_TaskHandler_HighPrioTasks()
     if (ads.af_disabled == 0)
     {
         // 仅当接收数据处理处于活动状态时，才处理这些音频事务
-#ifdef USE_FREEDV
-        if (ts.dmod_mode == DEMOD_DIGI && ts.digital_mode == DigitalMode_FreeDV)
-        {
-            FreeDv_HandleFreeDv();
-        }
-#endif // USE_FREEDV
 
 #ifdef USE_ALTERNATE_NR
         if ((is_dsp_nb_active() || is_dsp_nr()) && (ads.decimated_freq == 12000))
@@ -8989,12 +8964,6 @@ void UiDriver_TaskHandler_MainTasks()
 	            UiDriver_HandleTXMeters();
 	            RadioManagement_HandleIqGainAndSMeter();
 				UiDriver_HandleSMeter();
-#ifdef USE_FREEDV
-				if (ts.dmod_mode == DEMOD_DIGI && ts.digital_mode == DigitalMode_FreeDV)
-				{
-			        FreeDv_DisplayUpdate();
-				}
-#endif // USE_FREEDV
 
 			}
 			break;

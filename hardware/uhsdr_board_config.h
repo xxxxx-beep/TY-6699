@@ -125,9 +125,8 @@
     #define USE_PREDEFINED_WINDOW_DATA
 
     // 选项
-    // 在 IS_SMALL_BUILD 下不会自动包含 USE_FREEDV，因为它会占用大量内存
-    // （RAM 和 flash 均如此）
-    #define USE_FREEDV
+    // FreeDV 已从本工程移除(见 drivers/freedv 的删除记录),不再定义
+    // USE_FREEDV;相关代码路径与菜单项均已删除。
 #endif // IS_SMALL_BUILD
 
 // 一些特殊开关

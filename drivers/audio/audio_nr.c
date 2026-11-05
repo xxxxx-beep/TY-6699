@@ -8,7 +8,9 @@
  **  Licence:       GNU GPLv3                                                       **
  ************************************************************************************/
 
+#include "uhsdr_board.h"
 #include "uhsdr_board_config.h"
+#include "audio_filter.h"
 #include "audio_nr.h"
 #include "arm_const_structs.h"
 #include "profiling.h"
@@ -49,6 +51,9 @@ typedef struct NoiseReduction // declaration
 
 NoiseReduction __MCHF_SPECIALMEM 	NR; // definition
 NoiseReduction2 NR2; // definition
+
+/* 降噪与主音频路径之间的交换缓冲(原先与 FreeDV 共用 mmb,现独立放在 CCM) */
+NR_Buffer __MCHF_SPECIALMEM nr_audio_buffers[NR_BUFFER_NUM];
 
 __IO int32_t NR_in_head = 0;
 __IO int32_t NR_in_tail = 0;
@@ -305,7 +310,7 @@ void AudioNr_Prepare()
 {
     NR.current_buffer_idx = 0;
     NR.was_here = false;
-    memset(&mmb.nr_audio_buff[0].samples[0], 0, NR_BUFFER_NUM * sizeof(mmb.nr_audio_buff[0]));
+    memset(&nr_audio_buffers[0].samples[0], 0, NR_BUFFER_NUM * sizeof(nr_audio_buffers[0]));
 }
 
 /**
@@ -340,11 +345,11 @@ void AudioNr_HandleNoiseReduction()
 
         //profileTimedEventStart(ProfileTP8);
 
-        AudioNr_RunNoiseReduction(&input_buf->samples[0].real,&mmb.nr_audio_buff[NR.current_buffer_idx].samples[NR_FFT_SIZE].real);
+        AudioNr_RunNoiseReduction(&input_buf->samples[0].real,&nr_audio_buffers[NR.current_buffer_idx].samples[NR_FFT_SIZE].real);
 
         //profileTimedEventStop(ProfileTP8);
 
-        NR_out_buffer_add(&mmb.nr_audio_buff[NR.current_buffer_idx]);
+        NR_out_buffer_add(&nr_audio_buffers[NR.current_buffer_idx]);
         NR.current_buffer_idx++;
 
     }

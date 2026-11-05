@@ -419,7 +419,6 @@ typedef struct SMeter
 //
 #define	AM_GAIN_COMP		1.133				// 补偿 AM 算法增益处理的细微差异（经验所得）
 //
-#define FREEDV_GAIN_COMP   (20*SSB_GAIN_COMP)
 // 以下为 AM（发射机）调制的校准常量，已仔细调整 D/A 缩放，以设置
 // 可能达到的最大 95–100% AM 调制深度。
 //

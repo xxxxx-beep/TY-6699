@@ -192,9 +192,6 @@ const LcdLayout LcdLayouts[LcdLayoutsCount]=
 				 * 注：FreeDV 模式不显示 SNAP_CARRIER(121~128)，
 				 * 因此 SNR 末行 124 不会与其冲突。
 				 */
-				.FREEDV_SNR = { 5, 117},
-				.FREEDV_BER = { 5, 109},
-				.FREEDV_FONT=4,
 
 				.SM_IND={.x=R320240_SM_IND_X,.y=R320240_SM_IND_Y,.h=R320240_SM_IND_H,.w=R320240_SM_IND_W},
 				.PWR_IND={.x = 4, .y = 193+15},

@@ -25,7 +25,6 @@
 
 #include "uhsdr_hw_i2c.h"
 
-#include "freedv_uhsdr.h"
 // SI570 控制
 #include "osc_interface.h"
 #include "codec.h"
@@ -317,9 +316,6 @@ const pa_info_t mchf_pa =
 const digital_mode_desc_t digimodes[DigitalMode_Num_Modes] =
 {
     { "DIGITAL" , true },
-#ifdef USE_FREEDV
-    { "FreeDV"  , true },
-#endif
     { "RTTY"    , true },
     { "BPSK"    , true },
 };
@@ -356,14 +352,7 @@ void RadioManagement_ChangeCodec(uint32_t codec, bool enableCodec)
 {
     // codec == 0 -> 模拟语音
     // 其他所有编解码器 -> 数字编解码器
-    if (codec == 0)
-    {
-        ts.dvmode = false;
-    }
-    else
-    {
-        ts.dvmode = enableCodec;
-    }
+    (void)enableCodec;   // FreeDV 移除后不再有独立的编解码器使能状态
     ts.digital_mode = codec;
 }
 
@@ -615,12 +604,7 @@ bool RadioManagement_IsTxAtZeroIF(uint8_t dmod_mode, uint8_t digital_mode)
                 dmod_mode == DEMOD_CW ||
                 (dmod_mode == DEMOD_DIGI &&
                     (
-#ifdef USE_FREEDV
-                            digital_mode == DigitalMode_FreeDV
-#else
-                            false
-#endif
-                            || is_demod_psk()
+                            is_demod_psk()
 #ifdef USE_RTTY_PROCESSOR
                             || is_demod_rtty()
 #endif

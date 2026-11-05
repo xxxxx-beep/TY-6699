@@ -30,7 +30,6 @@
 #include "drivers/audio/audio_driver.h"
 //#include "drivers/audio/audio_management.h"
 #include "drivers/audio/cw/cw_gen.h"
-#include "drivers/audio/freedv_uhsdr.h"
 //#include "drivers/audio/audio_nr.h"
 
 // CAT 控制驱动
@@ -266,7 +265,6 @@ void TransceiverStateInit(void)
     ts.waterfall.scheduler=0;
 
 //    ts.fft_window_type = FFT_WINDOW_DEFAULT;			// FFT 窗函数类型
-    ts.dvmode = false;							        // 默认禁用 "DV" 模式的收/发功能
 
     ts.txrx_switch_audio_muting_timing = 0;					// 按下 PTT 时用于静音发射音频的计时值,用于抑制 "咔嗒" 声或 "噗" 声
     ts.audio_dac_muting_timer = 0;					// 按下 PTT 时用于静音发射音频的计时器,用于抑制 "咔嗒" 声或 "噗" 声
@@ -425,12 +423,6 @@ int mchfMain(void)
 
     ts.rx_gain[RX_AUDIO_SPKR].value_old = 0;		// 强制更新音量控制
 
-#ifdef USE_FREEDV
-    FreeDV_Init();
-    // 现在我们尝试在最后一块动态
-    // 分配的内存之后放置一个标记
-    Canary_Create();
-#endif
 
     UiDriver_StartUpScreenFinish();
 

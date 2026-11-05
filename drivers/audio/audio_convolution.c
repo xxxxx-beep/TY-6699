@@ -626,14 +626,7 @@ void AudioDriver_RxProcessorConvolution(AudioSample_t * const src, AudioSample_t
 
         //  Demodulation, optimized using fast ARM math functions as much as possible
 
-        bool dvmode_signal = false;
 
-#ifdef USE_FREEDV
-        if (ts.dvmode == true && ts.digital_mode == DigitalMode_FreeDV)
-        {
-            dvmode_signal = AudioDriver_RxProcessorDigital(src, adb.a_buffer[1], blockSize);
-        }
-#endif
 
 	// Convolution Filtering DD4WH 2018_08_18
 
@@ -654,7 +647,6 @@ void AudioDriver_RxProcessorConvolution(AudioSample_t * const src, AudioSample_t
 	//		15. account for 128 output samples
 //
 
-        if (dvmode_signal == false)
         {
         	//
         	if(cbs.DF != 1)
@@ -686,8 +678,8 @@ void AudioDriver_RxProcessorConvolution(AudioSample_t * const src, AudioSample_t
                 	cob.i_buffer_convolution[Sample_fill_in_pt][trans_count_in] = adb.i_buffer[k];
                 	cob.q_buffer_convolution[Sample_fill_in_pt][trans_count_in] = adb.q_buffer[k];
 
-                    //mmb.nr_audio_buff[Sample_fill_in_pt].samples[trans_count_in].real=inout_buffer[k];
-                    //mmb.nr_audio_buff[Sample_fill_in_pt].samples[trans_count_in].imag=inout_buffer[k+1];
+                    //nr_audio_buffers[Sample_fill_in_pt].samples[trans_count_in].real=inout_buffer[k];
+                    //nr_audio_buffers[Sample_fill_in_pt].samples[trans_count_in].imag=inout_buffer[k+1];
                     //trans_count_in++;
                     trans_count_in++; // 累计采样数，直到达到 FFT 大小
                 }
@@ -697,8 +689,8 @@ void AudioDriver_RxProcessorConvolution(AudioSample_t * const src, AudioSample_t
                 {
                 	// I do not understand the next line? Where is that saved?
                 	// makes no sense to me to call a function with a return value, where the return value is not used
-                    //Sample_in_buffer_add(&mmb.nr_audio_buff[Sample_fill_in_pt]); // save pointer to full buffer
-                    Sample_in_buffer_add(&mmb.nr_audio_buff[Sample_fill_in_pt]); // save pointer to full buffer
+                    //Sample_in_buffer_add(&nr_audio_buffers[Sample_fill_in_pt]); // save pointer to full buffer
+                    Sample_in_buffer_add(&nr_audio_buffers[Sample_fill_in_pt]); // save pointer to full buffer
                     trans_count_in=0;                              // set counter to 0
                     Sample_fill_in_pt++;                               // increase pointer index
                     Sample_fill_in_pt %= SAMPLE_BUFFER_NUM;            // make sure, that index stays in range
@@ -991,7 +983,7 @@ void AudioDriver_RxProcessorConvolution(AudioSample_t * const src, AudioSample_t
 #endif
 
 #endif // of temporary #if 0
-        } // end of if (dvmode_signal == false)
+        }
 
     } // end of     if (ads.af_disabled == 0 )
 

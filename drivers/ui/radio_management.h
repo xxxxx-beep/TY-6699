@@ -324,9 +324,6 @@ typedef enum {
 typedef enum
 {
     DigitalMode_None = 0,
-#ifdef USE_FREEDV
-    DigitalMode_FreeDV,
-#endif
     DigitalMode_RTTY,
     DigitalMode_BPSK,
     DigitalMode_Num_Modes
