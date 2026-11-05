@@ -324,6 +324,10 @@ typedef enum {
 typedef enum
 {
     DigitalMode_None = 0,
+    /* 占位:这个编号曾经是 FreeDV。保留空位是为了让已保存的配置和
+     * CAT 命令里的数字模式编号保持不变(RTTY 仍是 2、BPSK 仍是 3)。
+     * 该项在 digimodes[] 里 enabled=false,界面上不会被选中。 */
+    DigitalMode_Reserved_FreeDV,
     DigitalMode_RTTY,
     DigitalMode_BPSK,
     DigitalMode_Num_Modes

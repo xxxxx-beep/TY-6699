@@ -316,6 +316,7 @@ const pa_info_t mchf_pa =
 const digital_mode_desc_t digimodes[DigitalMode_Num_Modes] =
 {
     { "DIGITAL" , true },
+    { ""        , false },   /* 保留:原 FreeDV 的编号,界面上不可选 */
     { "RTTY"    , true },
     { "BPSK"    , true },
 };
