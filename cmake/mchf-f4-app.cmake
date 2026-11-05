@@ -26,6 +26,13 @@ if(UHSDR_LVGL_P0)
     target_compile_definitions(fw-mchf PRIVATE UHSDR_LVGL_P0=1)
 endif()
 
+# P1 阶段专用开关:建 LVGL 显示、刷一张测试画面(彩条 + 耗时),约 2 秒后
+# 返回并继续原有启动流程。用于验证零拷贝 flush 链路的正确性与速度。
+option(UHSDR_LVGL_P1 "Enable the LVGL display port and boot test screen (P1)" OFF)
+if(UHSDR_LVGL_P1)
+    target_compile_definitions(fw-mchf PRIVATE UHSDR_LVGL_P1=1)
+endif()
+
 target_link_options(fw-mchf PRIVATE
     ${MCHF_F4_CPU_OPTIONS}
     -O2

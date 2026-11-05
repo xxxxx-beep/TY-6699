@@ -5,7 +5,7 @@
  * 本文件是本项目的 LVGL 配置,基于 third_party/lvgl/lv_conf_template.h
  * (v9.6.0)精简而来。与模板的差异只有下面这几类,改动时请保持同步:
  *
- *  1. 内存:LV_MEM_SIZE 65536 -> 20480(裸机没有堆,只用内置静态池)
+ *  1. 内存:LV_MEM_SIZE 65536 -> 16384(裸机没有堆,只用内置静态池)
  *  2. 绘制:LV_DRAW_SW_COMPLEX 关掉(不要阴影/渐变/复杂弧)
  *  3. 色深:除 RGB565 外的混合格式全部关掉(面板就是 RGB565)
  *  4. 字体:只启用 Montserrat 14/20
@@ -66,7 +66,7 @@
 
 #if LV_USE_STDLIB_MALLOC == LV_STDLIB_BUILTIN
 /** Size of the pool `lv_malloc()` allocates from. Needs to be at least 2kB (2048). */
-#define LV_MEM_SIZE 20480
+#define LV_MEM_SIZE 16384
 
 /** Place the pool at a fixed address instead of allocating it as a normal array.
  *  0: unused.

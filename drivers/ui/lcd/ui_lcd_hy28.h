@@ -186,6 +186,10 @@ void 	UiLcdHy28_BulkPixel_Put(uint16_t pixel);
 void    UiLcdHy28_BulkPixel_PutBuffer(uint16_t* pixel_buffer, uint32_t len);
 /** 刷新缓冲的批量像素数据。 */
 void    UiLcdHy28_BulkPixel_BufferFlush(void);
+/** 直接把一块 RGB565 缓冲交给 SPI DMA(不翻字节,供 LVGL 等已按面板字节序渲染的调用方使用)。 */
+void    UiLcdHy28_BulkWriteRaw(uint16_t* pixel, uint32_t len);
+/** 等待当前批量写(含 SPI DMA)结束,之后调用方才能复用那块缓冲。 */
+void    UiLcdHy28_BulkPixel_FinishWrite(void);
 
 /** 初始化 LCD 控制器。 */
 uint8_t 	UiLcdHy28_Init(void);

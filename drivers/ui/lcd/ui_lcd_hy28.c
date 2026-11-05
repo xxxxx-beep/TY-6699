@@ -1213,6 +1213,42 @@ static void UiLcdHy28_OpenBulkWrite(ushort x, ushort width, ushort y, ushort hei
     UiLcdHy28_WriteRAM_Prepare();
 }
 
+/**
+ * @brief 直接把一块 RGB565 缓冲交给 SPI DMA,不做字节翻转。
+ *
+ * 供 LVGL 这类渲染器使用:它们已经按面板需要的字节序渲染好了,
+ * 若走 UiLcdHy28_BulkWrite 会被那里的 __REV16 就地翻坏。
+ *
+ * 调用前需先用 UiLcdHy28_BulkPixel_OpenWrite() 设好窗口;
+ * 本函数不等待传输完成,需要等待时调用
+ * UiLcdHy28_BulkPixel_FinishWrite()。
+ */
+void UiLcdHy28_BulkWriteRaw(uint16_t *pixel, uint32_t len)
+{
+#ifdef USE_SPI_DMA
+    if (UiLcdHy28_SpiDisplayUsed())
+    {
+        UiLcdHy28_SpiDmaStart((uint8_t *)pixel, len * 2);
+        return;
+    }
+#endif
+    for (uint32_t i = 0; i < len; i++)
+    {
+        UiLcdHy28_WriteDataOnly(pixel[i]);
+    }
+}
+
+/**
+ * @brief 等待当前批量写(含 SPI DMA)真正结束。
+ *
+ * LVGL 的 flush 回调必须在放行绘制缓冲之前调用它,否则下一帧会覆盖
+ * 仍在被 DMA 读取的内存。
+ */
+void UiLcdHy28_BulkPixel_FinishWrite(void)
+{
+    UiLcdHy28_FinishWaitBulkWrite();
+}
+
 static void UiLcdHy28_CloseBulkWrite()
 {
 #ifdef USE_GFX_RA8875

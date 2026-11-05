@@ -7483,6 +7483,11 @@ static void UiDriver_FirmwareVersionUpdateConfig()
  */
 void UiDriver_StartUpScreenInit()
 {
+#ifdef UHSDR_LVGL_P1
+	// P1 验证:刷一张 LVGL 测试画面(彩条 + 耗时),约 2 秒后返回,
+	// 随后原有启动流程照常清屏并绘制,屏幕行为与未引入 LVGL 时一致。
+	UiLvgl_P1TestScreen();
+#endif
 #ifdef UHSDR_LVGL_P0
 	// P0 体积测量:只做 lv_init/lv_deinit,不绘制任何内容。
 	// 未定义该宏时为空函数,LVGL 不会被链接进来。
