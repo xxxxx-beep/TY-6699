@@ -161,28 +161,6 @@ static void Board_BandCntr_Init(void)
 }
 
 /**
- * @brief 初始化触摸屏 GPIO 引脚
- */
-static void Board_Touchscreen_Init()
-{
-    GPIO_InitTypeDef GPIO_InitStructure;
-
-    GPIO_InitStructure.Mode 	= GPIO_MODE_INPUT;
-    GPIO_InitStructure.Pull 	= GPIO_PULLUP;
-    GPIO_InitStructure.Speed 	= GPIO_SPEED_FREQ_VERY_HIGH;
-
-    GPIO_InitStructure.Pin = TP_IRQ;
-    HAL_GPIO_Init(TP_IRQ_PIO, &GPIO_InitStructure);
-
-    GPIO_InitStructure.Mode 	= GPIO_MODE_OUTPUT_PP;
-
-    GPIO_InitStructure.Pin = TP_CS;
-    HAL_GPIO_Init(TP_CS_PIO, &GPIO_InitStructure);
-
-    GPIO_SetBits(TP_CS_PIO, TP_CS);
-}
-
-/**
  * @brief 最小化板级初始化
  *
  * 使系统进入显示屏和触摸屏（以及其他一些功能）可用的状态，
@@ -207,10 +185,6 @@ void Board_InitMinimal()
   // 从这里开始
     // 滤波器控制线
     Board_BandCntr_Init();
-
-    // 触摸屏 SPI 控制信号初始化
-    // TODO: 移至 CubeMX 配置
-    Board_Touchscreen_Init();
 
     // 初始化本振
     Osc_Init();

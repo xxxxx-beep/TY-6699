@@ -344,7 +344,6 @@ void UiAction_ChangeSpectrumZoomLevelUp(void);
 /**
  * @brief 检查频谱区域的触摸操作
  */
-void UiAction_CheckSpectrumTouchActions(void);
 /**
  * @brief 将频率调整到下一个整 kHz
  */
@@ -392,7 +391,6 @@ void UiAction_ChangeVhfUhfModPresence(void);
 /**
  * @brief 通过触摸修改频率
  */
-void UiAction_ChangeFrequencyByTouch(void);
 /**
  * @brief 重启 I2S 编解码器
  */

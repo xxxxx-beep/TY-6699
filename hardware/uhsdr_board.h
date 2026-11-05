@@ -22,7 +22,6 @@
 #include "osc_interface.h"
 #include "ui_lcd_layouts.h"
 #include "ui_lcd_hy28.h"
-#include "ui_vkeybrd.h"
 #include "audio_driver.h"
 
 struct mchf_waterfall
@@ -503,8 +502,9 @@ typedef struct TransceiverState
 #define FLAGS1_CAT_IN_SANDBOX			0x800   // 0 = CAT works on band storage, 1 = CAT works in sandbox
 #define FLAGS1_SCOPE_LIGHT_ENABLE		0x1000  // 0 = Spectrum normal, 1 = Spectrum light
 #define FLAGS1_TX_OUTSIDE_BANDS			0x2000  // 1 = TX outside bands enabled
-#define FLAGS1_REVERSE_X_TOUCHSCREEN	0x4000  // 1 = X direcction of touchscreen is mirrored
-#define FLAGS1_REVERSE_Y_TOUCHSCREEN	0x8000  // 1 = Y direcction of touchscreen is mirrored
+// 触摸屏已移除：0x4000/0x8000 保留为历史位，不再使用
+// #define FLAGS1_REVERSE_X_TOUCHSCREEN	0x4000
+// #define FLAGS1_REVERSE_Y_TOUCHSCREEN	0x8000
 
     uint16_t    expflags1;              // Used to hold flags for options in Debug/Expert menu, stored in EEPROM location "EEPROM_EXPFLAGS1"
 #define EXPFLAGS1_SMOOTH_DYNAMIC_TUNE   0x01    // 1 = Smooth dynamic tune is ON
@@ -529,12 +529,9 @@ typedef struct TransceiverState
     // the default screen needs no reversed touch
     // RS-918: 默认启用 SAM 模式与带外发射
 #define FLAGS1_CONFIG_DEFAULT (FLAGS1_WFALL_ENABLED|FLAGS1_SCOPE_ENABLED|FLAGS1_SAM_ENABLE|FLAGS1_TX_OUTSIDE_BANDS)
-#define TOUCHSCREEN_DF_MIRROR	TOUCHSCREEN_NO_MIRROR_NOFLIP
 #endif
 #ifdef UI_BRD_OVI40
-    // the default screen needs reversed x axis touch
-#define FLAGS1_CONFIG_DEFAULT (FLAGS1_REVERSE_X_TOUCHSCREEN)
-#define TOUCHSCREEN_DF_MIRROR	TOUCHSCREEN_X_MIRROR_NOFLIP
+#define FLAGS1_CONFIG_DEFAULT (FLAGS1_WFALL_ENABLED|FLAGS1_SCOPE_ENABLED)
 #endif
 
 
@@ -544,7 +541,8 @@ typedef struct TransceiverState
 #define FLAGS2_KEY_BEEP_ENABLE 			0x04    // 1 if key/button beep is enabled
 #define FLAGS2_LOW_BAND_BIAS_REDUCE 	0x08    // 1 if bias values for lower bands  below 8Mhz have lower influence factor
 #define FLAGS2_FREQ_MEM_LIMIT_RELAX 	0x10    // 1 if memory-save versus frequency restrictions are to be relaxed
-#define FLAGS2_TOUCHSCREEN_FLIP_XY	 	0x20    // 1 if touchscreen x and y are flipped
+// 触摸屏已移除：0x20 保留为历史位，不再使用
+// #define FLAGS2_TOUCHSCREEN_FLIP_XY	 	0x20
 #define FLAGS2_HIGH_BAND_BIAS_REDUCE    0x40    // 1 if bias values for higher bands  above 8Mhz have lower influence factor
 #define FLAGS2_UI_INVERSE_SCROLLING		0x80    // 1 if inverted Enc2/Enc3 UI actions, clockwise goes previous UiMenu_RenderChangeItem, folds up menu groups
     // RS-918: 默认启用 FM 模式、放宽存频/发射的带外限制
@@ -564,8 +562,6 @@ typedef struct TransceiverState
     bool	lcd_blanking_flag;			// if TRUE, the LCD is blanked completely (e.g. backlight is off)
     bool	xvtr_adjust_flag;			// set TRUE if transverter offset adjustment is in process
     bool	SpectrumResize_flag;		// set TRUE if waterfall/spectrum resize request from touchscreen action
-    bool	VirtualKeysShown_flag;		// set TRUE if virtual keypad displayed instead of spectrum/waterfall
-    const VKeypad* VirtualKeyPad;				// pointer to virtual keyboard definition (if VirtualKeysShown_flag is set)
     uint32_t SpectrumResize_timer;		//
 #define VFO_MEM_MODE_SPLIT 0x80
 #define VFO_MEM_MODE_VFO_B 0x40
@@ -606,8 +602,6 @@ typedef struct TransceiverState
 #define CONFIGSTORE_IN_USE_FLASH       0xFF
 
     uint8_t	configstore_in_use;	    // use to determine non-volatile memory configuration
-
-    mchf_touchscreen_t *tp;
 
     bool	show_debug_info;	// show coordinates on LCD
     uint8_t	tune_power_level;		// TX power in antenna tuning function

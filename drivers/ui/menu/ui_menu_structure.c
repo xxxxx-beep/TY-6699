@@ -52,7 +52,6 @@ const MenuDescriptor topGroup[] =
     { MENU_TOP, MENU_GROUP, MENU_CW, NULL, "CW Mode Settings", UiMenuDesc("Everything related to CW Mode operation (except CW PA Bias)") },
     { MENU_TOP, MENU_GROUP, MENU_FILTER, NULL, "Filter Selection", UiMenuDesc("Select the filters for filter button by mode. Each mode can have up to 4 filters for quick selection via short press Filter button G4.") },
     { MENU_TOP, MENU_GROUP, MENU_POW, NULL, "PA Configuration", UiMenuDesc("Menu for power amplifier parameter and tune function adjustments") },
-    { MENU_TOP, MENU_GROUP, MENU_MEN2TOUCH, NULL, "Touchscreen via Menu", UiMenuDesc("All functions which are available by touchscreen here are available as menu selectables") },
     { MENU_TOP, MENU_GROUP, MENU_SYSINFO, NULL, "System Info", UiMenuDesc("Lists various system info values") },
     { MENU_TOP, MENU_GROUP, MENU_DEBUG, NULL, "Debug/Exper. Settings", UiMenuDesc("As the name says, contains debug or expert settings usually not relevant for operating the mcHF") },
     { MENU_TOP, MENU_GROUP, MENU_HALL_OF_FAME, NULL, "Hall of Fame", UiMenuDesc("Thanks to all who contributed to the project") },
@@ -378,16 +377,7 @@ const MenuDescriptor powGroup[] =
     { MENU_POW, MENU_STOP, 0, NULL, NULL, UiMenuDesc("") }
 };
 
-const MenuDescriptor men2touchGroup[] =
-{
-    { MENU_MEN2TOUCH, MENU_ITEM, MENU_DYNAMICTUNE, NULL, "Dynamic Tune", UiMenuDesc("Toggles dynamic tune mode") },
-    { MENU_MEN2TOUCH, MENU_ITEM, MENU_MIC_LINE_MODE, NULL, "Mic/Line Select", UiMenuDesc("Select the required signal input for transmit (except in CW). Also changeable via long press on M3") },
-    { MENU_MEN2TOUCH, MENU_ITEM, MENU_SPECTRUM_MODE, NULL, "Spectrum Type", UiMenuDesc("Select if you want a scope-like or a waterfall-like (actually a fountain) display") },
-    { MENU_MEN2TOUCH, MENU_ITEM, MENU_SPECTRUM_MAGNIFY, NULL, "Spectrum Magnify", UiMenuDesc("Select level of magnification (1x, 2x, 4x, 8x, 16x, 32x) of spectrum and waterfall display. Also changeable via touch screen. Refresh rate is much slower with high magnification settings. The dBm display has its maximum accuracy in magnify 1x setting.") },
-    { MENU_MEN2TOUCH, MENU_ITEM, MENU_RESTART_CODEC, NULL, "Restart Codec", UiMenuDesc("Sometimes there is a problem with the I2S IQ signal stream from the Codec, resulting in mirrored signal reception. Restarting the CODEC Stream will cure that problem. Try more than once, if first call did not help.") },
-    { MENU_MEN2TOUCH, MENU_ITEM, MENU_DIGITAL_MODE_SELECT, NULL, "Digital Mode", UiMenuDesc("Select the active digital mode (FreeDV,RTTY, ...).") },
-    { MENU_MEN2TOUCH, MENU_STOP, 0, NULL, NULL, UiMenuDesc("") }
-};
+// 触摸屏已移除：原「Touchscreen via Menu」组一并删除
 
 const MenuDescriptor infoGroup[] =
 {
@@ -508,7 +498,6 @@ MenuGroupState displayGroupState;
 MenuGroupState cwGroupState;
 MenuGroupState filterGroupState;
 MenuGroupState powGroupState;
-MenuGroupState men2touchState;
 MenuGroupState infoGroupState;
 MenuGroupState debugGroupState;
 MenuGroupState hall_of_fameGroupState;
@@ -523,7 +512,6 @@ const MenuGroupDescriptor groups[] =
     { cwGroup, &cwGroupState, topGroup },  // 第 4 组
     { filterGroup, &filterGroupState, topGroup },  // 第 5 组
     { powGroup, &powGroupState, topGroup },  // 第 6 组
-    { men2touchGroup, &men2touchState, topGroup },  // 第 7 组
     { infoGroup, &infoGroupState, topGroup },  // 第 8 组
     { debugGroup, &debugGroupState, topGroup },  // 第 9 组
     { hall_of_fameGroup, &hall_of_fameGroupState, topGroup },  // 第 10 组

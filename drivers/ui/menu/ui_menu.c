@@ -550,7 +550,7 @@ const char* UiMenu_GetSystemInfo(uint32_t* m_clr_ptr, int info_item)
     }
     break;
     case INFO_TP:
-        outs = (ts.tp->present == 0)?"n/a":"XPT2046";
+        outs = "removed";
         break;
     case INFO_RFBOARD:
         switch(ts.rf_board)

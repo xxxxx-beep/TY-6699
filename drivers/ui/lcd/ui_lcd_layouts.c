@@ -84,39 +84,6 @@
 #define R320240_DIGMODE_IND_W					58
 
 //------------------------------------------------------------------------------------------------------------------------------------------
-//320x240 触摸屏定义
-static const touchaction_descr_t R320240_touchactions_normal[] =
-{
-		{ {R320240_SM_IND_X,R320240_SM_IND_Y,R320240_SM_IND_W,R320240_SM_IND_H},UiAction_ChangeLowerMeterUp,NULL },  // 下部仪表：切换仪表
-		{ {64,128,60,16}, UiAction_ToggleWaterfallScopeDisplay,UiAction_ChangeSpectrumSize }, // 频谱条左侧：切换瀑布图/示波器
-		{ {180,128,40,16}, UiAction_ChangeSpectrumZoomLevelDown,UiAction_CheckSpectrumTouchActions }, // 频谱条中部：降低缩放级别
-		{ {280,128,40,16}, UiAction_ChangeSpectrumZoomLevelUp,UiAction_CheckSpectrumTouchActions }, // 频谱条右侧：提高缩放级别
-		{ {R320240_TUNE_FREQ_X+16*7,R320240_TUNE_FREQ_Y,16*3,24},UiAction_ChangeFrequencyToNextKhz,NULL }, // 调谐按钮：将后三位设为零
-		{ {R320240_TUNE_FREQ_X,R320240_TUNE_FREQ_Y,16*7,24}, UiVk_BndSelVirtualKeys,       NULL }, // 频率显示，前几位：选择频段
-		{ {R320240_DEMOD_MODE_X,R320240_DEMOD_MODE_Y,R320240_DEMOD_MODE_MASK_W,R320240_DEMOD_MODE_MASK_H}, UiAction_ChangeDemodMode,NULL }, // 解调模式框：切换模式
-		{ {R320240_PW_IND_X,R320240_PW_IND_Y,64,16},UiAction_ChangePowerLevel,NULL }, // 功率框：显示发射功率
-		{ {R320240_ENCODER_IND_X+ENC_COL_W*2,R320240_ENCODER_IND_Y+ENC_ROW_H,ENC_COL_W,ENC_ROW_H}, UiAction_ChangeAudioSource,NULL }, // 音频输入框：显示切换音源
-		{ {R320240_BAND_MODE_X,R320240_BAND_MODE_Y,R320240_BAND_MODE_MASK_W/2,R320240_BAND_MODE_MASK_H}, UiAction_ChangeBandDownOrUp,NULL }, // 频段显示左侧：向下切换频段
-		{ {R320240_BAND_MODE_X+R320240_BAND_MODE_MASK_W*3/4,R320240_BAND_MODE_Y,R320240_BAND_MODE_MASK_W/2,R320240_BAND_MODE_MASK_H}, UiAction_ChangeBandUpOrDown,NULL }, // 频段显示右侧：向上切换频段
-		{ {R320240_LEFTBOXES_IND_X,R320240_LEFTBOXES_IND_Y,R320240_LEFTBOX_WIDTH,R320240_LEFTBOX_ROW_H}, UiVk_DSPVirtualKeys, Codec_RestartI2S }, // DSP 框：重启 I2S
-		{ {60,128,256,90}, UiAction_ChangeFrequencyByTouch, UiAction_CheckSpectrumTouchActions }, // 示波器绘图区：触摸调谐
-		{ {R320240_DIGMODE_IND_X,R320240_DIGMODE_IND_Y,R320240_DIGMODE_IND_W,16}, UiAction_ChangeDigitalMode,NULL }, // 数字模式框：切换数字模式
-		{ {R320240_TUNE_STEP_X,R320240_TUNE_STEP_Y,R320240_TUNE_STEP_MASK_W,R320240_TUNE_STEP_MASK_H}, UiAction_ChangeDynamicTuning,NULL }, // 步进框：切换动态调谐
-};
-
-//这是菜单模式的映射，目前仅用于调试/实验
-static const touchaction_descr_t R320240_touchactions_menu[] =
-{
-		{ { R320240_SM_IND_X+R320240_SM_IND_W-16,R320240_SM_IND_Y,16,16 }, UiAction_ChangeDebugInfoDisplay, NULL}, // S 表：切换显示触摸点坐标
-};
-
-static const touchaction_list_descr_t R320240__touch_regions[] =
-{
-		//注意：大小计算仅适用于真正的数组，不适用于指针！
-		{ R320240_touchactions_normal, sizeof(R320240_touchactions_normal)/sizeof(*R320240_touchactions_normal) },
-		{ R320240_touchactions_menu, sizeof(R320240_touchactions_menu)/sizeof(*R320240_touchactions_menu) },
-};
-//------------------------------------------------------------------------------------------------------------------------------------------
 const LcdLayout LcdLayouts[LcdLayoutsCount]=
 {
 		//-----------------------------------------------------------------
@@ -238,9 +205,7 @@ const LcdLayout LcdLayouts[LcdLayoutsCount]=
 				.MENU_IND = { 60, 128},
 				.MENU_CHANGE_X=244,
 				.MENU_CURSOR_X=311,
-				.MENU_TEXT_SIZE_MAX=34,
-
-				.touchaction_list=R320240__touch_regions
+				.MENU_TEXT_SIZE_MAX=34
 		},
 
 

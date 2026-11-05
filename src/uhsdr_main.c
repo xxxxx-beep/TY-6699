@@ -284,7 +284,6 @@ void TransceiverStateInit(void)
     ts.ser_eeprom_type = 0;						// 串行 EEPROM 不存在
     ts.configstore_in_use = CONFIGSTORE_IN_USE_FLASH;					// 串行 EEPROM 未使用
 
-    ts.tp = &mchf_touchscreen;
     ts.display = &mchf_display;
 
     ts.show_debug_info = false;					// 不在 LCD 上显示坐标
@@ -385,12 +384,6 @@ int mchfMain(void)
     Board_InitFull();
 
     ConfigStorage_Init();
-
-    // 初始化 mchf_touchscreen 以检测其是否存在
-    // 这里我们不关心屏幕是否反转,
-    // 所以简单地把 reverse 设为 false
-    UiLcdHy28_TouchscreenInit(0);
-
 
     Main_DetectSpecialBootloader();
 

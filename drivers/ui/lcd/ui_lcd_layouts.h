@@ -47,18 +47,6 @@ typedef struct {
     uint16_t h;
 } UiArea_t;
 
-typedef struct
-{
-	UiArea_t region;
-	void (*function_short_press)(void);
-	void (*function_long_press)(void);
-} touchaction_descr_t;
-
-typedef struct
-{
-	const touchaction_descr_t* actions;
-	int32_t size;
-} touchaction_list_descr_t;
 
 typedef struct
 {
@@ -159,7 +147,6 @@ typedef struct {
 	uint16_t MENU_CURSOR_X;     // 指示所选项目的光标位置
 	uint8_t MENU_TEXT_SIZE_MAX;	// 单行最大长度
 
-	const touchaction_list_descr_t* touchaction_list;
 } LcdLayout;
 
 enum MODE_{

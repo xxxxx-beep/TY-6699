@@ -132,7 +132,6 @@ static void 	UiDriver_HandleLoTemperature();
 
 
 static bool	    UiDriver_LoadSavedConfigurationAtStartup();
-static bool	    UiDriver_TouchscreenCalibration();
 
 static void     UiDriver_PowerDownCleanup(bool saveConfiguration);
 
@@ -481,19 +480,6 @@ static void UiDriver_E4RenderStepMarker(void); ///< 渲染调谐步进标记
 /** @} */ // end of E4_Core group
 #endif
 
-/**
- * @brief 检查触摸点是否位于有效操作区域内
- * @param tr_p 指向待检查区域的指针
- * @return 触摸点在区域内返回 true
- */
-bool UiDriver_CheckTouchRegion(const UiArea_t* tr_p)
-{
-	return ((ts.tp->hr_x <= (tr_p->x+tr_p->w)) &&
-				(ts.tp->hr_x >= (tr_p->x)) &&
-				(ts.tp->hr_y <= (tr_p->y+tr_p->h))) &&
-				(ts.tp->hr_y >= (tr_p->y));
-
-}
 
 
 /**
@@ -614,14 +600,6 @@ void decr_wrap_uint16(volatile uint16_t* ptr, uint16_t min, uint16_t max )
 	*ptr = (change_and_wrap_uint(*ptr,-1,min,max))&0xff;
 }
 
-/**
- * @brief 判断触摸屏是否被按下
- * @return 触摸屏数据有效(被按下)返回 true
- */
-bool is_touchscreen_pressed()
-{
-	return (ts.tp->state == TP_DATASETS_VALID);	// 触摸屏数据有效
-}
 
 /**
  * @brief 判断当前是否使用 VFO B
@@ -724,42 +702,6 @@ typedef struct
 } keyaction_list_descr_t;
 
 
-/**
- * @brief 在区域列表及其关联函数中查找匹配的区域并执行相应动作
- * @param tld 指向触摸动作列表描述的指针
- * @param is_long_press 为 true 时执行长按关联函数
- * @return 找到与触摸坐标匹配的区域时返回 true
- */
-bool UiDriver_ProcessTouchActions(const touchaction_list_descr_t* tld, bool is_long_press)
-{
-	bool retval = false;
-	if (tld != NULL)
-	{
-		for (uint32_t idx = 0; idx < tld->size; idx++)
-		{
-			if (UiDriver_CheckTouchRegion(&tld->actions[idx].region))
-			{
-			    if (is_long_press)
-			    {
-			        if (tld->actions[idx].function_long_press != NULL)
-			        {
-			            (*tld->actions[idx].function_long_press)();
-			        }
-			    }
-			    else
-			    {
-			        if (tld->actions[idx].function_short_press != NULL)
-			        {
-			            (*tld->actions[idx].function_short_press)();
-			        }
-			    }
-			    retval = true;
-			    break;
-			}
-		}
-	}
-	return retval;
-}
 
 /**
  * @brief 在键码列表及其关联函数中查找匹配的键码并执行相应动作
@@ -1281,26 +1223,8 @@ static void UiDriver_PublicsInit()
  */
 static void UiDriver_DspModeMaskInit()
 {
-    if(mchf_touchscreen.present)
-    {
-        //防止 DSP 功能掩码出现无效值
-        if (ts.dsp.mode_mask == 0 || ts.dsp.mode_mask == 1)
-        {
-            // 空掩码无效,将其设置为启用所有条目
-            ts.dsp.mode_mask = DSP_SWITCH_MODEMASK_ENABLE_DEFAULT;
-        }
-        else
-        {
-            // 仅确保 DSP OFF 始终位于列表中
-            ts.dsp.mode_mask|=DSP_SWITCH_MODEMASK_ENABLE_DSPOFF;
-        }
-
-        ts.dsp.mode_mask&=DSP_SWITCH_MODEMASK_ENABLE_MASK;
-    }
-    else
-    {
-        ts.dsp.mode_mask=DSP_SWITCH_MODEMASK_ENABLE_DEFAULT;        //未检测到触摸屏控制器时禁用掩码
-    }
+    // 触摸屏已移除：DSP 功能掩码恒为默认值
+    ts.dsp.mode_mask=DSP_SWITCH_MODEMASK_ENABLE_DEFAULT;
 }
 
 
@@ -1323,23 +1247,9 @@ void UiDriver_Init()
 	Keypad_Scan();
 
 	// 从 EEPROM 加载存储的数据,或校准触摸屏
-	bool run_keytest = (UiDriver_LoadSavedConfigurationAtStartup() == false && UiDriver_TouchscreenCalibration() == false);
+	bool run_keytest = UiDriver_LoadSavedConfigurationAtStartup();
 
 
-	if(mchf_touchscreen.present)
-	{
-		//触摸屏校准测试。
-		//除了将校准值与 EEPROM 的空状态(0xff)进行比较外,我们无法用其他方法区分触摸屏未校准的情况。
-	    //如果有人有更好的方法,无需深入校准矩阵计算来描述系数允许范围就好了。2018 年 2 月,SP9BSL。
-		bool IS_TSCalibrated=0;
-		for(int16_t m=0; m<6; m++)
-		{
-			IS_TSCalibrated|=ts.tp->cal[m]!=0xffffffff;
-		}
-
-		UiDriver_StartupScreen_LogIfProblem(IS_TSCalibrated == 0,
-				"WARNING:  TOUCHSCREEN NOT CALIBRATED!!!\nRun calibration first!");
-	}
 	if (ts.special_functions_enabled != 1)
 	{
 	  UiDriver_StartupScreen_LogIfProblem(AudioDriver_GetTranslateFreq() == 0,
@@ -1347,26 +1257,7 @@ void UiDriver_Init()
 	}
 
 	// 现在执行所有需要在进入测试屏模式"之前"完成的初始化
-	uint8_t mirtemp;
-	if(ts.flags1 & FLAGS1_REVERSE_X_TOUCHSCREEN)
-	{
-		mirtemp = 1;
-	}
-	else
-	{
-		mirtemp = 0;
-	}
-	if(ts.flags1 & FLAGS1_REVERSE_Y_TOUCHSCREEN)
-	{
-		mirtemp += 2;
-	}
-
-	UiLcdHy28_TouchscreenInit(mirtemp);
-
-	if (run_keytest)
-	{
-		UiDriver_KeyTestScreen();
-	}
+	(void)run_keytest;
 
 
 	osc->setPPM((float)ts.freq_cal/10.0);
@@ -1941,7 +1832,6 @@ void UiDriver_UpdateDisplayAfterParamChange()
 		UiMenu_RenderMenu(MENU_RENDER_ONLY);    // 是,切换模式时更新显示
 	}
 
-	UiVk_Redraw();			//调用虚拟键盘(用于刷新)
 }
 //
 //
@@ -3497,7 +3387,6 @@ static bool UiDriver_IsButtonPressed(ulong button_num)
 {
 	// FIXME: 这段代码很脆弱,因为它依赖于在短时间(ms 级)内被多次调用。
 	// 由于会定期查询按键矩阵,这种方式是可行的。
-	UiLcdHy28_TouchscreenDetectPress();
 	return Keypad_IsKeyPressed(button_num);
 }
 
@@ -4011,7 +3900,6 @@ static void UiDriver_ApplyBandSelection(uint16_t vfo_sel, uint8_t new_band_index
 		ts.band = RadioManagement_GetBandInfo(new_band_index);
 
 		UiDriver_UpdateDisplayAfterParamChange();    // 因为模式/滤波器可能已改变
-		UiVk_Redraw();		//调用虚拟键盘(用于刷新)
 }
 
 /**
@@ -6156,7 +6044,6 @@ static void UiDriver_DisplayDSPMode(bool encoder_active)
 	//uint32_t dsp_functions_active = ts.dsp.active & (DSP_NOTCH_ENABLE|DSP_NR_ENABLE|DSP_MNOTCH_ENABLE|DSP_MPEAK_ENABLE);
 	uint32_t dsp_functions_active =UiDriver_GetActiveDSPFunctions();
 
-    UiVk_Redraw(); // 虚拟键盘调用（用于刷新）
 
 	switch (dsp_functions_active)
 	{
@@ -7499,221 +7386,6 @@ static bool UiDriver_LoadSavedConfigurationAtStartup()
 //  Comments            : 。若同时按下多个按键，仅显示优先级最高的那个。优先级由高到低
 //  Comments            : 依次为：M2、G3、G2、BNDM、G4、M3、STEPM、STEPP、M1、M3、F1、F2、F4、BNDP、F5、G1 和 POWER。[KA7OEI 2015 年 10 月]
 //*----------------------------------------------------------------------------
-/**
- * @brief 函数：执行相关界面驱动操作
- */
-static void UiDriver_KeyTestScreen()
-{
-	ushort p_o_state = 0, rb_state = 0, new_state = 0;
-	uint32_t poweroffCount = 0, rebootCount = 0;
-
-	// int direction;
-
-	uint32_t keyScanState = 0;
-
-    Keypad_Scan(); // 读取按键并映射为逻辑按钮
-    // 并非所有按键都有对应按钮，有些按键可能映射到同一按钮
-
-	if (UiDriver_IsButtonPressed(TOUCHSCREEN_ACTIVE))
-	{
-	    UiLcdHy28_TouchscreenHasProcessableCoordinates();
-    // 触摸屏已按下：
-    // 稍等片刻，确认触摸是否仍处于按下状态
-    // 某些收发信机即使未按下也可能检测到触摸屏事件
-	    HAL_Delay(500);
-	}
-
-	Keypad_Scan();
-
-    keyScanState = Keypad_KeyStates(); // 记住被按下的按键
-	if(Keypad_IsAnyKeyPressed()) { // 至少有一个按钮被按下
-
-        char txt_buf[40];
-        const char* txt;
-        uint32_t encoderCount = 0;
-        const uint32_t clr_fg = White;
-        const uint32_t clr_bg = Blue;
-
-		UiLcdHy28_LcdClear(Blue);							// 清空屏幕
-        UiLcdHy28_PrintTextCentered(2,05,ts.Layout->Size.x-4,"INPUT TEST SCREEN",clr_fg,clr_bg,1);
-        UiLcdHy28_PrintTextCentered(0,70,ts.Layout->Size.x,"press & hold POWER button to poweroff\npress & hold BAND- button to reboot",White,Blue,0);
-		snprintf(txt_buf,40,"Keys Initial: %08lx",keyScanState);
-		UiLcdHy28_PrintTextCentered(0,30,ts.Layout->Size.x,txt_buf,White,Blue,0);
-
-		UiLcdHy28_PrintTextCentered(0,70,ts.Layout->Size.x,"press & hold POWER button to poweroff\npress & hold BAND- button to reboot",White,Blue,0);
-
-		for(;;) // 在测试期间停留在此循环
-		{
-			uint32_t idxFirstPressedButton = 99; // 加载标志值
-			uint32_t numOfPressedButtons = 0;
-			// 稍微降低循环速度，使等待计数器有时间递减。
-            HAL_Delay(10);
-
-	        Keypad_Scan();
-	        // 读取硬件按键并映射为逻辑按键
-	        // 并非所有按键都有对应按钮，有些按键可能映射到同一按钮
-
-
-	        uint32_t newKeyScanState = Keypad_KeyStates();   // 检查哪些硬件按键被按下
-
-	        if (newKeyScanState != keyScanState)
-	        {
-	            keyScanState = newKeyScanState;
-	            snprintf(txt_buf,40,"Keys Current: %08lx",keyScanState);
-	            UiLcdHy28_PrintTextCentered(0,45,ts.Layout->Size.x,txt_buf,White,Blue,0);
-	        }
-
-
-	        //  查明哪些（逻辑）按钮被按下，而非硬件按键
-			for(int buttonIdx = 0; buttonIdx < BUTTON_NUM ; buttonIdx++)
-			{
-				// 扫描所有按钮
-				if(UiDriver_IsButtonPressed(buttonIdx))
-				{
-					// 该按钮是否被按下？
-					numOfPressedButtons++;
-					if(idxFirstPressedButton == 99)						// 这是第一个被按下的按钮吗？
-					{
-						idxFirstPressedButton = buttonIdx;						// 保存按钮编号
-					}
-				}
-			}
-
-			if(idxFirstPressedButton == BUTTON_BNDM_PRESSED && new_state == 0)	// 若是用 BANDM 进入按键测试模式则延时
-			{
-				rebootCount = 0;
-				new_state = 1;
-			}
-
-
-			// 现在查明是否有编码器被转动（通过编码器值不为 0 来检测）
-			int32_t encoderDirection;
-
-			uint32_t encoderIdx;
-			for(encoderIdx = 0; encoderIdx < ENC_MAX; encoderIdx++)
-			{
-				encoderDirection = UiDriverEncoderRead(encoderIdx);
-				if(encoderDirection != 0)
-				{
-					encoderCount = 200;
-					break;
-				}
-			}
-
-			if(encoderIdx != ENC_MAX)
-			{
-				snprintf(txt_buf,40," Encoder %ld <%s>", encoderIdx+1, encoderDirection>0 ? "right":"left");		// 为编码器构造字符串
-				idxFirstPressedButton = BUTTON_NUM+encoderIdx;					// 将编码器排在按钮之后；
-			}
-
-			if (idxFirstPressedButton < BUTTON_NUM)
-			{
-				txt = Keypad_GetLabelOfButton( idxFirstPressedButton );
-			}
-			else
-			{
-				txt = NULL;
-			}
-			switch(idxFirstPressedButton)	 				// decode keyPin to text
-			{
-			case	BUTTON_PWR_PRESSED:
-				if(poweroffCount > 75)
-				{
-					txt = "powering off...";
-					p_o_state = 1;
-				}
-				poweroffCount++;
-				break;
-			case	BUTTON_BNDM_PRESSED:
-				if(rebootCount > 75)
-				{
-					txt = "rebooting...";
-					rb_state = 1;
-				}
-				rebootCount++;
-				break;
-			case	TOUCHSCREEN_ACTIVE:
-
-				if (UiLcdHy28_TouchscreenHasProcessableCoordinates())
-				{
-
-					snprintf(txt_buf,40,"x/y: %04d/%04d x/y raw: %04x/%04x",ts.tp->hr_x,ts.tp->hr_y,ts.tp->xraw,ts.tp->yraw);	// 显示触摸坐标
-					UiLcdHy28_PrintTextCentered(2,216,ts.Layout->Size.x-4,txt_buf,White,Blue,0);           // 在屏幕上标识按键
-					UiLcdHy28_DrawColorPoint(ts.tp->hr_x,ts.tp->hr_y,White);
-
-					txt = "Touch";
-				}
-				else
-				{
-					if (mchf_touchscreen.present)
-					{
-						txt = "Touch (no coord.)";
-					}
-					else
-					{
-						txt = "Touch (no cntrlr)";
-					}
-				}
-				break;
-			case	BUTTON_NUM+ENC1:							// 处理编码器事件
-			case	BUTTON_NUM+ENC2:
-			case	BUTTON_NUM+ENC3:
-            case    BUTTON_NUM+ENCFREQ:
-			    txt = txt_buf;
-			    break;
-			default:
-				if (txt == NULL)
-				{
-					if(encoderCount == 0)
-					{
-						txt = "<no key>";				// 无按键被按下
-					}
-					else
-					{
-						encoderCount--;
-					}
-					poweroffCount = 0;
-					rebootCount = 0;
-				}
-			}
-
-			if(txt != NULL)
-			{
-				UiLcdHy28_PrintTextCentered(0,120,ts.Layout->Size.x,txt,White,Blue,1);			// 在屏幕上标识按键
-			}
-
-			snprintf(txt_buf,40, "# of buttons pressed: %ld  ", numOfPressedButtons);
-			UiLcdHy28_PrintTextCentered(0,160,ts.Layout->Size.x,txt_buf,White,Blue,0);			// 在屏幕上显示按下的按键数量
-
-			if(ts.tp->present)			// 若存在触摸屏则显示其转换信息
-			{
-				txt = "Touch Coordinates:";
-			}
-			else
-			{
-				txt = "Touch Controller not present";
-			}
-
-			UiLcdHy28_PrintTextCentered(0,200,ts.Layout->Size.x,txt,White,Blue,0);
-
-			if(p_o_state == 1)
-			{
-                if(idxFirstPressedButton != BUTTON_PWR_PRESSED)
-                {
-                    Board_Powerdown();
-                }
-				// 永不可达
-			}
-			if(rb_state == 1)
-			{
-				if(idxFirstPressedButton != BUTTON_BNDM_PRESSED)
-				{
-					Board_Reboot();
-				}
-			}
-		}
-	}
-}
 // 十字尺寸定义，必须为奇数
 #define CrossSizeH 11
 #define CrossSizeV 11
@@ -7735,309 +7407,23 @@ static void DrawCross(int16_t* coord,uint16_t color)
 #define ARM_MATH_MATRIX_CHECK
 #define Touch_ShowTestscreen
 
-/**
- * @brief 计算触摸屏校准矩阵并保存校准参数。
- */
-static void UiDriver_TouchscreenCalibrationRun()
-{
-    UiLcdHy28_TouchscreenReadCoordinates();
-    ts.tp->state = TP_DATASETS_NONE;
-    uint16_t MAX_X=ts.Layout->Size.x; uint16_t MAX_Y=ts.Layout->Size.y;
 
-    int16_t cross[5][4] =
-    {
-            {      20,      20,0,0},
-            {MAX_X-20,      20,0,0},
-            {      20,MAX_Y-20,0,0},
-            {MAX_X-20,MAX_Y-20,0,0},
-            { MAX_X/2, MAX_Y/2,0,0},
-    };
-
-    // 获取点之前重置校准系数
-    for(int16_t m=0; m<6; m++)
-    {
-        ts.tp->cal[m]=0;
-    }
-
-    ts.tp->cal[0]=65536;
-    ts.tp->cal[4]=65536;
-
-    for (int16_t idx = 0; idx < 5; idx++)
-    {
-        UiDriver_DoCrossCheck(cross[idx]);
-    }
-
-    // 校准算法基于出版物《触摸屏系统中的校准》，Texas Instruments，
-    // Analog Applications Journal 2007 年第三季度。
-
-    /*// 测试向量
-    int16_t cross[0][4] = {     128,     384,1698,2258};
-    int16_t cross[1][4] = {      64,     192, 767,1149};
-    int16_t cross[2][4] = {     192,     192,2807,1327};
-    int16_t cross[3][4] = {     192,     576,2629,3367};
-    int16_t cross[4][4] = {      64,     576, 588,3189};*/
-
-    // 矩阵字段定义
-    float mA[3*5];
-    float mAT[3*5];
-    float mATAinv[3*3];
-    float mbuff[3*3];
-    float mcom[3*5];
-    float mX[5];
-    float mY[5];
-    float mABC[3];
-    float mDEF[3];
-
-    // 初始化矩阵数据
-    for (int m=0; m < 5; m++)
-    {
-        mA[3*m+0]=cross[m][2];
-        mA[3*m+1]=cross[m][3];
-        mA[3*m+2]=1.0;
-        mX[m]= cross[m][0];
-        mY[m]= cross[m][1];
-    }
-
-    // 创建矩阵实例
-    arm_matrix_instance_f32 m_A,m_AT,m_ATAinv,m_X,m_Y,m_ABC,m_DEF,m_buff,m_com;
-
-    // 初始化矩阵
-    arm_mat_init_f32(&m_A,5,3,mA);
-    arm_mat_init_f32(&m_AT,3,5,mAT);
-    arm_mat_init_f32(&m_ATAinv,3,3,mATAinv);
-    arm_mat_init_f32(&m_X,5,1,mX);
-    arm_mat_init_f32(&m_Y,5,1,mY);
-    arm_mat_init_f32(&m_ABC,3,1,mABC);
-    arm_mat_init_f32(&m_DEF,3,1,mDEF);
-    arm_mat_init_f32(&m_buff,3,3,mbuff);
-    arm_mat_init_f32(&m_com,3,5,mcom);
-
-    // 执行矩阵计算
-    arm_mat_trans_f32(&m_A,&m_AT);           // A^T，尺寸 5x3 -> 3x5
-    arm_mat_mult_f32(&m_AT,&m_A,&m_buff);        // A^T x A，尺寸 3x5 * 5x3 -> 3x3
-    arm_mat_inverse_f32(&m_buff,&m_ATAinv);  // (A^T x A)^-1，尺寸 3x3
-    arm_mat_mult_f32(&m_ATAinv,&m_AT,&m_com);// (A^T x A)^-1 x A^T，尺寸 3x3 * 3x5 -> 3x5
-
-    arm_mat_mult_f32(&m_com,&m_X,&m_ABC);   // 计算 X 数据的系数，尺寸 3x5 * 5x1 -> 3x1
-    arm_mat_mult_f32(&m_com,&m_Y,&m_DEF);   // 计算 Y 数据的系数，尺寸 3x5 * 5x1 -> 3x1
-
-    // 保存校准参数
-    for (int m=0; m < 3; m++)
-    {
-        ts.tp->cal[m]=mABC[m]*65536;
-        ts.tp->cal[m+3]=mDEF[m]*65536;
-    }
-}
-
-/**
- * @brief 执行触摸屏校准流程。
- *
- * @return 正常启动时返回 false；完成触摸屏校准时返回 true。
- */
-static bool UiDriver_TouchscreenCalibration()
-{
-	bool retval = false;
-	uint16_t MAX_X=ts.Layout->Size.x; uint16_t MAX_Y=ts.Layout->Size.y;
-
-    bool run_calibration = false;
-
-    const uint32_t clr_bg = Black;
-    const uint32_t clr_fg = White;
-
-    Keypad_Scan();
-
-    //if (UiDriver_IsButtonPressed(TOUCHSCREEN_ACTIVE) && UiDriver_IsButtonPressed(BUTTON_F5_PRESSED))
-    if (UiDriver_IsButtonPressed(TOUCHSCREEN_ACTIVE))
-    {
-        // 等待片刻以滤除不需要的尖峰
-        HAL_Delay(500);
-        Keypad_Scan();
-
-        if(UiDriver_IsButtonPressed(TOUCHSCREEN_ACTIVE))
-        {
-
-            UiLcdHy28_LcdClear(clr_bg);
-
-            if (ts.tp->present)
-            {
-                // 现在显示所有警告信息
-                UiLcdHy28_PrintTextCentered(2,05,MAX_X-4,"TOUCH CALIBRATION",clr_fg,clr_bg,1);
-                UiLcdHy28_PrintTextCentered(2, 70, MAX_X-4, "If you don't want to do this\n"
-                        "press POWER button to start normally.\n"
-                        " Settings will be saved at POWEROFF"
-                        ,clr_fg,clr_bg,0);
-
-                // 稍作延时
-                HAL_Delay(3000);
-
-                // 添加此步骤以强调提示
-                UiLcdHy28_PrintTextCentered(2, 195, MAX_X-4, "Press BAND+ and BAND-\n"
-                        "to start calibration",clr_fg,clr_bg,0);
-
-                UiDriver_WaitForBandMAndBandPorPWR();
-
-                if (UiDriver_IsButtonPressed(BUTTON_PWR_PRESSED))
-                {
-                    UiLcdHy28_LcdClear(Black);							// 清空屏幕
-                    UiLcdHy28_PrintTextCentered(2,108,MAX_X-4,"      ...performing normal start...",White,Black,0);
-                    HAL_Delay(3000);
-                }
-                else
-                {
-                    run_calibration = true;
-                }
-            }
-            else
-            {
-                UiLcdHy28_PrintTextCentered(2,05,MAX_X-4,"TOUCHSCREEN ERROR",clr_fg,clr_bg,1);
-                UiLcdHy28_PrintTextCentered(2, 70, MAX_X-4, "A touchscreen press was detected\n"
-                        "but no touchscreen controller found\n"
-                        "Calibration cannot be executed!"
-                        ,clr_fg,clr_bg,0);
-                // 稍作延时
-                HAL_Delay(3000);
-            }
-		}
-	}
-
-	if (run_calibration)
-	{
-	    UiLcdHy28_LcdClear(clr_bg);
-	    UiLcdHy28_PrintTextCentered(2,70, MAX_X-4,
-	            "On the next screen crosses will appear.\n"
-	            "Touch as exact as you can on the middle\n"
-	            "of each cross. After three valid\n"
-	            "samples position of cross changes.\n"
-	            "Repeat until the five test positions\n"
-	            "are finished.",clr_fg,clr_bg,0);
-
-	    UiLcdHy28_PrintTextCentered(2,195,MAX_X-4,"Touch at any position to start.",clr_fg,clr_bg,0);
-
- 	    UiDriver_WaitForButtonPressed(TOUCHSCREEN_ACTIVE);
-
-	    UiLcdHy28_LcdClear(clr_bg);
-	    UiLcdHy28_PrintTextCentered(2,100,MAX_X-4,"Wait one moment please...",Yellow,clr_bg,0);
-	    HAL_Delay(1000);
-
-	    UiDriver_TouchscreenCalibrationRun();
-
-	    UiLcdHy28_LcdClear(clr_bg);
-
-#ifdef Touch_ShowTestscreen
-	    UiLcdHy28_PrintTextCentered(2, 195, MAX_X-4, "Press BAND+ and BAND-\n"
-	            "to run drawing on screen\n"
-	            "or POWER to boot",clr_fg,clr_bg,0);
-
-	    UiDriver_WaitForBandMAndBandPorPWR();
-
-	    if (UiDriver_IsButtonPressed(BUTTON_PWR_PRESSED))
-	    {
-	        UiLcdHy28_LcdClear(Black);                          // 清空屏幕
-	        UiLcdHy28_PrintTextCentered(2,108,MAX_X-4,"      ...performing normal start...",White,Black,0);
-	    }
-	    else
-        {
-            UiLcdHy28_LcdClear(clr_bg);
-            UiLcdHy28_PrintTextCentered(2, MAX_Y/2-8, MAX_X-4, "Test screen.\n"
-                    "You can draw by pressing the screen.\n"
-                    "Press Power to boot",clr_fg,clr_bg,0);
-            while(1)
-            {
-                do
-                {
-                    HAL_Delay(10);
-                    Keypad_Scan();
-                } while (UiDriver_IsButtonPressed(TOUCHSCREEN_ACTIVE) == false && UiDriver_IsButtonPressed(BUTTON_PWR_PRESSED) == false);
-
-                if(UiDriver_IsButtonPressed(BUTTON_PWR_PRESSED) == true)
-                {
-                    UiLcdHy28_LcdClear(Black);                          // 清空屏幕
-                    UiLcdHy28_PrintTextCentered(2,108,MAX_X-4,"      ...performing normal start...",White,Black,0);
-                    break;
-                }
-
-                if (UiLcdHy28_TouchscreenHasProcessableCoordinates())
-                {
-                    //          *xt_corr += (ts.tp->hr_x - cross[0]);
-                    //          *yt_corr += (ts.tp->hr_y - cross[1]);
-                    UiLcdHy28_DrawColorPoint(ts.tp->hr_x,ts.tp->hr_y,White);
-                }
-
-            }
-        }
-#endif
-	    HAL_Delay(2000);
-	    retval = true;
-	    ts.menu_var_changed = true;
-	}
-	return retval;
-}
 
 #define CrossCheckCount 3
-/**
- * @brief 采集触摸屏校准十字位置的坐标样本。
- *
- * @param cross 十字位置及校准数据数组。
- */
-void UiDriver_DoCrossCheck(int16_t cross[])
-{
-	uint16_t MAX_X=ts.Layout->Size.x;
-	uint32_t clr_fg, clr_bg;
-	clr_bg = Black;
-	clr_fg = White;
-
-	UiLcdHy28_LcdClear(clr_bg);
-	DrawCross(cross,clr_fg);
-
-	char txt_buf[40];
-	uchar datavalid = 0, samples = 0;
-
-	int16_t* xt_corr=&cross[2];
-	int16_t* yt_corr=&cross[3];
-
-	*xt_corr=0;
-	*yt_corr=0;
-
-	do
-	{
-	    UiDriver_WaitForButtonPressed(TOUCHSCREEN_ACTIVE);
-
-		if (UiLcdHy28_TouchscreenHasProcessableCoordinates())
-		{
-			//if(abs(ts.tp->hr_x - cross[0]) < MaxTouchError && abs(ts.tp->hr_y - cross[1]) < MaxTouchError)
-			//{
-				datavalid++;
-				*xt_corr += ts.tp->hr_x;
-				*yt_corr += ts.tp->hr_y;
-				clr_fg = Green;
-				snprintf(txt_buf,40,"Try (%d) error: x = %+d / y = %+d",datavalid,ts.tp->hr_x-cross[0],ts.tp->hr_y-cross[1]);	// 显示偏差
-			/*}
-			else
-			{
-				clr_fg = Red;
-				snprintf(txt_buf,40,"Try (%d) BIG error: x = %+d / y = %+d",samples,ts.tp->hr_x-cross[0],ts.tp->hr_y-cross[1]);	// 显示偏差
-			}*/
-			samples++;
-			UiLcdHy28_PrintTextCentered(2,70,MAX_X-4,txt_buf,clr_fg,clr_bg,0);
-
-			snprintf(txt_buf,40,"RAW: x = %+d / y = %+d",ts.tp->xraw,ts.tp->yraw);	// 显示偏差
-			UiLcdHy28_PrintTextCentered(2,85,MAX_X-4,txt_buf,clr_fg,clr_bg,0);
-			ts.tp->state = TP_DATASETS_PROCESSED;
-		}
-	}
-	while(datavalid < CrossCheckCount);
-
-	UiLcdHy28_PrintTextCentered(2,100,MAX_X-4,"Wait one moment please...",Yellow,clr_bg,0);
-
-	*xt_corr/=CrossCheckCount; // 对数据取平均
-	*yt_corr/=CrossCheckCount;
-
-	HAL_Delay(2000);
-}
 
 
 static uint16_t startUpScreen_nextLineY;
 static bool startUpError = false;
+
+static void UiDriver_StartupEnsureSpace(uint16_t lines)
+{
+    if (ts.Layout->Size.y <= 170 && startUpScreen_nextLineY + lines * UiLcdHy28_TextHeight(0) > ts.Layout->Size.y)
+    {
+        HAL_Delay(3000);
+        UiLcdHy28_LcdClear(Black);
+        startUpScreen_nextLineY = 4;
+    }
+}
 
 /**
  * @brief 在启动画面上报告初始化问题。
@@ -8496,91 +7882,13 @@ static void UiAction_SaveConfigurationToMemory()
 	}
 }
 
-/**
- * @brief 函数：执行相关界面驱动操作
- */
-static void UiDriver_DrawGraticule_Rect(bool show)
-{
-	uint16_t pos_y=sd.Slayout->graticule.y;
-	if(show)
-	{
-
-		UiLcdHy28_PrintText(sd.Slayout->graticule.x+5,pos_y+4,"CHOOSE NEW POSITION",White,Black,4);
-		UiLcdHy28_PrintText(sd.Slayout->graticule.x+sd.Slayout->graticule.w-65,pos_y+4,"| OK |",Green,Black,4);
-		UiLcdHy28_PrintText(sd.Slayout->graticule.x+sd.Slayout->graticule.w-20,pos_y+4,"X",Orange,Black,4);
-		UiLcdHy28_DrawEmptyRect(sd.Slayout->graticule.x+1,pos_y+1,sd.Slayout->graticule.h-3,sd.Slayout->graticule.w-3,White);
-	}
-	else
-	{
-        // 清除刻度区域
-		UiLcdHy28_DrawFullRect(sd.Slayout->graticule.x+1,pos_y+1,sd.Slayout->graticule.h-2,sd.Slayout->graticule.w-2,Black);
-	}
-}
 
 /*
  * Special actions for long pressed spectrum/waterfall area
  */
-void UiAction_CheckSpectrumTouchActions()
-{
-	//UiArea_t* ScGRAT_area=UiSpectrum_GetSpectrumGraticule();	//fetch the current scope graticule area pointer
-
-	if(UiDriver_CheckTouchRegion(&sd.Slayout->graticule)			//check for spectrum/waterfall size ratio change
-			&&ts.txrx_mode == TRX_MODE_RX)
-	{
-		if(ts.SpectrumResize_flag==0)
-		{
-			UiSpectrum_Clear();
-			UiDriver_DrawGraticule_Rect(true);		//draw new graticule control
-			UiLcdHy28_DrawEmptyRect(sd.Slayout->full.x,sd.Slayout->full.y,sd.Slayout->full.h-1,sd.Slayout->full.w-1,White);
-			ts.SpectrumResize_flag=1;
-			return;
-		}
-	}
-}
 
 //SpectrumVirtualKeys_flag
 
-/**
- * @brief 函数：执行相关界面驱动操作
- */
-void UiAction_ChangeFrequencyByTouch()
-{
-	if (ts.frequency_lock == false)
-	{
-		int step = 500;				// 调整到 500Hz
-
-		if(sd.magnify == 3)
-		{
-			step = 100;					// 调整到 100Hz
-		}
-		if(sd.magnify == 4)
-		{
-			step = 10;					// 调整到 10Hz
-		}
-		if(sd.magnify == 5)
-		{
-			step = 1;					// 调整到 1Hz
-		}
-		if(ts.dmod_mode == DEMOD_AM || ts.dmod_mode == DEMOD_SAM)
-		{
-			step = 5000;				// 调整到 5KHz
-		}
-
-		//int16_t line =sd.marker_pos[0] + UiSpectrum_GetSpectrumStartX();
-		int16_t line =sd.marker_pos[0] + sd.Slayout->scope.x;
-
-		/*int16_t line =sd.rx_carrier_pos;
-		if(ts.dmod_mode == DEMOD_CW)
-		{
-			line=sd.marker_pos[0];
-		}*/
-
-		//uint32_t tunediff = ((IQ_SAMPLE_RATE/slayout.scope.w)/(1 << sd.magnify))*(ts.tp->hr_x-line);
-		int32_t tunediff = sd.hz_per_pixel*(ts.tp->hr_x-line);
-		df.tune_new = lround((float32_t)(df.tune_new + tunediff)/step) * step;
-		UiDriver_FrequencyUpdateLOandDisplay(true);
-	}
-}
 
 /**
  * @brief 函数：执行相关界面驱动操作
@@ -9203,124 +8511,10 @@ static void UiAction_StepPlusHold()
 	}
 }
 
-/**
- * @brief 函数：执行相关界面驱动操作
- */
-static bool UiDriver_Process_WFscope_RatioChange()
-{
-	bool TouchProcessed=false;
 
-	UiArea_t OKArea;
-	OKArea.x=sd.Slayout->graticule.x+sd.Slayout->graticule.w-65;
-	OKArea.y=sd.Slayout->graticule.y;
-	OKArea.h=sd.Slayout->graticule.h;
-	OKArea.w=25;
-	UiArea_t ExitArea;
-	ExitArea.x=sd.Slayout->graticule.x+sd.Slayout->graticule.w-30;
-	ExitArea.y=sd.Slayout->graticule.y;
-	ExitArea.h=sd.Slayout->graticule.h;
-	ExitArea.w=30;
-
-	if(UiDriver_CheckTouchRegion(&OKArea))
-	{
-		ts.SpectrumResize_flag=0;
-		ts.graticulePowerupYpos=sd.Slayout->graticule.y;		//store current graticule position for future eeprom save
-		UiDriver_DisplayFButton_F1MenuExit();		//redraw the menu button to indicate the changed item
-		ts.menu_var_changed=1;
-		ts.flags1 |= FLAGS1_SCOPE_ENABLED;
-		ts.flags1 |= FLAGS1_WFALL_ENABLED;
-		UiSpectrum_Init();
-		TouchProcessed=true;
-	}
-	else if(UiDriver_CheckTouchRegion(&ExitArea))
-	{
-		ts.SpectrumResize_flag=0;
-		UiSpectrum_Init();
-		TouchProcessed=true;
-	}
-	else if(UiDriver_CheckTouchRegion(&sd.Slayout->full))
-	{
-		UiDriver_DrawGraticule_Rect(false); 	 //clear graticule current area
-		sd.Slayout->graticule.y=UiSprectrum_CheckNewGraticulePos(ts.tp->hr_y);
-		UiDriver_DrawGraticule_Rect(true);		//draw new graticule control
-		TouchProcessed=true;
-	}
-
-	return TouchProcessed;
-}
-#define TOUCH_SHOW_REGIONS_AND_POINTS	//this definition enables the drawing of boxes of regions and put the pixel in touch point
-
-/**
- * @brief 函数：执行相关界面驱动操作
- */
-static void UiDriver_HandleTouchScreen(bool is_long_press)
-{
-	if(is_touchscreen_pressed())
-	{
-		uint32_t touchaction_idx = ts.menu_mode == true?1:0;
-
-		if (ts.show_debug_info)					// 为编码目的显示坐标
-		{
-			char text[14];
-			snprintf(text,14,"%04d%s%04d%s",ts.tp->hr_x," : ",ts.tp->hr_y,"  ");
-
-    #ifdef TOUCH_SHOW_REGIONS_AND_POINTS
-			UiLcdHy28_DrawColorPoint(ts.tp->hr_x,ts.tp->hr_y,White);
-
-			uint16_t x,y,w,h;
-			for(int n=0;n<ts.Layout->touchaction_list[touchaction_idx].size;n++)
-			{
-				x=ts.Layout->touchaction_list[touchaction_idx].actions[n].region.x;
-				y=ts.Layout->touchaction_list[touchaction_idx].actions[n].region.y;
-				w=ts.Layout->touchaction_list[touchaction_idx].actions[n].region.w;
-				h=ts.Layout->touchaction_list[touchaction_idx].actions[n].region.h;
-				UiLcdHy28_DrawEmptyRect(x,y,h,w,Red);
-			}
-    #endif
-
-
-			UiLcdHy28_PrintText(0,ts.Layout->LOADANDDEBUG_Y,text,White,Black,0);
-		}
-
-		bool TouchProcessed=0;
-		if(ts.SpectrumResize_flag==true
-				&& ts.menu_mode==0)
-		{
-			TouchProcessed=UiDriver_Process_WFscope_RatioChange();
-		}
-		else if(ts.VirtualKeysShown_flag)
-		{
-			TouchProcessed=UiVk_Process_VirtualKeypad(is_long_press);
-		}
-
-		if(!TouchProcessed)
-		{
-			UiDriver_ProcessTouchActions(&ts.Layout->touchaction_list[touchaction_idx], is_long_press);
-		}
-
-		ts.tp->state = TP_DATASETS_PROCESSED;							// 将状态机置为数据已获取
-	}
-}
-
-/**
- * @brief 函数：执行相关界面驱动操作
- */
-static void UiDriver_HandleTouchScreenShortPress()
-{
-    UiDriver_HandleTouchScreen(false);
-}
-/**
- * @brief 函数：执行相关界面驱动操作
- */
-static void UiDriver_HandleTouchScreenLongPress()
-{
-    UiDriver_HandleTouchScreen(true);
-}
 
 static const keyaction_descr_t keyactions_normal[] =
-{
-		{ TOUCHSCREEN_ACTIVE, 	UiDriver_HandleTouchScreenShortPress,       UiDriver_HandleTouchScreenLongPress },
-		{ BUTTON_F1_PRESSED, 	UiAction_ToggleMenuMode, 					UiAction_SaveConfigurationToMemory },
+{		{ BUTTON_F1_PRESSED, 	UiAction_ToggleMenuMode, 					UiAction_SaveConfigurationToMemory },
 		{ BUTTON_F2_PRESSED, 	UiAction_ChangeLowerMeterDownOrSnap, 		UiAction_ChangeLowerMeterUp },
 		{ BUTTON_F3_PRESSED, 	UiAction_ToggleSplitModeOrToggleMemMode, 	UiAction_ToggleVfoMem },
 		{ BUTTON_F4_PRESSED, 	UiAction_ToggleVfoAB, 						UiAction_CopyVfoAB },

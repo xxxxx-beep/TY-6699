@@ -70,7 +70,6 @@ const Keypad_KeyPhys_t bm_set_normal_arr[] =
         {BUTTON_F5_PIO,     BUTTON_F5,      BUTTON_F5_PRESSED,      "S15"},
         {BUTTON_G1_PIO,     BUTTON_G1,      BUTTON_G1_PRESSED,      "S16"},
         {BUTTON_PWR_PIO,    BUTTON_PWR,     BUTTON_PWR_PRESSED,     "S17"},
-        {TP_IRQ_PIO,        TP_IRQ,         TOUCHSCREEN_ACTIVE,     "TPIRQ"},
 #ifdef UI_BRD_OVI40
         {BUTTON_E1_PIO,     BUTTON_E1,      BUTTON_E1_PRESSED,      "E1"},
         {BUTTON_E2_PIO,     BUTTON_E2,      BUTTON_E2_PRESSED,      "E2"},
@@ -106,7 +105,6 @@ const Keypad_KeyPhys_t bm_set_rtc_arr[] =
         {BUTTON_F5_PIO,         BUTTON_F5,      BUTTON_F5_PRESSED,      "S15"},
         {BUTTON_G1_PIO,         BUTTON_G1,      BUTTON_G1_PRESSED,      "S16"},
         {BUTTON_PWR_PIO,        BUTTON_PWR,     BUTTON_PWR_PRESSED,     "S17"},
-        {TP_IRQ_PIO,            TP_IRQ,         TOUCHSCREEN_ACTIVE,     "TPIRQ"},
 
         // 这必须是最后一个条目
         {NULL,                  0,              0,                      NULL},
@@ -141,7 +139,6 @@ const UhsdrButtonLogical_t buttons[BUTTON_NUM] =
         {BUTTON_F5_PRESSED,     "F5"},     // 14 / S15
         {BUTTON_G1_PRESSED,     "G1"},     // 15 / S16
         {BUTTON_PWR_PRESSED,    "Power"},       // 16 / S17 电源按钮
-        {TOUCHSCREEN_ACTIVE,    "Touch"},                 // 17 TP "按钮"
 #ifdef UI_BRD_OVI40
         {BUTTON_E1_PRESSED,     "E1" },
         {BUTTON_E2_PRESSED,     "E2" },

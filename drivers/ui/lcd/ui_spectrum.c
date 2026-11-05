@@ -698,7 +698,6 @@ static void UiSpectrum_CreateDrawArea()
 void UiSpectrum_Clear()
 {
     UiLcdHy28_DrawFullRect(slayout.full.x, slayout.full.y, slayout.full.h, slayout.full.w, Black);	// 绘制单个黑色块清除频谱区域（SPI 下更快！）
-    ts.VirtualKeysShown_flag=false;	// 如果显示了虚拟键盘，则关闭它
 }
 
 // This version of "Draw Scope" is revised from the original in that it interleaves the erasure with the drawing
@@ -1398,8 +1397,7 @@ static void UiSpectrum_RedrawSpectrum()
 	bool is_RedrawActive=(ts.menu_mode == false)					//if this flag is false we do only dBm calculation (for S-meter and tune helper)
 						&& (sd.enabled == true)
 						&& (ts.mem_disp == false)
-						&& (ts.SpectrumResize_flag == false)
-						&& (ts.VirtualKeysShown_flag ==false);
+						&& (ts.SpectrumResize_flag == false);
 
 
     // Process implemented as state machine
@@ -1641,7 +1639,7 @@ void UiSpectrum_CalculateDisplayFilterBW(float32_t* width_pixel_, float32_t* lef
 void UiSpectrum_DisplayFilterBW()
 {
 
-    if((ts.menu_mode == 0) && (ts.VirtualKeysShown_flag == 0))
+    if(ts.menu_mode == 0)
     {// bail out if in menu mode
         // Update screen indicator - first get the width and center-frequency offset of the currently-selected filter
 

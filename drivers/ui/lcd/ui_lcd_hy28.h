@@ -59,14 +59,6 @@
 
 #define GRADIENT_STEP			8
 
-#define TOUCHSCREEN_NO_MIRROR_NOFLIP	0
-#define TOUCHSCREEN_X_MIRROR_NOFLIP		1
-#define TOUCHSCREEN_Y_MIRROR_NOFLIP		2
-#define TOUCHSCREEN_XY_MIRROR_NOFLIP	3
-#define TOUCHSCREEN_NO_MIRROR_FLIPXY	4
-#define TOUCHSCREEN_X_MIRROR_FLIPXY		5
-#define TOUCHSCREEN_Y_MIRROR_FLIPXY		6
-#define TOUCHSCREEN_XY_MIRROR_FLIPXY	7
 
 
 // ----------------------------------------------------------
@@ -200,47 +192,6 @@ uint8_t 	UiLcdHy28_Init(void);
 
 /** 启用或禁用 LCD 背光。 */
 void    UiLcdHy28_BacklightEnable(bool on);
-
-typedef struct
-{
-    uint8_t state;
-
-    uint16_t xraw;
-    uint16_t yraw;
-    int16_t xraw_m1;
-    int16_t xraw_m2;
-    int16_t yraw_m1;
-    int16_t yraw_m2;
-    int16_t focus_xprev;
-    int16_t focus_yprev;
-    //int32_t xraw_avgBuff;
-    //int32_t yraw_avgBuff;
-    int16_t hr_x;
-    int16_t hr_y;
-    uint16_t xraw_prev;
-    uint16_t yraw_prev;
-    int32_t cal[6];
-    bool present;
-
-} mchf_touchscreen_t;
-
-
-#define TP_DATASETS_VALID		0x04   // 标记为有效所需的相同数据集数量
-#define TP_DATASETS_WAIT		0x01   // 已接收第一个数据集
-#define TP_DATASETS_PROCESSED	0xff
-#define TP_DATASETS_NONE		0x00
-
-extern mchf_touchscreen_t mchf_touchscreen;
-
-/** 检测触摸屏按下事件。 */
-void    UiLcdHy28_TouchscreenDetectPress(void);
-/** 读取触摸屏坐标。 */
-void 	UiLcdHy28_TouchscreenReadCoordinates(void);
-/** 判断是否存在可处理的触摸屏坐标。 */
-bool    UiLcdHy28_TouchscreenHasProcessableCoordinates(void);
-/** 初始化触摸屏并设置镜像模式。 */
-void    UiLcdHy28_TouchscreenInit(uint8_t mirror);
-
 
 /*
 // FIXME: 此处必须采用其他处理方式；当前无法始终读取

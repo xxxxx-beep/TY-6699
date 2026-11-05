@@ -35,7 +35,6 @@ enum
     BUTTON_F5_PRESSED,  	// 14 - 按下与释放在 UiDriverProcessFunctionKeyClick() 中处理
     BUTTON_G1_PRESSED,  	// 15
     BUTTON_PWR_PRESSED,   // 16 - 用于按下与释放
-    TOUCHSCREEN_ACTIVE, 	// 17 - 触摸屏被触摸,必须是 BUTTON_NUM 之前的最后一个条目,
 #ifdef UI_BRD_OVI40
     BUTTON_F6_PRESSED,      // 我们多了一个功能按钮
     BUTTON_E1_PRESSED,      // 编码器 1 单击
