@@ -38,6 +38,10 @@
 // 用户界面驱动
 #include "drivers/ui/ui_driver.h"
 #include "drivers/ui/lcd/ui_lcd_hy28.h"
+#include "drivers/ui/lvgl_port/ui_boot.h"
+#include "drivers/ui/lvgl_port/lv_port.h"
+#include "stack_watermark.h"
+#include "drivers/ui/model/ui_spectrum_src.h"
 //#include "drivers/ui/menu/ui_menu.h"
 //#include "drivers/ui/oscillator/osc_interface.h"
 //#include "drivers/ui/oscillator/osc_si5351a.h"
@@ -370,7 +374,7 @@ int mchfMain(void)
 
     // 硬件初始化
     Board_InitMinimal();
-    // 显示 Logo 和硬件信息
+    // 显示 Logo 和硬件信息(UHSDR_LVGL_BOOT 下这一步会建立 LVGL 启动画面)
     UiDriver_StartUpScreenInit();
 
     if (ts.display != DISPLAY_NONE)
@@ -382,6 +386,7 @@ int mchfMain(void)
     Board_InitFull();
 
     ConfigStorage_Init();
+    UiBoot_LogConfig();
 
     Main_DetectSpecialBootloader();
 
@@ -407,11 +412,13 @@ int mchfMain(void)
 
     // 音频驱动硬件初始化
     ts.codec_present = Codec_Reset(ts.samp_rate) == HAL_OK;
+    UiBoot_LogCodec();
 
     UiDriver_StartupScreen_LogIfProblem(ts.codec_present == false,
             "Audiocodec WM8731 NOT detected!");
 
     const char* bl_version = Board_BootloaderVersion();
+    UiBoot_LogBootloader(bl_version);
 
     UiDriver_StartupScreen_LogIfProblem(
             (bl_version[0] == '1' || bl_version[0] == '2' || bl_version[0] == '3' || bl_version[0] == '4')  && bl_version[1] == '.',
@@ -443,8 +450,33 @@ int mchfMain(void)
     // 收发信机主循环
     for(;;)
     {
+        // LVGL 的定时器与刷新(未启用 LVGL 时是空函数)
+        UiLvgl_TaskHandler();
+
         // 用户界面事件处理
         UiDriver_TaskHandler_MainTasks();
+
+        // 栈高水位:每秒扫一次,读数用调试器看(见 src/stack_watermark.c)
+        {
+            static uint32_t sw_last_ms;
+
+            const uint32_t now = HAL_GetTick();
+
+            if ((uint32_t)(now - sw_last_ms) >= 1000u)
+            {
+                sw_last_ms = now;
+                StackWatermark_Scan();
+            }
+
+            // 频谱:约 8 Hz 做一次 256 点 FFT(见 drivers/ui/model/ui_spectrum_src.c)
+            static uint32_t sp_last_ms;
+
+            if ((uint32_t)(now - sp_last_ms) >= 120u)
+            {
+                sp_last_ms = now;
+                UiSpectrumSrc_Tick();
+            }
+        }
     }
     return 0;
 }

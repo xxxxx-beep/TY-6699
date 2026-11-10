@@ -3,6 +3,9 @@
 /build-base/
 /build-p0on/
 /build-p1on/
+/build-boot/
+/build-ui/
+/build-preview/
 /cmake-build-debug/
 /CMakeUserPresets.json
 

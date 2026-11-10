@@ -72,6 +72,12 @@ void        Keypad_Scan(void);
 
 uint32_t    Keypad_KeyStates(void);
 uint32_t    Keypad_ButtonStates(void);
+
+/** @brief 自上次消费以来至少被按下过一次的按钮位图(说明见 uhsdr_keypad.c)。 */
+uint32_t    Keypad_ButtonLatch(void);
+/** @brief 清掉某个按钮的"按过"标记。 */
+void        Keypad_ButtonLatchConsume( uint32_t button_num );
+
 const char* Keypad_GetLabelOfButton( uint32_t id_button );
 
 #endif

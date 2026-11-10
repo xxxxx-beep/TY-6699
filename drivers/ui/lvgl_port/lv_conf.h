@@ -66,7 +66,7 @@
 
 #if LV_USE_STDLIB_MALLOC == LV_STDLIB_BUILTIN
 /** Size of the pool `lv_malloc()` allocates from. Needs to be at least 2kB (2048). */
-#define LV_MEM_SIZE 16384
+#define LV_MEM_SIZE 32768
 
 /** Place the pool at a fixed address instead of allocating it as a normal array.
  *  0: unused.
@@ -290,8 +290,12 @@
 
 /** Adds rounded corners, shadows, skewed lines and arcs.
  *  Without it only rectangles with gradients, images, texts and straight lines can be drawn.
+ *
+ *  mcHF:打开。关着的时候,设了 radius 的矩形不是变成直角,而是整块不画
+ *  (旧 E4 格子的底色、徽章因此在屏上一直是透明的)。实测代价 flash +16.2 KB、
+ *  bss +112 B。阴影缓存保持 0、复杂渐变保持关(PARTIAL 下渐变会重影)。
  */
-#define LV_DRAW_SW_COMPLEX 0
+#define LV_DRAW_SW_COMPLEX 1
 
 /** Each additional stop costs (sizeof(lv_color_t) + 1) bytes. */
 #define LV_GRADIENT_MAX_STOPS 2
@@ -1017,7 +1021,7 @@
 #define LV_FONT_MONTSERRAT_10 0
 
 /** Montserrat 12 */
-#define LV_FONT_MONTSERRAT_12 0
+#define LV_FONT_MONTSERRAT_12 1
 
 /** Montserrat 14 */
 #define LV_FONT_MONTSERRAT_14 1
@@ -1041,7 +1045,7 @@
 #define LV_FONT_MONTSERRAT_26 0
 
 /** Montserrat 28 */
-#define LV_FONT_MONTSERRAT_28 0
+#define LV_FONT_MONTSERRAT_28 1
 
 /** Montserrat 30 */
 #define LV_FONT_MONTSERRAT_30 0

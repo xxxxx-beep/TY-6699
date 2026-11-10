@@ -30,6 +30,14 @@ void UiLvgl_P0SmokeTest(void);
 /** 创建 320x240 的 LVGL 显示,绑定绘制缓冲与簡约 flush 回调(P1 起)。 */
 void UiLvgl_DisplayInit(void);
 
+/**
+ * @brief 主循环里调用,推进 LVGL 的定时器与刷新。
+ *
+ * 内部按 LV_DEF_REFR_PERIOD 限流,没有脏区域时几乎不花时间。
+ * 未启用 LVGL 时是空函数。
+ */
+void UiLvgl_TaskHandler(void);
+
 /** P1 测试画面:8 色竖条 + 文字 + 移动方块,跑约 2 秒后返回。 */
 void UiLvgl_P1TestScreen(void);
 

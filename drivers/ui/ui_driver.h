@@ -215,6 +215,56 @@ void 	UiDriver_DisplayFreqStepSize(void);
  * @brief 显示解调模式
  */
 void 	UiDriver_DisplayDemodMode(void);
+
+/**
+ * @brief E4 选项条当前是否应该显示高亮(菜单、调谐、带宽模式时为 false)。
+ *
+ * 只读视图,供界面模型层取样;E4 状态机本身仍然由编码器输入驱动。
+ */
+bool UiDriver_E4IsVisible(void);
+/** @brief E4 当前光标位置(平表下标,0..E4_ADJ_COUNT+E4_QCK_COUNT-1)。 */
+uint8_t UiDriver_E4CursorGet(void);
+/**
+ * @brief 平表可用性位掩码:bit i = 位置 i 当前可用(光标能停上去)。
+ *
+ * 视图层靠它把右侧格子过滤成"接下来真正能转到的项" —— 显示顺序必须和
+ * UiDriver_E4NextApplicable() 的转动顺序一致,否则列表里会出现转不到的格子。
+ */
+uint32_t UiDriver_E4UsableMask(void);
+/** @brief E4 当前是否处于 SET(调值)状态,而不是 NAV(浏览)状态。 */
+bool UiDriver_E4IsAdjusting(void);
+/** @brief 是否处于 BW 键长按进入的带宽调节模式(E4 只调带宽)。 */
+bool UiDriver_E4IsBwMode(void);
+/** @brief 是否处于频谱宽度调节模式(调谐模式下双击 E4 进入)。 */
+bool UiDriver_E4IsZoomMode(void);
+/** @brief 编码器当前控制对象,返回值是 ui_e4_mode_t(见 ui_model.h)。 */
+uint8_t UiDriver_E4EncoderMode(void);
+/**
+ * @brief E4 按键的长按进度,0..1000(千分比);没有在按、已触发长按、或此刻长按没有动作时为 0。
+ *        1000 = 再不松手就会触发长按。时间基准与状态机一致:ks.debounce_time / BUTTON_HOLD_TIME。
+ */
+uint16_t UiDriver_E4HoldProgressPm(void);
+/** @brief 频谱显示宽度,千分比(1000 = 整条 FFT 带宽)。 */
+uint16_t UiDriver_SpectrumSpanPm(void);
+/** 守听界面(Spectrum Type = WFALL,新界面整屏 3D 瀑布)正在显示 */
+bool UiDriver_IsWatchScreen(void);
+
+/**
+ * @brief 把某个 E4 项目的当前值格式化成短串。
+ * @param index 平表下标
+ * @param out  输出缓冲
+ * @param out_len 缓冲长度(含结尾 0)
+ */
+void UiDriver_E4FormatValue(uint8_t index, char* out, size_t out_len);
+
+/**
+ * @brief 取发射表的读数(底部电平条 / 红色阈值 / 正向功率),单位都是 0..32 点。
+ *
+ * 换算沿用旧界面 UiDriver_HandleTXMeters() 里的那几行,这里只是把结果存一份
+ * 给 LVGL 视图取样。任一参数可为 NULL。
+ */
+void UiDriver_TxMeterGet(uint8_t* val, uint8_t* red, uint8_t* power);
+
 /**
  * @brief 启动 LCD 空白(熄屏)定时器
  */
@@ -304,6 +354,8 @@ void UiDriver_TextMsgDisplay(void);
  * @brief 清除文本消息区
  */
 void UiDriver_TextMsgClear(void);
+/** @brief 文本消息行当前内容(只读);清空后为空串 */
+const char* UiDriver_TextMsgGet(void);
 /**
  * @brief 显示 F1 按键的"菜单/退出"标签
  */
@@ -411,14 +463,6 @@ void UiDriver_UpdateDSPmode(uint8_t new_dsp_mode);
  * @return 触摸点在区域内返回 true
  */
 bool UiDriver_CheckTouchRegion(const UiArea_t* tr_p);
-/**
- * @brief 将功率值转换为字符串
- * @param txt 输出缓冲区
- * @param txt_len 缓冲区长度
- * @param power_mW 功率值(毫瓦)
- */
-void UiDriver_Power2String(char* txt, size_t txt_len,uint32_t power_mW);
-
 /**
  * @brief 获取噪声消隐(NB)指示颜色
  * @return NB 显示颜色

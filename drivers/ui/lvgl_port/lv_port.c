@@ -15,6 +15,7 @@
 
 #include "lvgl.h"
 #include "uhsdr_board.h"
+#include "screen_main.h"
 
 /**
  * @brief LVGL 的毫秒时基。直接借用 HAL 的 SysTick 计数,不额外开中断。
@@ -55,6 +56,16 @@ void UiLvgl_P0SmokeTest(void)
     UiLvgl_Deinit();
 }
 
+void UiLvgl_TaskHandler(void)
+{
+    /* 主屏从模型快照取数,值没变就不会产生脏区域 */
+    UiScreenMain_Task();
+
+    /* LV_DEF_REFR_PERIOD 已经在 lv_conf 里设成 33ms,这里不用再限流;
+       没有脏区域时 LVGL 直接返回,开销可以忽略 */
+    lv_timer_handler();
+}
+
 #else
 
 /* 两个开关都没打开:不引用 LVGL,整个库会被 gc-sections 剔除 */
@@ -68,6 +79,10 @@ void UiLvgl_Deinit(void)
 }
 
 void UiLvgl_P0SmokeTest(void)
+{
+}
+
+void UiLvgl_TaskHandler(void)
 {
 }
 

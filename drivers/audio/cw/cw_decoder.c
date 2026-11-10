@@ -48,6 +48,19 @@
 #include "cw_gen.h"
 #include <stdio.h>
 
+#if defined(UHSDR_LVGL_UI)
+/*
+ * 主界面已经整屏交给 LVGL(见 drivers/ui/view/screen_main.c)。WPM 与解出的字符
+ * 由模型层取数(cw_decoder_config.speed、UiDriver_TextMsgGet()),view/widget_decode.c 画。
+ *
+ * CW 解码器是唯一一个不在 ui_driver.c 里、却还会往主界面上落笔的模块:
+ * 它把解出的字符和 WPM 数字直接印在桌面上。那些坐标在 LVGL 版式里已经
+ * 不存在了,所以这里同样停笔 —— 解码、喂给 USB 串口的部分照常跑,
+ * 一个字都不删。
+ */
+#define UiLcdHy28_PrintText(...) ((void)0)
+#endif
+
 Goertzel cw_goertzel;
 
 cw_config_t cw_decoder_config =
@@ -1079,6 +1092,10 @@ void CW_Decode(void)
 
 void CwDecoder_WpmDisplayClearOrPrepare(bool prepare)
 {
+#if defined(UHSDR_LVGL_UI)
+    /* WPM 由 LVGL 解码条显示(widget_decode.c),这里无事可做 */
+    (void)prepare;
+#else
     uint16_t color1 = prepare?White:Black;
     uint16_t color2 = prepare?Green:Black;
 
@@ -1089,6 +1106,7 @@ void CwDecoder_WpmDisplayClearOrPrepare(bool prepare)
     {
         CwDecoder_WpmDisplayUpdate(true);
     }
+#endif
 }
 
 void CwDecoder_WpmDisplayUpdate(bool force_update)

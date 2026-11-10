@@ -530,6 +530,8 @@ extern AudioDriverBuffer adb;
 typedef struct SnapCarrier
 {
     bool	snap;
+    int32_t  delta_hz;   // 最近一次估计:载波相对当前拨盘频率的偏差(Hz,已含 CW 侧音/PSK 偏移),正 = 载波偏高
+    uint32_t update_ms;  // 估计更新时的 HAL_GetTick();0 = 从没估计过。只有检测到载波时才更新
 } SnapCarrier;
 
 extern SnapCarrier sc;

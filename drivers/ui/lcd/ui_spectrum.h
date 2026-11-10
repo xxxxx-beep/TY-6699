@@ -186,14 +186,31 @@ enum
 // 频谱显示
 typedef struct SpectrumDisplay
 {
+#if !defined(UHSDR_LVGL_UI)
+    /*
+     * 下面这几块是整个固件里最大的一坨静态 RAM(合计约 34 KB,链接时被
+     * __MCHF_SPECIALMEM 放进 CCM 段):FFT 环形缓冲 4 KB、IQ 样本 4 KB、
+     * 幅值与平均各 2 KB、瀑布图环形缓冲 20 KB。
+     *
+     * UHSDR_LVGL_UI 打开时频谱引擎整体不参与编译(ui_spectrum.c 被移出构建,
+     * 由 ui_spectrum_parked.c 顶上),这些数组随之消失 —— 这就是"释放老界面
+     * 占用的 RAM"里最主要的那一笔。结构体里剩下的标量仍然保留,因为菜单和
+     * ui_driver.c 还要读 sd.magnify / sd.Slayout 之类的字段。
+     *
+     * P4 用 LVGL 重做频谱时,这几块缓冲会以画布的形式重新出现。
+     */
     // 采样缓冲区
     float32_t   FFT_RingBuffer[FFT_IQ_BUFF_LEN];
     float32_t   FFT_Samples[FFT_IQ_BUFF_LEN];
     float32_t   FFT_MagData[SPEC_BUFF_LEN];
     float32_t   FFT_AVGData[SPEC_BUFF_LEN];     // IIR 低通滤波后的 FFT 缓冲区数据
-    uint32_t    FFT_frequency; // 已存储 FFT 的中心频率
     // 频谱像素数据
     uint16_t    Old_PosData[SPECTRUM_WIDTH_MAX];
+#endif
+
+    // 已存储 FFT 的中心频率。4 字节,而且 audio_driver.c 在频谱下线后仍会写它,
+    // 所以留在结构体里,不跟上面那几块大缓冲一起关掉。
+    uint32_t    FFT_frequency;
 
     uint32_t   samp_ptr;
     // 当前数据指针
@@ -235,9 +252,11 @@ typedef struct SpectrumDisplay
     uint16_t waterfall_colours[NUMBER_WATERFALL_COLOURS+1];  // 瀑布图数据的颜色调色板
     // uint8_t (*waterfall)[SPECTRUM_WIDTH];
     uint8_t repeatWaterfallLine;                // 瀑布图数组数据行数不足时的行重复计数
+#if !defined(UHSDR_LVGL_UI)
     // uint8_t  waterfall[WATERFALL_MAX_LINES*SPECTRUM_WIDTH];
     uint8_t  waterfall[(WATERFALL_HEIGHT+10)*256];    // 用于存储瀑布图数据的环形缓冲区；扩展瀑布图时记得增大此值
     uint32_t waterfall_frequencies[(WATERFALL_HEIGHT+10)]; // 预留的频率存储空间；每行存储其中心频率
+#endif
     //uint8_t wfall_DrawDirection;
     uint32_t wfall_line;        // 瀑布图数据当前行的指针
     uint32_t wfall_size;        // 瀑布图数据的垂直尺寸（存储的 FFT 结果数量）

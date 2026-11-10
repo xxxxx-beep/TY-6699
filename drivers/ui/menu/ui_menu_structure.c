@@ -37,7 +37,7 @@ enum MENU_GROUP_ITEM
     MENU_CW,
     MENU_FILTER,
     MENU_POW,
-    MENU_MEN2TOUCH,
+    // MENU_MEN2TOUCH 已随触摸屏删除;groups[] 按本枚举下标取组,两边必须同步增删
     MENU_SYSINFO,
     MENU_DEBUG,
     MENU_HALL_OF_FAME,
@@ -231,6 +231,7 @@ const MenuDescriptor displayGroup[] =
     { MENU_DISPLAY, MENU_ITEM, CONFIG_LCD_AUTO_OFF_MODE, NULL, "LCD Auto Blank", UiMenuDesc("After x seconds LCD turns dark and LCD data sections stop. So power consumption is decreased and RX hum is decreased, too. LCD operation starts when using any button or the touchscreen.") },
     { MENU_DISPLAY, MENU_ITEM, CONFIG_FREQ_STEP_MARKER_LINE, NULL, "Step Size Marker", UiMenuDesc("If enabled, you'll see a line under the digit which is currently representing the selected tuning step size") },
     { MENU_DISPLAY, MENU_ITEM, CONFIG_DISP_FILTER_BANDWIDTH, NULL, "Filter BW Display", UiMenuDesc("Colour of the horizontal Filter Bandwidth indicator bar.") },
+    { MENU_DISPLAY, MENU_ITEM, MENU_SPECTRUM_MODE, NULL, "Spectrum Type", UiMenuDesc("SCOPE: spectrum only. DUAL: spectrum with waterfall below. 3D WF: full-screen 3D waterfall watch view (frequency, waterfall, spectrum only).") },
     { MENU_DISPLAY, MENU_ITEM, MENU_SPECTRUM_SIZE, NULL, "Spectrum Size", UiMenuDesc("Change height of spectrum display") },
     { MENU_DISPLAY, MENU_ITEM, MENU_SPECTRUM_FILTER_STRENGTH, NULL, "Spectrum Filter", UiMenuDesc("Lowpass filter for the spectrum FFT. Low values: fast and nervous spectrum; High values: slow and calm spectrum.") },
     { MENU_DISPLAY, MENU_ITEM, MENU_SPECTRUM_FREQSCALE_COLOUR, NULL, "Spec FreqScale Colour", UiMenuDesc("Colour of the small frequency digits under the spectrum display.") },
@@ -510,7 +511,7 @@ const MenuGroupDescriptor groups[] =
     { cwGroup, &cwGroupState, topGroup },  // 第 4 组
     { filterGroup, &filterGroupState, topGroup },  // 第 5 组
     { powGroup, &powGroupState, topGroup },  // 第 6 组
-    { infoGroup, &infoGroupState, topGroup },  // 第 8 组
-    { debugGroup, &debugGroupState, topGroup },  // 第 9 组
-    { hall_of_fameGroup, &hall_of_fameGroupState, topGroup },  // 第 10 组
+    { infoGroup, &infoGroupState, topGroup },  // 第 7 组
+    { debugGroup, &debugGroupState, topGroup },  // 第 8 组
+    { hall_of_fameGroup, &hall_of_fameGroupState, topGroup },  // 第 9 组
 };

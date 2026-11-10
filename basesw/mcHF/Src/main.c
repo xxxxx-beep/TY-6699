@@ -84,6 +84,7 @@ void MX_USB_HOST_Process(void);
 #else
 
 #include "uhsdr_main.h"
+#include "stack_watermark.h"
 
 #endif
 /* USER CODE END 0 */
@@ -95,6 +96,9 @@ int main(void)
 #ifdef BOOTLOADER_BUILD
     Bootloader_CheckAndGoForBootTarget();
   //  we need to do this as early as possible
+#else
+    /* 栈高水位测量:尽早把空闲 RAM 填成特征值(见 src/stack_watermark.c) */
+    StackWatermark_Init();
 #endif
   /* USER CODE END 1 */
 

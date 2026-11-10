@@ -103,6 +103,7 @@ void float2fixedstr(char* buf, int maxchar, float32_t f, uint16_t digitsBefore, 
 #include "audio_filter.h"
 #include "audio_management.h"
 #include "ui_driver.h"
+#include "ui_model.h"
 #include "cat_driver.h"
 
 // CW generation
@@ -463,9 +464,24 @@ const ColorNameValue MchfColor_Id2ValueName[SPEC_MAX_COLOUR] =
 
 
 
+/*
+ * 颜色选择项的值是"用它自己的颜色写出颜色名",这和"红色 = 危险设置"在
+ * clr 上分不开。所以记一笔:最近一次 UiMenu_UpdateItem 里有没有经过这里。
+ * ui_menu_nav.c 调用前清零、调用后读取,据此把值画成色块而不是告警色。
+ */
+static bool menu_value_is_color;
+
+bool UiMenu_TakeValueIsColor(void)
+{
+    const bool r = menu_value_is_color;
+    menu_value_is_color = false;
+    return r;
+}
+
 void __attribute__ ((noinline)) UiMenu_MapColors(uint32_t color ,char* options,volatile uint32_t* clr_ptr)
 {
     const ColorNameValue* cnv;
+    menu_value_is_color = true;
     if (color < SPEC_MAX_COLOUR)
     {
         cnv = &MchfColor_Id2ValueName[color];
@@ -2202,7 +2218,11 @@ void UiMenu_UpdateItem(uint16_t select, MenuProcessingMode_t mode, int pos, int 
             txt_ptr = "SCOPE";
             break;
         case SPECTRUM_WATERFALL:
+#if defined(UHSDR_LVGL_UI)
+            txt_ptr = "3D WF";      // 新界面:整屏 3D 瀑布守听界面
+#else
             txt_ptr = "WFALL";
+#endif
             break;
         case SPECTRUM_BLANK:
             txt_ptr = "  OFF";
@@ -3492,7 +3512,7 @@ void UiMenu_UpdateItem(uint16_t select, MenuProcessingMode_t mode, int pos, int 
             if (ts.tune_power_level < mchf_power_levelsInfo.count)
             {
                 char txt[5];
-                UiDriver_Power2String(txt,sizeof(txt),mchf_power_levelsInfo.levels[ts.tune_power_level].mW);
+                UiModel_FormatPower(txt,sizeof(txt),mchf_power_levelsInfo.levels[ts.tune_power_level].mW);
                 snprintf(options,32,"       %s",txt);
             }
             else

@@ -273,8 +273,14 @@ void Board_HandlePowerDown() {
     }
 }
 /**
- * @brief 立即切断电源保持并等待用户松开电源按钮
- * @return 永不返回
+ * @brief 关掉主稳压器;电池供电时电源就此消失,外部供电时软复位不死等
+ *
+ * 流程:把 POWER_DOWN 引脚从"输出低(启用)"改成"输入上拉(禁用)",
+ * 然后等 1 秒。
+ *
+ *  - 正常电池供电:稳压器一关,整机毫秒级断电,后面根本走不到;
+ *  - 台架/调试板 5 V 供电:外面的电不会消失,1 秒后还活着 —— 这时软复位,
+ *    回到正常启动流程,不要用死循环等一个永远不会来的断电。
  */
 void Board_Powerdown()
 {
@@ -293,29 +299,17 @@ void Board_Powerdown()
     GPIO_InitStructure.Pin = POWER_DOWN;
     HAL_GPIO_Init(POWER_DOWN_PIO, &GPIO_InitStructure);
 
-    // 禁用所有中断
-    __disable_irq();
+    /* 等 1 秒:电池供电时走不完这一句,外部供电时走完就该复位了 */
+    HAL_Delay(1000);
 
-    // 禁用系统滴答定时器中断
-    HAL_SuspendTick();
+    /* 还活着 ⇒ 外部供电 ⇒ 软复位,回到正常启动(不要死循环等断电) */
+    NVIC_SystemReset();
 
-    // 将时钟恢复为默认状态
-    HAL_RCC_DeInit();
-
-    // 清除中断使能寄存器和中断挂起寄存器
-    const size_t icer_count = sizeof(NVIC->ICER)/sizeof(NVIC->ICER[0]);
-
-    for (size_t i = 0; i <icer_count; i++)
+    /* 复位都没成功时的兜底 */
+    for(;;)
     {
-        NVIC->ICER[i]=0xFFFFFFFF;
-        NVIC->ICPR[i]=0xFFFFFFFF;
+        asm("nop");
     }
-
-    Board_GreenLed(LED_STATE_OFF);
-    UiLcdHy28_BacklightEnable(false);
-
-    for(;;) { asm("nop"); }
-    // 从这里再也回不去了...
 }
 
 /**

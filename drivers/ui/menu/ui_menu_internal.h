@@ -405,4 +405,10 @@ void UiMenu_UpdateItem(uint16_t select, MenuProcessingMode_t mode, int pos, int 
  */
 void UiMenu_DisplayValue(const char* value,uint32_t clr,uint16_t pos);
 
+/** @brief 读取并清零"上一次取值经过了 UiMenu_MapColors"标志(颜色选择项)。 */
+bool UiMenu_TakeValueIsColor(void);
+
+/* 菜单树遍历(ui_menu_internal.c),LVGL 版的导航也用 */
+bool UiMenu_IsEnabled(const MenuDescriptor *entry);
+
 #endif /* DRIVERS_UI_UI_MENU_INTERNAL_H_ */

@@ -12,7 +12,7 @@
 
 #include "lv_port.h"
 
-#ifdef UHSDR_LVGL_P1
+#ifdef UHSDR_LVGL_P1_TEST
 
 #include <stdio.h>
 

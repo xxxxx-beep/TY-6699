@@ -53,6 +53,8 @@ set(MCHF_F4_INCLUDE_DIRS
     ${CMAKE_CURRENT_SOURCE_DIR}/misc
     ${CMAKE_CURRENT_SOURCE_DIR}/drivers/audio/cw
     ${CMAKE_CURRENT_SOURCE_DIR}/drivers/ui/menu
+    ${CMAKE_CURRENT_SOURCE_DIR}/drivers/ui/model
+    ${CMAKE_CURRENT_SOURCE_DIR}/drivers/ui/view
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${CMAKE_CURRENT_SOURCE_DIR}/drivers/cat
     ${CMAKE_CURRENT_SOURCE_DIR}/drivers/audio/filters

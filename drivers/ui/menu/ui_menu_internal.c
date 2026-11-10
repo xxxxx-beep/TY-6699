@@ -18,7 +18,9 @@
 MenuDisplaySlot menu[MAX_MENUSIZE];
 
 bool init_done = false;
+#if !defined(UHSDR_LVGL_UI)
 static bool cursor_editing = false;
+#endif
 
 
 // actions [this is an internal, not necessarily complete or accurate sketch of the used algorithms /API
@@ -372,6 +374,12 @@ bool UiMenu_FillSlotWithEntry(MenuDisplaySlot* here, const MenuDescriptor* entry
     return retval;
 }
 
+#if !defined(UHSDR_LVGL_UI)
+/*
+ * 以下是旧渲染器:槽位式就地展开的菜单 + 直接往面板写字。
+ * LVGL 界面(UHSDR_LVGL_UI)下整段不编译,同名接口由 ui_menu_nav.c 提供
+ * (下钻分页,数据交给 ui_model,由 view/screen_menu.c 画)。
+ */
 // DISPLAY SPECIFIC CODE BEGIN
 void UiMenu_DisplayValue(const char* value,uint32_t clr,uint16_t pos)
 {
@@ -817,3 +825,5 @@ bool UiMenu_RenderPrevScreen()
     }
     return retval;
 }
+
+#endif /* !UHSDR_LVGL_UI */

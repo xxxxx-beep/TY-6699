@@ -156,6 +156,26 @@ UhsdrHwKey_t hwKeys = { .map = &bm_set_normal_arr[0], .num = 0 };
 uint32_t buttonStates; // 逻辑按钮
 uint32_t keyStates; // 硬件扫描按键
 
+/*
+ * "刚按下去"的按钮位图(边沿,不是电平)。
+ *
+ * 为什么需要:LVGL 刷一帧能占住主循环上百毫秒(3D 瀑布那屏尤其明显),
+ * 一次几十毫秒的单击可能整个落在两次状态机取样之间,状态机只看到"已经松开",
+ * 这次按键就丢了。这里记录按下的边沿,让状态机补一次短按。
+ *
+ * 只记边沿、不记电平,是关键:按电平记的话,按住期间每轮扫描都会重新置位,
+ * 状态机处理完一次单击后还会剩一个残留位,于是同一次按键被认成两次。
+ * 扫描在音频中断里以 1500 Hz 跑(见 UiDriver_Callback_AudioISR),所以
+ * "按下—松开都发生在主循环卡住期间"也能被记下来。
+ */
+uint32_t buttonStatesLatch;
+/** 消抖后的按钮电平(只用来产生"按下沿")。 */
+static uint32_t kp_stable;
+/** 每个按钮连续偏离消抖电平的扫描次数。 */
+static uint8_t  kp_cnt[BUTTON_NUM];
+/** 消抖所需的连续扫描次数:1500 Hz 下 5 次约 3 ms,短于最窄的人工按压。 */
+#define KP_SCAN_DEBOUNCE    5u
+
 #ifdef UI_BRD_MCHF
 /**
  * @brief 切换到 RTC 版 MCHF 的按键布局,此函数仅在带 RTC 的 UI_MCHF_BRD 上调用,因为按键布局不同
@@ -256,6 +276,14 @@ static bool Keypad_GetKeyGPIOState(const Keypad_KeyPhys_t* key)
  */
 void Keypad_Scan()
 {
+    /*
+     * 这个函数现在会被音频中断(1500 Hz)和主循环同时调用,
+     * 扫描 + 边沿计算必须是一段不被切开的临界区,否则可能算出一个假的边沿,
+     * 表现就是"按一次认成两次"。20 来个 GPIO 读,关中断只有几微秒。
+     */
+    const uint32_t primask = __get_PRIMASK();
+    __disable_irq();
+
     for (uint32_t key_num = 0; key_num < hwKeys.num; key_num++)
     {
         if (Keypad_GetKeyGPIOState(&hwKeys.map[key_num]))
@@ -269,6 +297,65 @@ void Keypad_Scan()
             CLEAR_BIT( buttonStates, ( 1 << hwKeys.map[key_num].button_id ));
             CLEAR_BIT( keyStates, ( 1 << key_num ));
         }
+    }
+
+    /*
+     * 按下的边沿:只记"新按下去",按住期间不会重复置位。
+     *
+     * 但机械抖动的上升沿也是边沿 —— 1500 Hz 采样会把几毫秒的抖动全看见,
+     * 一次按压能抖出好几个沿,状态机处理完第一个,剩下的就变成"多出来的单击"。
+     * 所以边沿取自消抖后的电平:同一电平要连续 kp_scan_cnt 次扫描才算数。
+     * buttonStates 本身仍然是原始电平,旧代码一直按原始电平用。
+     */
+    for (uint32_t i = 0; i < BUTTON_NUM; i++)
+    {
+        const uint32_t bit = 1u << i;
+
+        if ((buttonStates & bit) != (kp_stable & bit))
+        {
+            if (++kp_cnt[i] >= KP_SCAN_DEBOUNCE)
+            {
+                kp_cnt[i] = 0;
+                kp_stable ^= bit;
+
+                if ((kp_stable & bit) != 0u)
+                {
+                    buttonStatesLatch |= bit;   /* 消抖后的按下沿 */
+                }
+            }
+        }
+        else
+        {
+            kp_cnt[i] = 0;
+        }
+    }
+
+    if (primask == 0u)
+    {
+        __enable_irq();
+    }
+}
+
+/**
+ * @brief "按过"位图:自上次消费以来至少被按下过一次的按钮。
+ */
+uint32_t Keypad_ButtonLatch(void)
+{
+    return buttonStatesLatch;
+}
+
+/**
+ * @brief 清掉某个按钮的"按过"标记(状态机处理完这次按下后调用)。
+ */
+void Keypad_ButtonLatchConsume(uint32_t button_num)
+{
+    /* 读改写要原子:ISR 里的 Keypad_Scan 可能同时在置位别的位 */
+    const uint32_t primask = __get_PRIMASK();
+    __disable_irq();
+    buttonStatesLatch &= ~(1u << button_num);
+    if (primask == 0u)
+    {
+        __enable_irq();
     }
 }
 

@@ -2651,6 +2651,10 @@ const uhsdr_display_info_t display_infos[] = {
                  * (V1.2 给 66ns ≈ 15MHz,也有资料标到 62.5MHz)。STM32F4 的 SPI
                  * 预分频只有 2/4/8...,10.5 → 21MHz 是唯一可选的下一档,没有折中值。
                  * 若出现花屏、噪点、闪点或开机画面异常,把 true 改回 false 重新编译即可。
+                 *
+                 * 2026-11 实测:把速率从 21MHz 降到 10.5MHz,花屏现象一模一样,
+                 * 说明与速率无关,根因是 LVGL 的背景渐变(见 ui_boot.c 的说明)。
+                 * 这里保持 21MHz,把老界面的响应速度留给主循环。
                  */
                 .spi_speed = true
         },

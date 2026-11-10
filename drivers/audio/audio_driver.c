@@ -34,6 +34,7 @@
 #include "radio_management.h"
 #include "usbd_audio_if.h"
 #include "ui_spectrum.h"
+#include "ui_spectrum_src.h"
 #include "filters.h"
 #include "uhsdr_hw_i2s.h"
 #include "rtty.h"
@@ -1582,6 +1583,15 @@ void AudioDriver_IQPhaseAdjust(uint16_t txrx_mode, float32_t* i_buffer, float32_
  */
 static void AudioDriver_SpectrumCopyIqBuffers(iq_buffer_t* iq_puf_b, const size_t blockSize)
 {
+#if defined(UHSDR_LVGL_UI)
+    /*
+     * 频谱引擎不参与编译,环形缓冲也随之消失 —— 这段跑在音频中断里的
+     * 采样搬运跟着停掉,顺带把每块 2*blockSize 次存储从中断里省下来。
+     * P4 接回频谱时把这段恢复即可。
+     */
+    (void)iq_puf_b;
+    (void)blockSize;
+#else
     for(int i = 0; i < blockSize; i++)
     {
         // Collect I/Q samples
@@ -1595,6 +1605,7 @@ static void AudioDriver_SpectrumCopyIqBuffers(iq_buffer_t* iq_puf_b, const size_
             sd.samp_ptr = 0;
         }
     }
+#endif
 }
 
 /**
@@ -1631,6 +1642,15 @@ static void AudioDriver_SpectrumNoZoomProcessSamples(iq_buffer_t* iq_puf_b, cons
  */
 static void AudioDriver_SpectrumZoomProcessSamples(iq_buffer_t* iq_buf_p,  const uint16_t blockSize)
 {
+#if defined(UHSDR_LVGL_UI)
+    /*
+     * P4:新频谱取"频移之后"的 IQ —— 此时 DC 就是拨盘频率,通带里的信号按音频
+     * 偏移落在中心两侧。取样数量由调用方给(是否已经抽取由 use_decimatedIQ 决定),
+     * 这里用不到 iq_buf_p。
+     */
+    (void)iq_buf_p;
+    (void)blockSize;
+#else
     if(sd.reading_ringbuffer == false && sd.fft_iq_len > 0)
     {
         if(sd.magnify != 0)        //
@@ -1678,6 +1698,7 @@ static void AudioDriver_SpectrumZoomProcessSamples(iq_buffer_t* iq_buf_p,  const
             // in order to save many kilobytes of RAM ;-)
         }
     }
+#endif /* UHSDR_LVGL_UI */
 }
 
 static float32_t AudioDriver_FadeLeveler(int chan, float32_t audio, float32_t corr)
@@ -2202,6 +2223,73 @@ static void AudioDriver_RxProcessorNoiseReduction(uint16_t blockSizeDecim, float
 #endif
 }
 
+/**
+ * @brief 在 AGC 之前测一次带内音频电平,喂给 S 表。
+ *
+ * **只在 LVGL 界面(UHSDR_LVGL_UI)下编译**:旧界面由 ui_spectrum.c 用 FFT
+ * 频点求和算 sm.dbm_cur(带斜率标定),两者写同一个字段,不能同时跑。
+ *
+ * 测点选在 AGC 之前:AGC 之后幅度被压平,测不出信号强弱。这里的样本已经过了
+ * 解调与音频带通滤波,对应"当前滤波器通带内的信号",正是 S 表要的量 ——
+ * 旧频谱路径用 FFT 频点求和,带宽的活由频点范围干;这里带宽已经由滤波器限定,
+ * 整块 RMS 就够了,不需要 FFT。
+ *
+ * 换算成 dBm 只用两个量:相对满刻度的 dBFS,加上用户可调的 ts.dbm_constant
+ * (菜单里的校准项,±100 dB),和旧路径共用同一个校准旋钮。
+ *
+ * AUDIO_DBM_OFFSET 是把 dBFS 对齐到 dBm 的常数。它取决于 ADC 满刻度与射频
+ * 增益链,只能上板拿信号源对一次;对完之后日常用 ts.dbm_constant 微调。
+ * 现在的取值是按"底噪约 S0、满刻度约 -60 dBm"反推的初值。
+ */
+#if defined(UHSDR_LVGL_UI)
+
+#define AUDIO_DBM_OFFSET    60.0f
+
+/** 标定用:最近一次测到的带内 RMS。用调试器读它,不在界面上显示。 */
+volatile float AudioDriver_RxRmsDebug;
+
+static void AudioDriver_MeasureRxLevel(const float32_t* buf, const size_t n)
+{
+    if (buf == NULL || n == 0)
+    {
+        return;
+    }
+
+    float32_t acc = 0.0f;
+
+    for (size_t i = 0; i < n; i++)
+    {
+        acc += buf[i] * buf[i];
+    }
+
+    const float32_t rms = sqrtf(acc / (float32_t)n);
+    AudioDriver_RxRmsDebug = rms;
+    float32_t dbm = 20.0f * log10f(rms + 1.0e-9f)
+            - AUDIO_DBM_OFFSET + (float32_t)ts.dbm_constant;
+
+    /*
+     * 限幅到 S 表的量程。没有信号时 RMS 会掉到 0(或接近 0),log 之后
+     * 得到 -240 这种数字,既超出表头量程也会让平滑器长期趴在底部;
+     * 夹到 S0(-124 dBm)就是"读不出信号"该有的读数。
+     */
+    if (dbm < -124.0f)
+    {
+        dbm = -124.0f;
+    }
+    if (dbm > 20.0f)
+    {
+        dbm = 20.0f;
+    }
+
+    sm.dbm_cur = dbm;
+
+    /* dBm/Hz:同一个读数摊到滤波器带宽上,和旧界面的 dBm/Hz 读数对应 */
+    const float32_t bw = (float32_t)FilterInfo[ts.filters_p->id].width;
+    sm.dbmhz_cur = dbm - 10.0f * log10f((bw > 1.0f) ? bw : 1.0f);
+}
+
+#endif /* UHSDR_LVGL_UI */
+
 static void RxProcessor_DemodAudioPostprocessing(float32_t (*a_buffer)[AUDIO_BLOCK_SIZE], const size_t blockSize, const size_t blockSizeDecim, const uint32_t sampleRateDecim, const bool use_stereo)
 {
     const uint8_t  dsp_active = ts.dsp.active;
@@ -2251,6 +2339,11 @@ static void RxProcessor_DemodAudioPostprocessing(float32_t (*a_buffer)[AUDIO_BLO
     }
 
     // now process the samples and perform the receiver AGC function
+    /* S 表取样:AGC 之前的带内音频(见 AudioDriver_MeasureRxLevel 的说明) */
+#if defined(UHSDR_LVGL_UI)
+    AudioDriver_MeasureRxLevel(a_buffer[0], blockSizeDecim);
+#endif
+
     AudioAgc_RunAgcWdsp(blockSizeDecim, a_buffer, use_stereo);
 
 
@@ -2486,6 +2579,7 @@ static void AudioDriver_RxProcessor(IqSample_t * const srcCodec, AudioSample_t *
         // Spectrum display sample collect for magnify != 0
 
         AudioDriver_SpectrumZoomProcessSamples(&adb.iq_buf, blockSize);
+
         if (signal_active == false)
         {
             signal_active = true;
@@ -2516,11 +2610,27 @@ static void AudioDriver_RxProcessor(IqSample_t * const srcCodec, AudioSample_t *
              * SSB-> wants for wider bandwidth full IQ_SAMPLE_RATE input, shifted I and Q shifted by 90 degrees
              */
 
+#if defined(UHSDR_LVGL_UI)
             if(use_decimatedIQ)
             {
                 arm_fir_decimate_f32(&DECIMATE_RX_I, adb.iq_buf.i_buffer, adb.iq_buf.i_buffer, blockSize);      // LPF built into decimation (Yes, you can decimate-in-place!)
                 arm_fir_decimate_f32(&DECIMATE_RX_Q, adb.iq_buf.q_buffer, adb.iq_buf.q_buffer, blockSize);      // LPF built into decimation (Yes, you can decimate-in-place!)
             }
+
+            /*
+             * 频谱取样点:抽取之后、希尔伯特之前 —— 和解调器吃的是同一份 IQ。
+             *
+             * 窄滤波器下这里是 12 kHz(抽滤已经滤掉了 -12 kHz 那根本振泄漏,DC 干净),
+             * 宽滤波器下不抽取,仍是 IQ_SAMPLE_RATE(48 kHz),只是频点变粗。
+             */
+            UiSpectrumSrc_CaptureIq(adb.iq_buf.i_buffer, adb.iq_buf.q_buffer, blockSizeIQ, sampleRateIQ);
+#else
+            if(use_decimatedIQ)
+            {
+                arm_fir_decimate_f32(&DECIMATE_RX_I, adb.iq_buf.i_buffer, adb.iq_buf.i_buffer, blockSize);      // LPF built into decimation (Yes, you can decimate-in-place!)
+                arm_fir_decimate_f32(&DECIMATE_RX_Q, adb.iq_buf.q_buffer, adb.iq_buf.q_buffer, blockSize);      // LPF built into decimation (Yes, you can decimate-in-place!)
+            }
+#endif
 
             if(dmod_mode != DEMOD_SAM && dmod_mode != DEMOD_AM) // for SAM & AM leave out this processor-intense filter
             {

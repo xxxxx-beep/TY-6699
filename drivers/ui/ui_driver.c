@@ -51,6 +51,9 @@
 
 #include "ui_configuration.h"
 #include "lv_port.h"
+#include "ui_boot.h"
+#include "ui_model.h"
+#include "screen_main.h"
 //#include "config_storage.h"
 
 #include "cw_gen.h"
@@ -65,6 +68,60 @@
 
 //#include "audio_convolution.h"
 #include "audio_agc.h"
+
+#if defined(UHSDR_LVGL_UI)
+/*
+ * 旧界面整体下线,屏幕留给 LVGL 重做(新界面还没写,这一步只负责腾资源)。
+ *
+ * 本文件的全部内容就是旧桌面:频率数字、表头、左列方框、底栏、文本消息、
+ * 频谱与按键测试屏。下面把这一批"落笔原语"在本文件内变成空操作,于是:
+ *
+ *   - 这些函数照常被调用、照常更新各自的内部状态与缓存,但不再往屏幕上写像素;
+ *   - 取数逻辑(该显示什么频率、什么模式、什么步进)一行没动,将来 LVGL 界面
+ *     直接调用 UiModel_GetDisplayFrequency() / UiModel_GetDemodModeText() /
+ *     UiModel_GetStepName() / UiModel_GetFButtonLabel() 就能拿到同一份结果。
+ *
+ * 只影响本文件。菜单(drivers/ui/menu 目录)在别的翻译单元里,不受这些宏影响;
+ * P3.1 起它在 LVGL 界面下改由 ui_menu_nav.c + view/screen_menu.c 显示,旧槽位渲染器不再编译。
+ *
+ * 不在屏蔽之列:
+ *   - UiLcdHy28_TextWidth/TextHeight:这里是布局计算,不是落笔;
+ *   - UiLcdHy28_LcdClear:清屏是"擦掉",不是"画上",菜单等场景仍要一块干净画布;
+ *   - UiLcdHy28_BacklightEnable:与画面内容无关。
+ *
+ * 带返回值的原语用 UiDriver_NoPaint16() 而不是 ((void)0):旧代码里有
+ * "nextY = UiLcdHy28_PrintTextCentered(...)"这类连写,宏必须能当表达式用。
+ */
+static inline uint16_t UiDriver_NoPaint16(void)
+{
+    return 0;
+}
+
+#define UiLcdHy28_PrintText(...)                UiDriver_NoPaint16()
+#define UiLcdHy28_PrintTextRight(...)           UiDriver_NoPaint16()
+#define UiLcdHy28_PrintTextCentered(...)        UiDriver_NoPaint16()
+#define UiLcdHy28_DrawStraightLine(...)         ((void)0)
+#define UiLcdHy28_DrawStraightLineDouble(...)   ((void)0)
+#define UiLcdHy28_DrawStraightLineTriple(...)   ((void)0)
+#define UiLcdHy28_DrawHorizLineWithGrad(...)    ((void)0)
+#define UiLcdHy28_DrawEmptyRect(...)            ((void)0)
+#define UiLcdHy28_DrawFullRect(...)             ((void)0)
+#define UiLcdHy28_DrawBottomButton(...)         ((void)0)
+#define UiLcdHy28_DrawColorPoint(...)           ((void)0)
+
+/*
+ * 频谱引擎整个不参与编译(见 cmake/mchf-f4-sources.cmake 与
+ * drivers/ui/lcd/ui_spectrum_parked.c),所以这里连调用都不能留 ——
+ * 函数不存在了。P4 会用 LVGL 把它重做。
+ */
+#define UiSpectrum_Init(...)                    ((void)0)
+#define UiSpectrum_Clear(...)                   ((void)0)
+#define UiSpectrum_Redraw(...)                  ((void)0)
+#define UiSpectrum_ResetSpectrum(...)           ((void)0)
+#define UiSpectrum_WaterfallClearData(...)      ((void)0)
+#define UiSpectrum_DisplayFilterBW(...)         ((void)0)
+#define UiSpectrum_InitCwSnapDisplay(...)       ((void)0)
+#endif /* UHSDR_LVGL_UI */
 
 #define SPLIT_ACTIVE_COLOUR         		Yellow      // "SPLIT"(异频)指示符激活时的颜色
 #define SPLIT_INACTIVE_COLOUR           	Grey        // "SPLIT"(异频)指示符未激活时的颜色
@@ -437,29 +494,31 @@ static void UiDriver_E4MarkStatusDirtyIfOverlapped(uint16_t x, uint16_t w)
  */
 typedef enum
 {
-    UI_E4_ADJ_NAV = 0,  ///< ADJ 导航模式：浏览可调整参数列表
-    UI_E4_ADJ_SET,      ///< ADJ 设置模式：调整当前选中参数的值
-    UI_E4_QCK_NAV,      ///< QCK 导航模式：浏览快捷功能列表
-    UI_E4_QCK_SET,      ///< QCK 设置模式：调整当前快捷功能的值
+    UI_E4_NAV = 0,      ///< 浏览:转编码器在平表上移动光标,短按进入调值
+    UI_E4_SET,          ///< 调值:转编码器改当前项的值,短按回到浏览
     UI_E4_TUNING,       ///< 调谐模式：调整频率
     UI_E4_MENU_NAV,     ///< 菜单导航模式：浏览菜单
     UI_E4_MENU_SET      ///< 菜单设置模式：调整菜单项值
 } UiE4ControlState;
 
 /** @brief 当前 E4 编码器状态 */
-static UiE4ControlState ui_e4_state = UI_E4_ADJ_NAV;
+static UiE4ControlState ui_e4_state = UI_E4_NAV;
 
-/** @brief 当前选中的 ADJ 参数索引 */
-static uint8_t ui_e4_adjust_item = 0;
-
-/** @brief 当前选中的 QCK 功能索引 */
-static uint8_t ui_e4_quick_item = 0;
+/**
+ * @brief 当前光标在平表上的位置(0..UI_E4_ITEM_COUNT-1)。
+ *
+ * 这是**显示位置**(按族连续排的 24 项),不是 E4_ADJ_* / E4_QCK_* 的枚举值。
+ * 取值、改值、适用性判断一律经 UiModel_E4ItemId() + UiModel_E4ItemIsQuick()
+ * 换算。以前是"两个变量 + 一个 Quick Actions 二级菜单",现在合成一条平表,
+ * 编码器一路转到底,不用先钻进子列表。
+ */
+static uint8_t ui_e4_cursor = 0;
 
 /**
  * @brief BW 键长按后进入的"只调带宽"模式标志
  *
  * 为 true 时 E4 编码器只调整接收滤波器带宽(路径),不移动任何 E4 选项。
- * 该标志与 ui_e4_state / ui_e4_adjust_item / ui_e4_quick_item 完全独立:
+ * 该标志与 ui_e4_state / ui_e4_cursor 完全独立:
  * 进入和退出都不修改这些变量,因此"其他选项不动、退出后回到原本选项"
  * 是结构性保证,而不是靠保存-恢复实现。
  *
@@ -467,6 +526,19 @@ static uint8_t ui_e4_quick_item = 0;
  * 不写入 EEPROM:重启后回到普通状态。
  */
 static bool ui_e4_bw_mode = false;
+
+/**
+ * 频谱宽度调节模式(LVGL 界面):在调谐模式下双击 E4 进入,编码器连续改显示宽度,
+ * 短按或长按退出回到调谐。和 ui_e4_bw_mode 一样独立于 ui_e4_state。
+ * 宽度用"占整条 FFT 带宽的千分比"表示:1000 = 整条,500 = 一半。
+ */
+#define UI_SP_SPAN_MIN_PM   125
+#define UI_SP_SPAN_MAX_PM   1000
+#define UI_SP_SPAN_DEF_PM   500
+#define UI_E4_DBLCLICK_MS   350U
+static bool     ui_e4_zoom_mode = false;
+static uint16_t ui_sp_span_pm = UI_SP_SPAN_DEF_PM;
+static uint32_t ui_e4_last_tune_press_ms;
 
 /* E4 核心函数声明 */
 static void UiDriver_E4RenderPanel(void);      ///< 渲染 E4 主面板
@@ -477,7 +549,143 @@ static void UiDriver_CheckSingleEncoder(void); ///< 检查单编码器输入
 static void UiDriver_E4RenderStepMarker(void); ///< 渲染调谐步进标记
 
 /** @} */ // end of E4_Core group
+
 #endif
+
+/*
+ * E4 面板的只读视图 —— 给界面模型层的 UiModel_Refresh() 用。
+ *
+ * 为什么不是直接读全局变量:ui_e4_state / ui_e4_cursor 同时被编码器输入、
+ * 按键处理、菜单进出三条路改写。把它们搬进模型层要动几十处调用点,
+ * 风险远大于收益;这里只开一个窄口子,模型每帧问一次,视图永远只看模型。
+ * 等 P2.4 接输入时再决定要不要把它们整个搬走。
+ */
+bool UiDriver_E4IsVisible(void)
+{
+#ifdef UI_BRD_MCHF
+    return (ui_e4_bw_mode == false) && (ui_e4_zoom_mode == false) && (ts.menu_mode == false)
+        && ((ui_e4_state == UI_E4_NAV) || (ui_e4_state == UI_E4_SET));
+#else
+    return false;
+#endif
+}
+
+uint8_t UiDriver_E4CursorGet(void)
+{
+#ifdef UI_BRD_MCHF
+    return ui_e4_cursor;
+#else
+    return 0;
+#endif
+}
+
+bool UiDriver_E4IsBwMode(void)
+{
+#ifdef UI_BRD_MCHF
+    return ui_e4_bw_mode;
+#else
+    return false;
+#endif
+}
+
+bool UiDriver_E4IsZoomMode(void)
+{
+#ifdef UI_BRD_MCHF
+    return ui_e4_zoom_mode;
+#else
+    return false;
+#endif
+}
+
+uint16_t UiDriver_SpectrumSpanPm(void)
+{
+    return ui_sp_span_pm;
+}
+
+/**
+ * @brief 守听界面(Spectrum Type = WFALL,新界面里画成整屏 3D 瀑布)是否在显示。
+ *
+ * 只能从菜单的 Spectrum Type 进出。显示期间 E4 不走选项条:转动调频率,
+ * 短按换调谐步进,长按在"调频率 / 调显示宽度"之间切换。
+ */
+bool UiDriver_IsWatchScreen(void)
+{
+#if defined(UHSDR_LVGL_UI) && defined(UI_BRD_MCHF)
+    return (ts.menu_mode == false) && (UiDriver_GetSpectrumMode() == SPECTRUM_WATERFALL);
+#else
+    return false;
+#endif
+}
+
+bool UiDriver_E4IsAdjusting(void)
+{
+#ifdef UI_BRD_MCHF
+    return ui_e4_state == UI_E4_SET;
+#else
+    return false;
+#endif
+}
+
+/**
+ * @brief E4 按键长按进度(千分比)。
+ *
+ * 只在"长按真的有动作"的状态下给出进度:菜单里主屏不显示;BW 调节模式会吞掉 E4 长按
+ * (见 UiDriver_E4HandleLongPress),给进度条会误导,所以也是 0。
+ * 去抖没完成(button_pressed 刚置位的前 50 ms)不算,避免干扰/瞬时触碰闪一下。
+ */
+uint16_t UiDriver_E4HoldProgressPm(void)
+{
+#ifdef UI_BRD_MCHF
+    if (ks.button_pressed == false || ks.button_id != BUTTON_E4_SWITCH_PRESSED
+            || ks.debounce_check_complete == false || ks.press_hold)
+    {
+        return 0;
+    }
+    if (ts.menu_mode || ui_e4_bw_mode)
+    {
+        return 0;
+    }
+
+    const uint32_t t = (ks.debounce_time < BUTTON_HOLD_TIME) ? (uint32_t)ks.debounce_time : (uint32_t)BUTTON_HOLD_TIME;
+    return (uint16_t)((t * 1000UL) / BUTTON_HOLD_TIME);
+#else
+    return 0;
+#endif
+}
+
+/**
+ * @brief 编码器当前控制对象。判断顺序与 UiDriver_CheckSingleEncoder() 保持一致:
+ *        BW、缩放两个独立标志先于 ui_e4_state;守听界面不管 ui_e4_state,转动一律调频率。
+ */
+uint8_t UiDriver_E4EncoderMode(void)
+{
+#ifdef UI_BRD_MCHF
+    if (ui_e4_bw_mode)
+    {
+        return UI_E4_MODE_BW;
+    }
+    if (ui_e4_zoom_mode)
+    {
+        return UI_E4_MODE_SPAN;
+    }
+    if (UiDriver_IsWatchScreen())
+    {
+        return UI_E4_MODE_TUNE;
+    }
+
+    switch (ui_e4_state)
+    {
+    case UI_E4_SET:      return UI_E4_MODE_SET;
+    case UI_E4_TUNING:   return UI_E4_MODE_TUNE;
+    case UI_E4_MENU_NAV: return UI_E4_MODE_MENU_NAV;
+    case UI_E4_MENU_SET: return UI_E4_MODE_MENU_SET;
+    case UI_E4_NAV:
+    default:             return UI_E4_MODE_NAV;
+    }
+#else
+    return UI_E4_MODE_NAV;
+#endif
+}
 
 
 
@@ -860,6 +1068,15 @@ void UiDriver_TextMsgPutChar(char ch)
         ui_txt_msg_buffer[ts.Layout->TextMsg_buffer_max-1]=ch;
     }
     ui_txt_msg_update = true;
+}
+
+/**
+ * @brief 文本消息行的当前内容(供模型层取给 LVGL 解码条)。
+ * @return 清空后返回空串;否则是最近的字符,最新的在末尾。不要写入。
+ */
+const char* UiDriver_TextMsgGet(void)
+{
+    return (ui_txt_msg_idx == 0) ? "" : ui_txt_msg_buffer;
 }
 
 /**
@@ -1351,66 +1568,9 @@ void UiDriver_EncoderDisplay(const uint8_t row, const uint8_t column, const char
 }
 
 
-/**
- * @brief 根据宏内容起始部分更新宏按键的标签
- * @param macro_idx 宏索引
- */
-static void UiDriver_UpdateMacroKeyerLabel(int8_t macro_idx)
-{
-    if (macro_idx < KEYER_BUTTONS)
-    {
-        // 从宏的起始部分生成按键标签
-        uint8_t* pmacro = (uint8_t *)ts.keyer_mode.macro[macro_idx];
-        int cap_idx = 0;
-        for (; *pmacro != '\0' && cap_idx < KEYER_CAP_LEN; pmacro++ )
-        {
-            char lc = *pmacro >' ' ? *pmacro : '_';
-
-            if (lc< 0x80) // 保持在 ASCII 范围内
-            {
-                ts.keyer_mode.cap[macro_idx][cap_idx++] = lc;
-            }
-        }
-        ts.keyer_mode.cap[macro_idx][cap_idx] = '\0';
-    }
-}
 
 
-/**
- * @brief 获取宏按键(电键记忆按键)的标签文本和颜色
- * @param macro_idx 宏按键索引
- * @param cap_p 输出标签文本指针
- * @param color_p 输出颜色指针
- * @return 宏按键功能激活时返回 true
- */
-bool UiDriver_DisplayMacroKeyerLabel(int8_t macro_idx, const char** cap_p, uint32_t* color_p)
-{
-    bool retval = ts.keyer_mode.active;
-    if (retval)
-    {
-        if (ts.keyer_mode.button_recording == macro_idx)
-        {
-            *cap_p = "REC";
-            *color_p = Red;
-        }
-        else
-        {
-            UiDriver_UpdateMacroKeyerLabel(macro_idx);
-            if (ts.keyer_mode.cap[macro_idx][0] == '\0')
-            {
-                *cap_p = "empty";
-                *color_p = Yellow;
-            }
-            else
-            {
-                *cap_p = (char*) ts.keyer_mode.cap[macro_idx];
-                *color_p = White;
-            }
-        }
-    }
 
-    return retval;
-}
 
 
 /**
@@ -1421,28 +1581,7 @@ void UiDriver_DisplayFButton_F1MenuExit()
 	const char* cap;
 	uint32_t color;
 
-	if (UiDriver_DisplayMacroKeyerLabel(KEYER_BUTTON_1, &cap, &color) == false)
-	{
-		if (!ts.menu_var_changed)
-		{
-
-			if (ts.menu_mode)
-			{
-				cap = "EXIT";
-				color = Yellow;
-			}
-			else
-			{
-				cap = "MENU";
-				color = White;
-			}
-		}
-		else
-		{
-			cap = ts.menu_mode?"EXIT *":"MENU *";
-			color = Orange;
-		}
-	}
+	UiModel_GetFButtonLabel(1, &cap, &color);
 	UiDriver_DrawFButtonLabel(1, cap, color);
 }
 
@@ -1456,14 +1595,7 @@ static void UiDriver_DisplayFButton_F2SnapMeter()
 	const char* cap;
 	uint32_t color;
 
-	if (UiDriver_DisplayMacroKeyerLabel(KEYER_BUTTON_2, &cap, &color) == false)
-	{
-
-		cap = "SNAP";
-		color = White;    // 是 - 用颜色指示
-//		color = White;
-//		cap = "METER"(表头)
-	}
+	UiModel_GetFButtonLabel(2, &cap, &color);
 	UiDriver_DrawFButtonLabel(2,cap,color);
 }
 
@@ -1479,20 +1611,7 @@ static void UiDriver_FButton_F3MemSplit()
 	const char* cap;
 	uint32_t color;
 
-	if (UiDriver_DisplayMacroKeyerLabel(KEYER_BUTTON_3, &cap, &color) == false)
-	{
-		if (ts.vfo_mem_flag)            // 当前是否处于 VFO 模式?
-		{
-			cap = "MEM";
-			color = White;    // 是 - 用颜色指示
-		}
-		else
-		{
-			color = is_splitmode() ?
-					SPLIT_ACTIVE_COLOUR : SPLIT_INACTIVE_COLOUR;
-			cap = "SPLIT";
-		}
-	}
+	UiModel_GetFButtonLabel(3, &cap, &color);
 	UiDriver_DrawFButtonLabel(3, cap, color);
 }
 
@@ -1504,15 +1623,10 @@ static void UiDriver_FButton_F3MemSplit()
 static inline void UiDriver_FButton_F4ActiveVFO()
 {
 	const char* cap;
-	if (ts.keyer_mode.active)
-	{
-		cap = " "; //FIXME 此处将来会是 DEL(删除)
-	}
-	else
-	{
-		cap = is_vfo_b() ? "VFO B" : "VFO A";
-	}
-	UiDriver_DrawFButtonLabel(4, cap, White);
+	uint32_t color;
+
+	UiModel_GetFButtonLabel(4, &cap, &color);
+	UiDriver_DrawFButtonLabel(4, cap, color);
 }
 
 
@@ -1522,16 +1636,9 @@ static inline void UiDriver_FButton_F4ActiveVFO()
 static inline void UiDriver_FButton_F5Tune()
 {
 	const char* cap;
+	uint32_t color;
 
-	uint32_t color = RadioManagement_IsTxDisabled() ? Grey1 : (ts.tune ? Red : White);
-	if (ts.keyer_mode.active)
-	{
-		cap = ts.buffered_tx ? "TXRX B" : "TXRX U";
-	}
-	else
-	{
-		cap = "TUNE";
-	}
+	UiModel_GetFButtonLabel(5, &cap, &color);
 	UiDriver_DrawFButtonLabel(5, cap, color);
 }
 
@@ -1875,105 +1982,50 @@ static void UiDriver_PressHoldStep(uchar is_up)
 }
 
 
+
 /**
  * @brief 显示当前解调模式
  */
 void UiDriver_DisplayDemodMode()
 {
 	// 清除控件
-	char* txt = "???";
+	const char* txt = UiModel_GetDemodModeText();
 	uint16_t clr_fg = White,clr_bg = Blue;
 
-	// 创建解码模式(USB/LSB/AM/FM/CW)
-	switch(ts.dmod_mode)
+	/*
+	 * FM 的底色不只取决于模式,还取决于静噪/亚音突发状态,所以这段颜色逻辑
+	 * 留在落笔这一侧;文本本身由 UiModel_GetDemodModeText() 统一给出。
+	 */
+	if (ts.dmod_mode == DEMOD_FM)
 	{
-	case DEMOD_USB:
-		txt = "USB";
-		break;
-	case DEMOD_LSB:
-		txt = "LSB";
-		break;
-	case DEMOD_SAM:
-		if(ads.sam_sideband == SAM_SIDEBAND_LSB)
+		if(ts.txrx_mode == TRX_MODE_RX)
 		{
-			txt = "SAM-L";
-		}
-		else if (ads.sam_sideband == SAM_SIDEBAND_USB)
-		{
-			txt = "SAM-U";
-		}
-#ifdef USE_TWO_CHANNEL_AUDIO
-		else if (ads.sam_sideband == SAM_SIDEBAND_STEREO)
-		{
-			txt = "SAM-S";
-		}
-#endif
-		else
-		{
-			txt = "SAM";
-		}
-		break;
-	case DEMOD_AM:
-		txt = "AM";
-		break;
-	case DEMOD_FM:
-		txt = RadioManagement_FmDevIs5khz() ? "FM-W" : "FM-N";
-		{
-			if(ts.txrx_mode == TRX_MODE_RX)
+			if(ads.fm_conf.squelched == false)
 			{
-				if(ads.fm_conf.squelched == false)
+				// 音频是否未被静噪?
+				if((ads.fm_conf.subaudible_tone_detected) && (ts.fm_subaudible_tone_det_select))
 				{
-					// 音频是否未被静噪?
-					if((ads.fm_conf.subaudible_tone_detected) && (ts.fm_subaudible_tone_det_select))
-					{
-						// 亚音频解码是否启用且正在检测到音调?
-						clr_fg =  Black;
-						clr_bg = Red2;	// 未静噪、音频通过 - 改变颜色!
-					}
-					else  	// 音调解码器已禁用 - 仅静噪
-					{
-						clr_fg = Black;
-						clr_bg = White;	// 未静噪、音频通过 - 改变颜色,但与音调检测时不同
-					}
+					// 亚音频解码是否启用且正在检测到音调?
+					clr_fg =  Black;
+					clr_bg = Red2;	// 未静噪、音频通过 - 改变颜色!
 				}
-			}
-			else if(ts.txrx_mode == TRX_MODE_TX)	 	// 处于发射模式?
-			{
-				if(ads.fm_conf.tone_burst_active)	 		// 是 - 亚音突发是否激活?
+				else  	// 音调解码器已禁用 - 仅静噪
 				{
 					clr_fg = Black;
-					clr_bg = Yellow;	// 是,将"FM"显示为黄色
+					clr_bg = White;	// 未静噪、音频通过 - 改变颜色,但与音调检测时不同
 				}
 			}
-			break;
 		}
-	case DEMOD_CW:
-		txt = ts.cw_lsb?"CW-L":"CW-U";
-		break;
-	case DEMOD_DIGI:
-		switch(ts.digital_mode)
+		else if(ts.txrx_mode == TRX_MODE_TX)	 	// 处于发射模式?
 		{
-		case DigitalMode_RTTY:
-			txt = ts.digi_lsb?"RT-L":"RT-U";
-			break;
-		case DigitalMode_BPSK:
-			txt = ts.digi_lsb?"PSK-L":"PSK-U";
-			break;
-		default:
-			txt = ts.digi_lsb?"DI-L":"DI-U";
+			if(ads.fm_conf.tone_burst_active)	 		// 是 - 亚音突发是否激活?
+			{
+				clr_fg = Black;
+				clr_bg = Yellow;	// 是,将"FM"显示为黄色
+			}
 		}
-		break;
-#ifdef USE_TWO_CHANNEL_AUDIO
-	case DEMOD_IQ:
-		txt = "IQ-S";
-		break;
-	case DEMOD_SSBSTEREO:
-		txt = "SSB-S";
-		break;
-#endif
-		default:
-			break;
 	}
+
 	UiLcdHy28_PrintTextCentered(ts.Layout->DEMOD_MODE_MASK.x,ts.Layout->DEMOD_MODE_MASK.y,ts.Layout->DEMOD_MODE_MASK.w,txt,clr_fg,clr_bg,0);
 
 #ifdef UI_BRD_MCHF
@@ -1989,6 +2041,7 @@ void UiDriver_DisplayDemodMode()
 
 	UiDriver_DisplayModulationType();
 }
+
 
 /**
  * @brief 以可视化方式指示调谐旋钮所选的步进大小。
@@ -2024,16 +2077,11 @@ void UiDriver_DisplayFreqStepSize()
 	// UiLcdHy28_DrawFullRect(POS_TUNE_STEP_X,POS_TUNE_STEP_Y-1,POS_TUNE_STEP_MASK_H,POS_TUNE_STEP_MASK_W,stepsize_background);
 
 	char step_name[10];
-	// 我知道下面的代码绝不可能赢得最易读代码奖,
-	// 但它能够以还算合理的方式显示任意频率步进。
-	// kHz/MHz 时只显示整 kHz/MHz,不显示小数部分。
-	// 显示小数部分需要更多编码,目前尚无必要
-	const int32_t pow10 = log10f(df.tuning_step);
+	UiModel_GetStepName(step_name, sizeof(step_name));
+
+	const int32_t pow10 = (df.tuning_step > 0) ? (int32_t)log10f(df.tuning_step) : 0;
 	const int32_t digit_group = pow10/3;
 	const int32_t digit_idx = pow10%3;
-
-	const char* stepUnitPrefix[] = { "","k","M","G","T"};
-	snprintf(step_name,10,"%d%sHz",(int)(df.tuning_step/exp10((digit_group)*3)), stepUnitPrefix[digit_group]);
 
 	UiLcdHy28_PrintTextCentered(ts.Layout->TUNE_STEP.x,ts.Layout->TUNE_STEP.y,ts.Layout->TUNE_STEP.w,step_name,color,stepsize_background,0);
 
@@ -2272,6 +2320,14 @@ SpectrumMode_t UiDriver_GetSpectrumMode()
  */
 static void UiDriver_CreateDesktop()
 {
+#if defined(UHSDR_LVGL_UI)
+	/*
+	 * 旧桌面已经下线,主界面由 LVGL 接管(UiScreenMain_Create)。
+	 * 增量刷新缓存全部作废,免得将来恢复旧渲染器时停在空白上。
+	 */
+	UiDriver_InvalidateDisplayCaches();
+	UiScreenMain_Create();
+#else
 	// 关闭背光 - 隐藏启动徽标
 	UiLcdHy28_BacklightEnable(false);
 
@@ -2320,6 +2376,7 @@ static void UiDriver_CreateDesktop()
 
 	// 打开背光 - 仅在所有内容绘制完成后
 	UiLcdHy28_BacklightEnable(true);
+#endif /* UHSDR_LVGL_UI */
 }
 
 
@@ -3167,6 +3224,7 @@ static void UiDriver_UpdateFreqDisplay(uint64_t dial_freq, uint32_t pos_x_loc, u
  * @param color 颜色
  * @param mode 模式: 0 = 自动, 1= 强制普通(大数字), 2= 强制上方小数字, 3 = 强制下方小数字, 4 = 副显示
  */
+
 static void UiDriver_UpdateLcdFreq(ulong dial_freq, uint16_t color, uint16_t mode)
 {
 	if(ts.frequency_lock)
@@ -3183,45 +3241,12 @@ static void UiDriver_UpdateLcdFreq(ulong dial_freq, uint16_t color, uint16_t mod
 		// 否 - 使用普通大小的大数字
 	}
 
-	uint64_t disp_freq;
+	bool transverter_active = false;
+	uint64_t disp_freq = UiModel_GetDisplayFrequency(dial_freq, mode, &transverter_active);
 
-	// 如果处于变频器(transverter)模式,主显示以 Blue2 颜色显示转换后的频率
-	// 副显示始终显示真实的未转换频率
-
-	if(RadioManagement_Transverter_IsEnabled() && mode != UFM_SECONDARY)	 	// 变频器模式已激活?
+	if (transverter_active)
 	{
-	    uint8_t txrx_mode = (mode == UFM_LARGE) ?
-	            ts.txrx_mode
-	            :
-	            (mode == UFM_SMALL_TX ? TRX_MODE_TX : TRX_MODE_RX);
-
-		disp_freq = RadioManagement_Transverter_GetFreq(dial_freq, txrx_mode);
-		// 按本振倍频缩放并加上变频器频率偏移
 		color = Blue2;
-	}
-	else
-	{
-	    disp_freq = dial_freq;
-	}
-
-	// 处理"CW 接收"模式下的频率显示偏移
-	if(ts.dmod_mode == DEMOD_CW)	 		// 处于 CW 模式?
-	{
-		switch(ts.cw_offset_mode)
-		{
-		case CW_OFFSET_LSB_RX:	// 是 - 处于带显示偏移的 LSB 模式?
-		case CW_OFFSET_USB_RX:	// 处于带显示偏移的 USB 模式?
-		case CW_OFFSET_AUTO_RX:	// 处于带显示偏移的"自动"模式?
-			if(ts.cw_lsb)
-			{
-				disp_freq -= ts.cw_sidetone_freq;		// 是 - LSB - 显示频率减去侧音量
-			}
-			else
-			{
-				disp_freq += ts.cw_sidetone_freq;		// 是 - USB - 显示频率加上侧音量
-			}
-			break;
-		}
 	}
 
     uint16_t       pos_y_loc;
@@ -3410,9 +3435,21 @@ void UiDriver_KeyboardProcessOldClicks()
     // 状态机 - 处理旧的单击
     if(ks.button_processed == false)
     {
+        /*
+         * 正在跟踪的按钮(含长按期间)每轮都清它的"按下沿"标记。
+         * 沿是按下约 3 ms 后才由 ISR 消抖置位的,晚于状态机首次看到按下,
+         * 只在首次检测时清一次会漏掉它,松开后被补成第二次单击。
+         */
+        if(ks.button_pressed)
+        {
+            Keypad_ButtonLatchConsume((uint32_t)ks.button_id);
+        }
+
         // 状态机 - 单击或释放(去抖滤波)
         if(ks.button_pressed == false)
         {
+            bool seen_now = false;
+
             // 扫描逻辑按键输入(硬件按键扫描的结果),
             // 该算法优先选择编号最小的被按下按键
             for(int i = 0; i < BUTTON_NUM; i++)
@@ -3427,9 +3464,41 @@ void UiDriver_KeyboardProcessOldClicks()
                     ks.debounce_time  = 0;
                     ks.debounce_check_complete    = 0;
                     ks.press_hold         = 0;
+                    seen_now = true;
+                    Keypad_ButtonLatchConsume((uint32_t)i);
                     //printf("button_pressed %02x\n\r",ks.button_id);
                     // 退出；每次仅处理一次点击
                     break;
+                }
+            }
+
+            /*
+             * 一次重绘能让主循环停上百毫秒,几十毫秒的短按可能整个落在两次采样之间:
+             * 状态机看不到"按下",这次按键就丢了。这里用扫描层留下的"按下的边沿"
+             * 补一次短按 —— 只补单击(长按需要持续按住,必然会被看到),不进消抖流程。
+             * 还按着的按钮不算(它们会走正常路径),否则同一次按键会被认成两次。
+             */
+            if(seen_now == false)
+            {
+                const uint32_t latch = Keypad_ButtonLatch() & ~Keypad_ButtonStates();
+
+                if(latch != 0u)
+                {
+                    for(int i = 0; i < BUTTON_NUM; i++)
+                    {
+                        if((latch & (1u << i)) != 0u)
+                        {
+                            ks.button_id      = i;
+                            ks.button_pressed = false;
+                            ks.button_released = 0;
+                            ks.button_just_pressed = 0;
+                            ks.press_hold     = 0;
+                            ks.debounce_time  = 0;
+                            ks.button_processed = 1;      // 直接当作一次完成的单击
+                            Keypad_ButtonLatchConsume((uint32_t)i);
+                            break;
+                        }
+                    }
                 }
             }
         }
@@ -4226,104 +4295,6 @@ static bool UiDriver_CheckFrequencyEncoder()
  */
 #ifdef UI_BRD_MCHF
 
-/**
- * @brief E4 ADJ 模式可调整参数枚举
- *
- * 定义 ADJ (调整) 模式下所有可通过编码器调整的参数。
- * 参数按功能分组排列，部分参数仅在特定条件下可用。
- */
-typedef enum
-{
-    E4_ADJ_AF_GAIN = 0,   ///< 音频增益 (AF Gain)
-    E4_ADJ_RF_GAIN,       ///< RF 增益 / FM 静噪阈值
-    E4_ADJ_RIT,           ///< RIT 偏移 (仅接收模式)
-    E4_ADJ_INPUT_GAIN,    ///< 输入增益 (MIC/LINE)
-    E4_ADJ_TX_COMP,       ///< 发射压缩器等级
-    E4_ADJ_NB_LEVEL,      ///< 噪声抑制器 (NB) 强度
-    E4_ADJ_NR_LEVEL,      ///< 降噪 (NR) 强度
-    E4_ADJ_BASS,          ///< 低音增益
-    E4_ADJ_TREBLE,        ///< 高音增益
-    E4_ADJ_NOTCH_FREQ,    ///< 手动陷波频率
-    E4_ADJ_PEAK_FREQ,     ///< 峰值滤波频率
-    E4_ADJ_CW_SPEED,      ///< CW 键控速度 (WPM)
-    E4_ADJ_SIDETONE,      ///< 侧音增益
-    E4_ADJ_RTTY_SPEED,    ///< RTTY 速度
-    E4_ADJ_RTTY_SHIFT,    ///< RTTY 频移
-    E4_ADJ_PSK_SPEED,     ///< PSK 速度
-    E4_ADJ_QUICK,         ///< 快捷功能入口
-    E4_ADJ_COUNT          ///< 参数总数
-} UiE4AdjustId;
-
-/**
- * @brief E4 QCK 模式快捷功能枚举
- *
- * 定义 QCK (快捷) 模式下所有可用的快捷功能。
- * 这些功能提供快速访问常用设置的途径。
- */
-typedef enum
-{
-    E4_QCK_NB = 0,        ///< 噪声抑制器开关
-    E4_QCK_DSP,           ///< DSP 模式切换
-    E4_QCK_INPUT,         ///< 发射输入源选择
-    E4_QCK_MACRO,         ///< 宏按键
-    E4_QCK_KEYER_MODE,    ///< 键控模式
-    E4_QCK_DIGITAL_MODE,  ///< 数字模式选择
-    E4_QCK_FILTER,        ///< 滤波器选择
-    E4_QCK_BAND,          ///< 频段选择
-    E4_QCK_DYNAMIC_TUNE,  ///< 动态调谐
-    E4_QCK_SPECTRUM,      ///< 频谱显示
-    E4_QCK_COUNT          ///< 功能总数
-} UiE4QuickId;
-
-/**
- * @brief E4 项目文本结构
- *
- * 存储每个 E4 项目的短名称 (用于紧凑行显示)
- * 和长名称 (用于活动行显示)。
- */
-typedef struct
-{
-    const char* short_name;  ///< 短名称 (3-4字符)
-    const char* long_name;   ///< 长名称 (完整描述)
-} UiE4ItemText;
-
-/** @brief ADJ 模式参数文本表 */
-static const UiE4ItemText ui_e4_adjust_text[E4_ADJ_COUNT] =
-{
-    { "AFG", "Audio Gain" },      // E4_ADJ_AF_GAIN
-    { "AGC", "RF/SQL Gain" },     // E4_ADJ_RF_GAIN
-    { "RIT", "RIT Offset" },      // E4_ADJ_RIT
-    { "IN",  "Input Gain" },      // E4_ADJ_INPUT_GAIN
-    { "CMP", "TX Compress" },     // E4_ADJ_TX_COMP
-    { "NB",  "NB Strength" },     // E4_ADJ_NB_LEVEL
-    { "NR",  "NR Strength" },     // E4_ADJ_NR_LEVEL
-    { "BAS", "Bass Gain" },       // E4_ADJ_BASS
-    { "TRB", "Treble Gain" },     // E4_ADJ_TREBLE
-    { "MNT", "Notch Freq" },      // E4_ADJ_NOTCH_FREQ
-    { "PEK", "Peak Freq" },       // E4_ADJ_PEAK_FREQ
-    { "WPM", "CW Speed" },        // E4_ADJ_CW_SPEED
-    { "STG", "Sidetone Gain" },   // E4_ADJ_SIDETONE
-    { "RTS", "RTTY Speed" },      // E4_ADJ_RTTY_SPEED
-    { "SFT", "RTTY Shift" },      // E4_ADJ_RTTY_SHIFT
-    { "PSK", "PSK Speed" },       // E4_ADJ_PSK_SPEED
-    { "Q",   "Quick Actions" }    // E4_ADJ_QUICK
-};
-
-/** @brief QCK 模式快捷功能文本表 */
-static const UiE4ItemText ui_e4_quick_text[E4_QCK_COUNT] =
-{
-    { "NB",  "Noise Blank" },     // E4_QCK_NB
-    { "DSP", "DSP Mode" },        // E4_QCK_DSP
-    { "IN",  "TX Input" },        // E4_QCK_INPUT
-    { "MAC", "Macro Keys" },      // E4_QCK_MACRO
-    { "KMD", "Keyer Mode" },      // E4_QCK_KEYER_MODE
-    { "DIG", "Digital Mode" },    // E4_QCK_DIGITAL_MODE
-    { "FIL", "Filter" },          // E4_QCK_FILTER
-    { "BND", "Band" },            // E4_QCK_BAND
-    { "DYN", "Dynamic Tune" },    // E4_QCK_DYNAMIC_TUNE
-    { "SCP", "Spectrum" }         // E4_QCK_SPECTRUM
-};
-
 static int8_t UiDriver_E4Direction(int32_t pot_diff)
 {
     return pot_diff < 0 ? -1 : 1;
@@ -4371,8 +4342,6 @@ static bool UiDriver_E4QuickApplicable(uint8_t item)
         return ts.dmod_mode != DEMOD_CW;
     case E4_QCK_FILTER:
         return !ts.tune;
-    case E4_QCK_BAND:
-        return ts.txrx_mode == TRX_MODE_RX;
     default:
         return true;
     }
@@ -4392,15 +4361,50 @@ static uint8_t UiDriver_E4NextApplicable(uint8_t current, int8_t direction, uint
     return current;
 }
 
+/**
+ * @brief 平表上的适用性:位置先映射到枚举,再按 ADJ / QCK 分派。
+ */
+static bool UiDriver_E4ItemApplicable(uint8_t index)
+{
+    if (index >= (uint8_t)UI_E4_ITEM_COUNT)
+    {
+        return false;
+    }
+
+    const uint8_t item = UiModel_E4ItemId(index);
+    return UiModel_E4ItemIsQuick(index)
+            ? UiDriver_E4QuickApplicable(item)
+            : UiDriver_E4AdjustApplicable(item);
+}
+
+/**
+ * @brief 平表可用性位掩码:bit i = 位置 i 当前可用(光标能停上去)。
+ *
+ * 视图层用它把右侧格子过滤成"接下来真正能转到的项"。没有这个过滤时,
+ * 列表会按位置连续取 4 项,而转动会跳过不可用项 —— 两边顺序对不上,
+ * 典型现象是停在 AGC 时右边四格全是转不到的项。
+ */
+uint32_t UiDriver_E4UsableMask(void)
+{
+    uint32_t mask = 0;
+
+    for (uint8_t i = 0; i < (uint8_t)UI_E4_ITEM_COUNT; i++)
+    {
+        if (UiDriver_E4ItemApplicable(i))
+        {
+            mask |= (1UL << i);
+        }
+    }
+
+    return mask;
+}
+
 static void UiDriver_E4EnsureSelection(void)
 {
-    if (!UiDriver_E4AdjustApplicable(ui_e4_adjust_item))
+    if (!UiDriver_E4ItemApplicable(ui_e4_cursor))
     {
-        ui_e4_adjust_item = UiDriver_E4NextApplicable(ui_e4_adjust_item, 1, E4_ADJ_COUNT, UiDriver_E4AdjustApplicable);
-    }
-    if (!UiDriver_E4QuickApplicable(ui_e4_quick_item))
-    {
-        ui_e4_quick_item = UiDriver_E4NextApplicable(ui_e4_quick_item, 1, E4_QCK_COUNT, UiDriver_E4QuickApplicable);
+        ui_e4_cursor = UiDriver_E4NextApplicable(ui_e4_cursor, 1,
+                UI_E4_ITEM_COUNT, UiDriver_E4ItemApplicable);
     }
 }
 
@@ -4465,9 +4469,6 @@ static void UiDriver_E4FormatAdjustValue(uint8_t item, char* out, size_t out_len
     case E4_ADJ_PSK_SPEED:
         snprintf(out, out_len, "%s", psk_speeds[psk_ctrl_config.speed_idx].label);
         break;
-    case E4_ADJ_QUICK:
-        snprintf(out, out_len, "OPEN");
-        break;
     default:
         snprintf(out, out_len, "-");
         break;
@@ -4522,25 +4523,49 @@ static void UiDriver_E4FormatQuickValue(uint8_t item, char* out, size_t out_len)
         AudioFilter_GetNamesOfFilterPath(ts.filter_path, names);
         snprintf(out, out_len, "%s", names[1] != NULL ? names[1] : names[0]);
         break;
-    case E4_QCK_BAND:
-        snprintf(out, out_len, "%s", ts.band != NULL ? ts.band->name : "GEN");
-        break;
     case E4_QCK_DYNAMIC_TUNE:
         snprintf(out, out_len, "%s", (ts.flags1 & FLAGS1_DYN_TUNE_ENABLE) ? "ON" : "OFF");
-        break;
-    case E4_QCK_SPECTRUM:
-        switch (UiDriver_GetSpectrumMode())
-        {
-        case SPECTRUM_WATERFALL: snprintf(out, out_len, "WFALL"); break;
-        case SPECTRUM_SCOPE: snprintf(out, out_len, "SCOPE"); break;
-        case SPECTRUM_DUAL: snprintf(out, out_len, "DUAL"); break;
-        default: snprintf(out, out_len, "OFF"); break;
-        }
         break;
     default:
         snprintf(out, out_len, "-");
         break;
     }
+}
+
+/**
+ * @brief 把某个 E4 项目的当前值格式化成短串("ON" / "12" / "MIC 5" …)。
+ *
+ * index 是**显示位置**,先经模型层映射到 ADJ / QCK 枚举值再分派。给界面
+ * 模型层用:选项条上每一格都要显示自己的值,不只是当前项。
+ */
+void UiDriver_E4FormatValue(uint8_t index, char* out, size_t out_len)
+{
+    if (out == NULL || out_len == 0)
+    {
+        return;
+    }
+
+#ifdef UI_BRD_MCHF
+    if (index >= (uint8_t)UI_E4_ITEM_COUNT)
+    {
+        out[0] = '\0';
+    }
+    else
+    {
+        const uint8_t item = UiModel_E4ItemId(index);
+        if (UiModel_E4ItemIsQuick(index))
+        {
+            UiDriver_E4FormatQuickValue(item, out, out_len);
+        }
+        else
+        {
+            UiDriver_E4FormatAdjustValue(item, out, out_len);
+        }
+    }
+#else
+    (void)index;
+    out[0] = '\0';
+#endif
 }
 
 /**
@@ -4642,55 +4667,34 @@ static void UiDriver_E4BuildVisibleItems(uint8_t* visible, uint8_t visible_count
     }
 }
 
-static void UiDriver_E4RenderAdjustPanel(void)
+/**
+ * @brief 渲染 E4 面板:现在只有一张平表,参数项与快捷功能项排在一起。
+ *
+ * 中间那行(第 2 行)是当前项,显示全称 + 值;快捷功能项在左侧标一个 "Q",
+ * 其余是上下各两行的紧凑项。
+ */
+static void UiDriver_E4RenderListPanel(void)
 {
     uint8_t visible[E4_ADJ_VISIBLE_COUNT];
     char value[20];
 
-    UiDriver_E4BuildVisibleItems(visible, E4_ADJ_VISIBLE_COUNT, ui_e4_adjust_item,
-            E4_ADJ_COUNT, UiDriver_E4AdjustApplicable);
+    UiDriver_E4BuildVisibleItems(visible, E4_ADJ_VISIBLE_COUNT, ui_e4_cursor,
+            UI_E4_ITEM_COUNT, UiDriver_E4ItemApplicable);
     for (uint8_t row = 0; row < E4_ADJ_VISIBLE_COUNT; row++)
     {
         const uint8_t item = visible[row];
-        UiDriver_E4FormatAdjustValue(item, value, sizeof(value));
+        UiDriver_E4FormatValue(item, value, sizeof(value));
         if (row == 2U)
         {
-            UiDriver_E4DrawActiveRows(E4_PANEL_ACTIVE_Y, ui_e4_adjust_text[item].long_name, value,
-                    false, ui_e4_state == UI_E4_ADJ_SET);
+            UiDriver_E4DrawActiveRows(E4_PANEL_ACTIVE_Y, UiModel_E4ItemLong(item), value,
+                    UiModel_E4ItemIsQuick(item), ui_e4_state == UI_E4_SET);
         }
         else
         {
             const uint16_t y = row < 2U
                     ? (uint16_t)(E4_PANEL_Y + row * E4_PANEL_ROW_H)
                     : (uint16_t)(E4_PANEL_ACTIVE_Y + E4_PANEL_ACTIVE_H + (row - 3U) * E4_PANEL_ROW_H);
-            UiDriver_E4DrawCompactRow(y, ui_e4_adjust_text[item].short_name, value);
-        }
-    }
-    UiDriver_E4DrawBorder(E4_PANEL_X, E4_PANEL_FRAME_Y, E4_PANEL_W, E4_PANEL_FRAME_H, Orange, 2U);
-}
-
-static void UiDriver_E4RenderQuickPanel(void)
-{
-    uint8_t visible[E4_QUICK_VISIBLE_COUNT];
-    char value[20];
-
-    UiDriver_E4BuildVisibleItems(visible, E4_QUICK_VISIBLE_COUNT, ui_e4_quick_item,
-            E4_QCK_COUNT, UiDriver_E4QuickApplicable);
-    for (uint8_t row = 0; row < E4_QUICK_VISIBLE_COUNT; row++)
-    {
-        const uint8_t item = visible[row];
-        UiDriver_E4FormatQuickValue(item, value, sizeof(value));
-        if (row == 2U)
-        {
-            UiDriver_E4DrawActiveRows(E4_PANEL_ACTIVE_Y, ui_e4_quick_text[item].long_name, value,
-                    true, ui_e4_state == UI_E4_QCK_SET);
-        }
-        else
-        {
-            const uint16_t y = row < 2U
-                    ? (uint16_t)(E4_PANEL_Y + row * E4_PANEL_ROW_H)
-                    : (uint16_t)(E4_PANEL_ACTIVE_Y + E4_PANEL_ACTIVE_H + (row - 3U) * E4_PANEL_ROW_H);
-            UiDriver_E4DrawCompactRow(y, ui_e4_quick_text[item].short_name, value);
+            UiDriver_E4DrawCompactRow(y, UiModel_E4ItemShort(item), value);
         }
     }
     UiDriver_E4DrawBorder(E4_PANEL_X, E4_PANEL_FRAME_Y, E4_PANEL_W, E4_PANEL_FRAME_H, Orange, 2U);
@@ -4804,15 +4808,8 @@ static void UiDriver_E4RenderPanel(void)
     // 使用最大高度确保完全清除
     UiLcdHy28_DrawFullRect(E4_PANEL_X, E4_PANEL_FRAME_Y, E4_PANEL_CLEAR_H, E4_PANEL_W, Black);
 
-    // 根据当前状态渲染对应的面板
-    if (ui_e4_state == UI_E4_QCK_NAV || ui_e4_state == UI_E4_QCK_SET)
-    {
-        UiDriver_E4RenderQuickPanel();   // 快捷功能面板
-    }
-    else
-    {
-        UiDriver_E4RenderAdjustPanel();  // 参数调整面板
-    }
+    // 平表:参数项与快捷功能项混排,不再分两块面板
+    UiDriver_E4RenderListPanel();
 
     // 在 E4 面板下方绘制 DSP 状态框 (y=145)
     // 确保 DSP 状态与面板同步更新
@@ -4854,7 +4851,7 @@ static void UiDriver_E4RenderStepMarker(void)
     UiDriver_E4ClearStepMarker();
     // BW 调节模式期间编码器不再调谐,即使 ui_e4_state 仍是 TUNING
     // (从调谐模式直接长按 BW 进入)也不显示调谐位数标记。
-    if (ui_e4_state != UI_E4_TUNING || ui_e4_bw_mode || df.tuning_step == 0U)
+    if (ui_e4_state != UI_E4_TUNING || ui_e4_bw_mode || ui_e4_zoom_mode || df.tuning_step == 0U)
     {
         return;
     }
@@ -4910,10 +4907,8 @@ static void UiDriver_E4RenderStatus(void)
     {
         switch (ui_e4_state)
         {
-        case UI_E4_ADJ_NAV: snprintf(status, sizeof(status), "ADJ NAV"); break;
-        case UI_E4_ADJ_SET: snprintf(status, sizeof(status), "ADJ SET"); break;
-        case UI_E4_QCK_NAV: snprintf(status, sizeof(status), "QCK NAV"); break;
-        case UI_E4_QCK_SET: snprintf(status, sizeof(status), "QCK SET"); break;
+        case UI_E4_NAV: snprintf(status, sizeof(status), "E4 NAV"); break;
+        case UI_E4_SET: snprintf(status, sizeof(status), "E4 SET"); break;
         case UI_E4_TUNING: UiDriver_E4StepText(status, sizeof(status)); break;
         case UI_E4_MENU_NAV: snprintf(status, sizeof(status), "MNU NAV"); break;
         case UI_E4_MENU_SET: snprintf(status, sizeof(status), "MNU SET"); break;
@@ -4959,10 +4954,10 @@ static float32_t UiDriver_E4PeakMaxFrequency(void)
     return ts.filters_p != NULL && ts.filters_p->sample_rate_dec == RX_DECIMATION_RATE_24KHZ ? 10000.0f : 5000.0f;
 }
 
-static void UiDriver_E4AdjustValue(int8_t direction)
+static void UiDriver_E4AdjustValue(uint8_t item, int8_t direction)
 {
     const int32_t step = direction < 0 ? -1 : 1;
-    switch ((UiE4AdjustId)ui_e4_adjust_item)
+    switch ((UiE4AdjustId)item)
     {
     case E4_ADJ_AF_GAIN:
         ts.rx_gain[RX_AUDIO_SPKR].value = change_and_limit_uint(ts.rx_gain[RX_AUDIO_SPKR].value, step, 0, ts.rx_gain[RX_AUDIO_SPKR].max);
@@ -5090,9 +5085,9 @@ static void UiDriver_E4StepFilterPath(int8_t direction)
     AudioDriver_SetProcessingChain(ts.dmod_mode, false);
 }
 
-static void UiDriver_E4QuickValue(int8_t direction)
+static void UiDriver_E4QuickValue(uint8_t item, int8_t direction)
 {
-    switch ((UiE4QuickId)ui_e4_quick_item)
+    switch ((UiE4QuickId)item)
     {
     case E4_QCK_NB:
         if (direction > 0) ts.dsp.active |= DSP_NB_ENABLE;
@@ -5122,23 +5117,10 @@ static void UiDriver_E4QuickValue(int8_t direction)
         UiDriver_E4StepFilterPath(direction);
         UiDriver_UpdateDisplayAfterParamChange();
         break;
-    case E4_QCK_BAND:
-        UiDriver_ChangeBand(direction > 0);
-        break;
     case E4_QCK_DYNAMIC_TUNE:
         if (direction > 0) ts.flags1 |= FLAGS1_DYN_TUNE_ENABLE;
         else ts.flags1 &= ~FLAGS1_DYN_TUNE_ENABLE;
         break;
-    case E4_QCK_SPECTRUM:
-    {
-        SpectrumMode_t mode = UiDriver_GetSpectrumMode();
-        if (mode < SPECTRUM_WATERFALL || mode > SPECTRUM_DUAL) mode = SPECTRUM_DUAL;
-        mode = direction > 0 ? (SpectrumMode_t)(mode == SPECTRUM_DUAL ? SPECTRUM_WATERFALL : mode + 1) : (SpectrumMode_t)(mode == SPECTRUM_WATERFALL ? SPECTRUM_DUAL : mode - 1);
-        UiDriver_SetSpectrumMode(mode);
-        UiSpectrum_ResetSpectrum();
-        UiSpectrum_Init();
-        break;
-    }
     default:
         break;
     }
@@ -5148,28 +5130,46 @@ static void UiDriver_E4QuickValue(int8_t direction)
 
 static void UiDriver_E4HandleShortPress(void)
 {
+    if (ui_e4_zoom_mode)
+    {
+        ui_e4_zoom_mode = false;        // 再按一下:回到调谐
+        UiDriver_E4RenderPanel();
+        UiDriver_E4RenderStatus();
+        return;
+    }
     if (ui_e4_bw_mode)
     {
         // BW 调节模式期间 E4 按键不参与状态机,避免改动 ui_e4_state 而
         // 破坏"其他选项不动、退出后回到原本选项"。退出请再长按 BW 键。
         return;
     }
+    if (UiDriver_IsWatchScreen())
+    {
+        // 守听界面:短按只换调谐步进,不碰 E4 选项条的状态
+        UiDriver_ChangeTuningStep(false);
+        return;
+    }
     switch (ui_e4_state)
     {
-    case UI_E4_ADJ_NAV:
-        if (ui_e4_adjust_item == E4_ADJ_QUICK) ui_e4_state = UI_E4_QCK_NAV;
-        else ui_e4_state = UI_E4_ADJ_SET;
+    case UI_E4_NAV:
+        ui_e4_state = UI_E4_SET;
         break;
-    case UI_E4_ADJ_SET:
-        ui_e4_state = UI_E4_ADJ_NAV;
-        break;
-    case UI_E4_QCK_NAV:
-        ui_e4_state = UI_E4_QCK_SET;
-        break;
-    case UI_E4_QCK_SET:
-        ui_e4_state = UI_E4_QCK_NAV;
+    case UI_E4_SET:
+        ui_e4_state = UI_E4_NAV;
         break;
     case UI_E4_TUNING:
+#if defined(UHSDR_LVGL_UI)
+        // 双击进入频谱宽度调节:第二下落在窗口内时,撤销第一下已经做的步进切换
+        if (ui_e4_last_tune_press_ms != 0U
+                && (HAL_GetTick() - ui_e4_last_tune_press_ms) <= UI_E4_DBLCLICK_MS)
+        {
+            ui_e4_last_tune_press_ms = 0U;
+            UiDriver_ChangeTuningStep(true);
+            ui_e4_zoom_mode = true;
+            break;
+        }
+        ui_e4_last_tune_press_ms = HAL_GetTick() | 1U;
+#endif
         // E4 TUN 模式下,大字频率的调谐位数按"高位 -> 低位"顺序切换:
         // 每次短按把调谐步进减小一档,频率下方的白色下划线就从最高位往
         // 最低位方向移动(普通模式下为 100k -> 10k -> 1k -> 100 -> 10 -> 1 -> 回绕到 100k;
@@ -5202,15 +5202,24 @@ static void UiDriver_E4HandleLongPress(void)
     {
         return;
     }
+    if (UiDriver_IsWatchScreen() && ui_e4_bw_mode == false)
+    {
+        // 守听界面:长按在"调频率"和"调显示宽度"之间来回切
+        ui_e4_zoom_mode = !ui_e4_zoom_mode;
+        return;
+    }
+    if (ui_e4_zoom_mode)
+    {
+        ui_e4_zoom_mode = false;        // 长按也能退出
+        return;
+    }
     if (ui_e4_bw_mode)
     {
         // 同上:E4 长按在 BW 调节模式期间被拦截(否则会跳到 TUNING 而丢失 BW 模式)
         return;
     }
-    if (ui_e4_state == UI_E4_QCK_NAV || ui_e4_state == UI_E4_QCK_SET)
-        ui_e4_state = UI_E4_ADJ_NAV;
-    else if (ui_e4_state == UI_E4_TUNING)
-        ui_e4_state = UI_E4_ADJ_NAV;
+    if (ui_e4_state == UI_E4_TUNING)
+        ui_e4_state = UI_E4_NAV;
     else
         ui_e4_state = UI_E4_TUNING;
     UiDriver_E4RenderPanel();
@@ -5239,7 +5248,29 @@ static void UiDriver_CheckSingleEncoder(void)
         return;
     }
 
-    if (ui_e4_state == UI_E4_TUNING)
+    if (ui_e4_zoom_mode)
+    {
+        // 频谱宽度调节:每格改 ~10%(至少 1‰),顺时针变宽;连续量,不分档
+        const int32_t zd = UiDriverEncoderRead(ENCFREQ);
+        if (zd != 0)
+        {
+            UiDriver_LcdBlankingStartTimer();
+            int32_t pm = ui_sp_span_pm;
+            const int32_t n = (zd > 0) ? zd : -zd;
+            for (int32_t i = 0; i < n; i++)
+            {
+                const int32_t d = (pm / 10 > 1) ? pm / 10 : 1;
+                pm += (zd > 0) ? d : -d;
+            }
+            if (pm < UI_SP_SPAN_MIN_PM) { pm = UI_SP_SPAN_MIN_PM; }
+            if (pm > UI_SP_SPAN_MAX_PM) { pm = UI_SP_SPAN_MAX_PM; }
+            ui_sp_span_pm = (uint16_t)pm;
+        }
+        return;
+    }
+
+    // 守听界面没有选项条:不管 ui_e4_state 是什么,转动都是调频率
+    if (ui_e4_state == UI_E4_TUNING || UiDriver_IsWatchScreen())
     {
         // Drain movement while PC4 is held so it cannot be applied after the
         // short/long press event has been delivered.
@@ -5260,18 +5291,25 @@ static void UiDriver_CheckSingleEncoder(void)
     const int8_t direction = UiDriver_E4Direction(pot_diff);
     switch (ui_e4_state)
     {
-    case UI_E4_ADJ_NAV:
-        ui_e4_adjust_item = UiDriver_E4NextApplicable(ui_e4_adjust_item, direction, E4_ADJ_COUNT, UiDriver_E4AdjustApplicable);
+    case UI_E4_NAV:
+        ui_e4_cursor = UiDriver_E4NextApplicable(ui_e4_cursor, direction,
+                UI_E4_ITEM_COUNT, UiDriver_E4ItemApplicable);
         break;
-    case UI_E4_ADJ_SET:
-        UiDriver_E4AdjustValue(direction);
+    case UI_E4_SET:
+    {
+        // 平表里两种项的行为不同:参数项改数值,快捷功能项切开关/换选项。
+        // 光标是显示位置,先映射到枚举值再分派。
+        const uint8_t item = UiModel_E4ItemId(ui_e4_cursor);
+        if (UiModel_E4ItemIsQuick(ui_e4_cursor))
+        {
+            UiDriver_E4QuickValue(item, direction);
+        }
+        else
+        {
+            UiDriver_E4AdjustValue(item, direction);
+        }
         break;
-    case UI_E4_QCK_NAV:
-        ui_e4_quick_item = UiDriver_E4NextApplicable(ui_e4_quick_item, direction, E4_QCK_COUNT, UiDriver_E4QuickApplicable);
-        break;
-    case UI_E4_QCK_SET:
-        UiDriver_E4QuickValue(direction);
-        break;
+    }
     case UI_E4_TUNING:
         return;
     case UI_E4_MENU_NAV:
@@ -6431,31 +6469,6 @@ static void UiDriver_DisplayModulationType()
 	UiLcdHy28_PrintTextCentered(ts.Layout->DIGMODE.x,ts.Layout->DIGMODE.y,ts.Layout->DIGMODE.w,txt,color,bgclr,0);
 #endif
 }
-/**
- * 将毫瓦为单位的功率值转换为可用的以空字符结尾的字符串
- * @param txt 至少 5 个字符的字符数组
- * @param txt_len txt 数组的长度
- * @param power_mW 功率值，为 0 时结果为 "FULL"
- */
-void UiDriver_Power2String(char* txt, size_t txt_len,uint32_t power_mW)
-{
-    if (power_mW == 0 )
-    {
-        snprintf(txt,txt_len,"FULL");
-    }
-    else if (power_mW < 100)
-    {
-        snprintf(txt,txt_len,"%ldmW",(long)power_mW);
-    }
-    else if (power_mW < 1000)
-    {
-        snprintf(txt,txt_len,"0.%ldW",(long)(power_mW/100));
-    }
-    else
-    {
-        snprintf(txt,txt_len,"%ldW",(long)(power_mW/1000));
-    }
-}
 
 /**
  * @brief 函数：执行相关界面驱动操作
@@ -6465,7 +6478,7 @@ static void UiDriver_DisplayPowerLevel()
     uint16_t fg_clr = White;
     char txt[5];
 
-    UiDriver_Power2String(txt,sizeof(txt),ts.power);
+    UiModel_FormatPower(txt,sizeof(txt),ts.power);
 
     uint16_t bg_clr = Blue; // 正常工作
 
@@ -6640,6 +6653,32 @@ static void UiDriver_HandleSMeter()
 
 
 /**
+ * @brief 发射表读数(功率 / SWR / ALC / AUD),给 LVGL 视图取样用的窄口子。
+ *
+ * 换算公式(每个 VSWR 单位 4 点、ALC 取对数、音频峰值转 dB)都在下面
+ * UiDriver_HandleTXMeters() 里,这里只把算好的结果存一份,避免视图层再抄一遍。
+ */
+static uint8_t ui_tx_meter_val;         ///< 底部电平条读数 0..32
+static uint8_t ui_tx_meter_red = 13;    ///< 红色阈值
+static uint8_t ui_tx_power_val;         ///< 正向功率 0..32
+
+void UiDriver_TxMeterGet(uint8_t* val, uint8_t* red, uint8_t* power)
+{
+    if (val != NULL)
+    {
+        *val = ui_tx_meter_val;
+    }
+    if (red != NULL)
+    {
+        *red = ui_tx_meter_red;
+    }
+    if (power != NULL)
+    {
+        *power = ui_tx_power_val;
+    }
+}
+
+/**
  *
  * 功率、SWR、ALC 和音频指示器的处理
  */
@@ -6656,6 +6695,9 @@ static void UiDriver_HandleTXMeters()
         swrm.fwd_calc = 0;
         swrm.rev_calc = 0;
         swrm.high_vswr_detected = false;
+
+        ui_tx_meter_val = 0;
+        ui_tx_power_val = 0;
 
 	}
 	else
@@ -6757,6 +6799,35 @@ static void UiDriver_HandleTXMeters()
         UiDriver_UpdateTopMeterA(swrm.fwd_pwr * 3);
         // 显示选定的底部表值
         UiDriver_UpdateBtmMeter(btm_mtr_val, btm_mtr_red_level);   // 更新电平表并设置“红色”阈值
+
+        /* 同一批读数存一份给 LVGL 视图(旧渲染器在上面已经用完了) */
+        {
+            float v = btm_mtr_val;
+
+            if (v < 0.0f)
+            {
+                v = 0.0f;
+            }
+            if (v > (float)SMETER_MAX_LEVEL)
+            {
+                v = (float)SMETER_MAX_LEVEL;
+            }
+            ui_tx_meter_val = (uint8_t)v;
+
+            v = swrm.fwd_pwr * 3.0f;
+            if (v < 0.0f)
+            {
+                v = 0.0f;
+            }
+            if (v > (float)SMETER_MAX_LEVEL)
+            {
+                v = (float)SMETER_MAX_LEVEL;
+            }
+            ui_tx_power_val = (uint8_t)v;
+
+            ui_tx_meter_red = (btm_mtr_red_level > SMETER_MAX_LEVEL)
+                    ? SMETER_MAX_LEVEL : (uint8_t)btm_mtr_red_level;
+        }
 	}
 }
 
@@ -6923,6 +6994,26 @@ static bool UiDriver_HandleVoltage()
 		retval = pwmt.voltage != val_p;
 
 		pwmt.voltage = val_p;
+
+		/*
+		 * 读数低到不可能维持运行(5.00 V 以下)时,不要按"电池欠压"处理。
+		 *
+		 * 两种情况会读到这么低:台架上用调试板/外部 5 V 供电(电压分压器根本
+		 * 没被点亮),或者分压器没接。这时如果走欠压关机流程,会把 POWER_DOWN
+		 * 拉掉 —— 5 V 还在,板子进入半供电状态,SWD 直接失联(现象就是
+		 * "cannot read IDR"),得拔电重来。
+		 *
+		 * 真电池欠压是 9~11 V 那一档,离这个门限很远,不会误伤。
+		 */
+#define VOLTAGE_MEASUREMENT_FLOOR	500		/* 0.01 V → 5.00 V */
+
+		if (val_p < VOLTAGE_MEASUREMENT_FLOOR)
+		{
+			pwmt.undervoltage_detected = false;
+			ts.low_power_shutdown_time = ts.sysclock + LOW_POWER_SHUTDOWN_DELAY_TIME;
+
+			return retval;
+		}
 
 
 		uint32_t low_power_threshold = ((ts.low_power_config & LOW_POWER_THRESHOLD_MASK) + LOW_POWER_THRESHOLD_OFFSET) * 10;
@@ -7419,7 +7510,13 @@ void UiDriver_StartupScreen_LogIfProblem(bool isProblem, const char* txt)
 {
 	if (isProblem)
 	{
+#if !defined(UHSDR_LVGL_BOOT)
+		// 只有旧文本启动画面需要把错误逐行印到屏上。
+		// LVGL 启动画面由调用方用 UiBoot_LogXxx() 记结构化的一行,
+		// 这里只负责置标志(决定开机停留时长)。
 		startUpScreen_nextLineY = UiLcdHy28_PrintTextCentered(ts.Layout->StartUpScreen_START.x,startUpScreen_nextLineY,320,txt,Black,Red3,0);
+#endif
+		(void)txt;
 		startUpError = true;
 	}
 }
@@ -7464,16 +7561,20 @@ static void UiDriver_FirmwareVersionUpdateConfig()
  */
 void UiDriver_StartUpScreenInit()
 {
-#ifdef UHSDR_LVGL_P1
-	// P1 验证:刷一张 LVGL 测试画面(彩条 + 耗时),约 2 秒后返回,
-	// 随后原有启动流程照常清屏并绘制,屏幕行为与未引入 LVGL 时一致。
+#ifdef UHSDR_LVGL_P1_TEST
+	/* 仅用于验证 flush 链路的彩条测试画面,正常构建不启用。 */
 	UiLvgl_P1TestScreen();
 #endif
 #ifdef UHSDR_LVGL_P0
-	// P0 体积测量:只做 lv_init/lv_deinit,不绘制任何内容。
-	// 未定义该宏时为空函数,LVGL 不会被链接进来。
+	/* P0 体积测量:只做 lv_init/lv_deinit,不绘制任何内容。 */
 	UiLvgl_P0SmokeTest();
 #endif
+
+#if defined(UHSDR_LVGL_BOOT)
+	/* LVGL 启动画面接管时,清屏、版式、背光都在 UiBoot_Init() 里完成,
+	   之后每推进一个初始化阶段由 mchfMain() 调一次 UiBoot_Stage()。 */
+	UiBoot_Init();
+#else
 	char   tx[100];
 	//uint32_t clr;
 	// 全部清除
@@ -7495,11 +7596,11 @@ void UiDriver_StartUpScreenInit()
 
 	nextY = UiLcdHy28_PrintTextCentered(ts.Layout->StartUpScreen_START.x, nextY + 3, 320, "" UHSDR_LICENCE "\n" UHSDR_REPO, White, Black, 0);
 
-    // 显示重要错误状态
-    startUpScreen_nextLineY = nextY + 10; // 将 y 坐标重置为错误消息的第一行
+	// 显示重要错误状态
+	startUpScreen_nextLineY = nextY + 10; // 将 y 坐标重置为错误消息的第一行
 
 	UiLcdHy28_BacklightEnable(true);
-
+#endif
 }
 
 /**
@@ -7515,14 +7616,28 @@ void UiDriver_StartUpScreenFinish()
 
 	bool osc_present_problem = osc->isPresent() == false;
 
+	UiBoot_LogOsc();
 	UiDriver_StartupScreen_LogIfProblem(osc_present_problem, "Local Oscillator NOT Detected!");
 
 	// 仅当当前 LO 需要外部温度传感器(Si570)且 TCXO 已启用时,
 	// 传感器缺失才算问题。Si5351A 自带 TCXO,不需要 MCP9801,
 	// 因此不得在此报告传感器错误。
-	if(SoftTcxo_IsSupported() && RadioManagement_TcxoIsEnabled())
+	// 只有需要外部温度传感器的本振(Si570)才看 MCP9801。
+	// Si5351A 自带 TCXO/晶振,固件根本不探测它 —— 没装传感器不是故障,
+	// 所以既不出日志行,也不置错误。
+	if(SoftTcxo_IsSupported())
 	{
-		UiDriver_StartupScreen_LogIfProblem(lo.sensor_present == false, "MCP9801 Temp Sensor NOT Detected!");
+		const bool tcxo_needed = RadioManagement_TcxoIsEnabled();
+
+		// 传感器装了、或者确实需要它,才值得占一行
+		if(lo.sensor_present || tcxo_needed)
+		{
+			UiBoot_LogTcxo(lo.sensor_present);
+		}
+
+		// 只有在启用温度补偿却读不到传感器时,才算真错误
+		UiDriver_StartupScreen_LogIfProblem(tcxo_needed && (lo.sensor_present == false),
+				"MCP9801 Temp Sensor NOT Detected!");
 	}
 
 	if(ts.configstore_in_use == CONFIGSTORE_IN_USE_ERROR)                                   // EEPROM 初始化有问题
@@ -7538,7 +7653,9 @@ void UiDriver_StartUpScreenFinish()
 	}
 
 	if(!Si5351a_IsPresent()) {
-	  UiDriver_StartupScreen_LogIfProblem((HAL_ADC_GetValue(&hadc2) > MAX_VSWR_MOD_VALUE) && (HAL_ADC_GetValue(&hadc3) > MAX_VSWR_MOD_VALUE),
+	  bool swr_mod_missing = (HAL_ADC_GetValue(&hadc2) > MAX_VSWR_MOD_VALUE) && (HAL_ADC_GetValue(&hadc3) > MAX_VSWR_MOD_VALUE);
+	  UiBoot_LogSwr(!swr_mod_missing);
+	  UiDriver_StartupScreen_LogIfProblem(swr_mod_missing,
 			"SWR Bridge resistor mod NOT completed!");
 	}
 
@@ -7546,28 +7663,39 @@ void UiDriver_StartUpScreenFinish()
     //
     if (RadioManagement_IsTxDisabled() == false && osc_present_problem == false)
     {
+        UiBoot_LogPaBias();
         bool pa_bias_problem = ts.pa_bias == 0;
         UiDriver_StartupScreen_LogIfProblem(pa_bias_problem,
               "PA Bias is 0, TX not possible");
     }
 
+	bool fw_changed = false;
+
 	if (UiDriver_FirmwareVersionCheck())
 	{
-		hold_time = 10000; // 10s
+		fw_changed = true;
 		txp = "Firmware change detected!\nPlease review settings!";
+#if defined(UHSDR_LVGL_BOOT)
+		UiBoot_Log("Firmware", "version changed", UI_BOOT_ST_INFO);
+#else
 		startUpScreen_nextLineY = UiLcdHy28_PrintTextCentered(ts.Layout->StartUpScreen_START.x,startUpScreen_nextLineY + 10,320,txp,White,Black,0);
-
+#endif
 		UiDriver_FirmwareVersionUpdateConfig();
 	}
-
 
 	if(startUpError == true)
 	{
 		hold_time = 15000; // 15s
-		//hold_time = 3000; // 3s
 		txp = "Boot Delay because of Errors or Warnings";
 		clr = Red3;
 		fg_clr = Black;
+	}
+	else if (fw_changed)
+	{
+		hold_time = 10000; // 10s:留出时间让用户读完版本变更提示
+		txp = "...starting up normally...";
+		clr =  Black;
+		fg_clr = Green;
 	}
 	else
 	{
@@ -7577,9 +7705,29 @@ void UiDriver_StartUpScreenFinish()
 		fg_clr = Green;
 	}
 
+#if defined(UHSDR_LVGL_BOOT)
+	/* LVGL 启动画面的阶段是实时推进的,正常启动不必再干等 3 秒。 */
+	(void)txp;
+	(void)clr;
+	(void)fg_clr;
+
+	if (startUpError == true)
+	{
+		UiBoot_Finish(false, "boot delay: errors found", hold_time);
+	}
+	else if (fw_changed)
+	{
+		UiBoot_Finish(true, "firmware changed - review settings", hold_time);
+	}
+	else
+	{
+		UiBoot_Finish(true, "starting up", 1500);
+	}
+#else
 	UiLcdHy28_PrintTextCentered(ts.Layout->StartUpScreen_START.x,startUpScreen_nextLineY + 10,320,txp,fg_clr,clr,0);
 
 	HAL_Delay(hold_time);
+#endif
 
 	UiDriver_CreateDesktop();
 }
@@ -7781,6 +7929,14 @@ void UiAction_ToggleWaterfallScopeDisplay()
 {
     SpectrumMode_t temp = UiDriver_GetSpectrumMode();
 
+#if defined(UHSDR_LVGL_UI)
+    // 新界面:组合键只在 SCOPE / DUAL 之间切。WFALL 是守听界面,只能从菜单进出
+    if (temp == SPECTRUM_WATERFALL)
+    {
+        return;
+    }
+    temp = (temp == SPECTRUM_DUAL) ? SPECTRUM_SCOPE : SPECTRUM_DUAL;
+#else
     if (temp != SPECTRUM_BLANK)
     {
         // 我们需要 0～2 的范围，而非通常的 1～3
@@ -7789,6 +7945,7 @@ void UiAction_ToggleWaterfallScopeDisplay()
     temp++;
     temp%=3;
     temp++;
+#endif
     UiDriver_SetSpectrumMode(temp);
     UiSpectrum_ResetSpectrum();
     UiSpectrum_Init();   // 初始化频谱显示
@@ -8045,8 +8202,8 @@ static void UiAction_ChangeRxFilterOrFmToneBurst()
 	// (UiDriver_CheckSingleEncoder() 取代了 ENC1/2/3 的轮询)。
 	//
 	// 现改为:长按把 E4 编码器切成"只调带宽"模式,再次长按退出并回到
-	// 进入前的 E4 状态与选中项 —— ui_e4_state / ui_e4_adjust_item /
-	// ui_e4_quick_item 在 BW 模式期间不会被任何代码修改,因此"其他选项
+	// 进入前的 E4 状态与选中项 —— ui_e4_state / ui_e4_cursor
+	// 在 BW 模式期间不会被任何代码修改,因此"其他选项
 	// 不动、退出后回到原本选项"是结构性保证,无需保存-恢复。
 	const bool was_bw_mode = ui_e4_bw_mode;
 	if (ui_e4_bw_mode)
@@ -8308,6 +8465,7 @@ static void UiAction_ToggleMenuMode()
 			UiMenu_SetCursorEditing(false);
 			// BW 键长按进入的带宽调节模式在菜单中停用(退出菜单后回到 ADJ NAV)
 			ui_e4_bw_mode = false;
+			ui_e4_zoom_mode = false;
 #endif
 			ts.encoder3state = filter_path_change;
 			filter_path_change = false;			// 菜单模式下停用
@@ -8336,7 +8494,7 @@ static void UiAction_ToggleMenuMode()
 			ts.menu_mode = false;
 #ifdef UI_BRD_MCHF
 			UiMenu_SetCursorEditing(false);
-			ui_e4_state = UI_E4_ADJ_NAV;
+			ui_e4_state = UI_E4_NAV;
 #endif
 			filter_path_change = ts.encoder3state;
 			UiDriver_DisplayFilter();
@@ -8349,6 +8507,7 @@ static void UiAction_ToggleMenuMode()
 #endif
 			UiDriver_DisplayFilter();	// 更新带宽显示
 			UiDriver_CreateFunctionButtons(false);
+
 		}
 	}
 }
@@ -8529,10 +8688,33 @@ static const keyaction_descr_t keyactions_normal[] =
 		{ BUTTON_PWR_PRESSED, UiAction_ChangeBacklightBrightness,			UiAction_PowerHold },
 };
 
+#if defined(UI_BRD_MCHF) && defined(UHSDR_LVGL_UI)
+/**
+ * @brief LVGL 菜单里 E4 长按 = 返回上一级:改值 → 浏览 → 顶层 → 退出菜单。
+ *        旧菜单是一条就地展开的长表,没有"上一级",所以旧界面下长按仍是空操作。
+ */
+static void UiDriver_E4MenuBack(void)
+{
+    if (ui_e4_state == UI_E4_MENU_SET)
+    {
+        ui_e4_state = UI_E4_MENU_NAV;
+        ts.menu_var = 0;
+        UiMenu_SetCursorEditing(false);
+    }
+    else if (UiMenu_Back() == false)
+    {
+        UiAction_ToggleMenuMode();
+    }
+}
+#define E4_MENU_LONG_PRESS  UiDriver_E4MenuBack
+#else
+#define E4_MENU_LONG_PRESS  KEYACTION_NOP
+#endif
+
 static const keyaction_descr_t keyactions_menu[] =
 {
 #ifdef UI_BRD_MCHF
-		{ BUTTON_E4_SWITCH_PRESSED, UiDriver_E4HandleShortPress,			KEYACTION_NOP },
+		{ BUTTON_E4_SWITCH_PRESSED, UiDriver_E4HandleShortPress,			E4_MENU_LONG_PRESS },
 #endif
 		{ BUTTON_F2_PRESSED, 	UiAction_MenuRenderPrevScreen, 		UiMenu_RenderFirstScreen },
 		{ BUTTON_F3_PRESSED, 	UiAction_MenuRenderNextScreen, 		UiMenu_RenderLastScreen },
@@ -8745,6 +8927,16 @@ void UiDriver_Callback_AudioISR()
         ks.debounce_time++;   // 键盘消抖定时器
     }
 
+    /*
+     * 按键取样放在这里(1500 Hz),不放主循环。
+     *
+     * 主循环会被一次整屏刷新占住上百毫秒(3D 瀑布那屏最明显),如果只在主循环
+     * 里扫描,一次几十毫秒的单击可能整个落在两次扫描之间 —— 状态机看不到按下,
+     * 这次按键就丢了,表现就是"按键没反应"。这里的扫描只读 GPIO、更新位图,
+     * 几微秒的开销,顺手把"按下的边沿"记进 Keypad_ButtonLatch(),由主循环的
+     * 按键状态机消费。
+     */
+    Keypad_Scan();
 }
 
 /**
@@ -8947,6 +9139,18 @@ void UiDriver_TaskHandler_MainTasks()
 	}
 
 	UiSpectrum_Redraw();
+
+	/*
+	 * 刷新界面模型快照。
+	 *
+	 * P2.1 阶段还没有消费者(旧渲染器仍然自己取数),这一步的意义是让取数
+	 * 路径真正跑起来:它和屏上看到的东西走的是同一批函数,一旦有偏差,
+	 * 后面对比快照和旧界面就能立刻发现,而不是等新界面写出来再排查。
+	 *
+	 * 放在这里是因为它每轮主循环执行一次(约 12~25Hz),而下面那段代码
+	 * 的节拍不确定。开销是两次 snprintf 加一次 log10f,在 20Hz 上可以忽略。
+	 */
+	UiModel_Tick();
 
 	// 预计下方代码大约每 40～80 毫秒执行一次。
 	// 两次调用之间的确切时间未知，并随不同的

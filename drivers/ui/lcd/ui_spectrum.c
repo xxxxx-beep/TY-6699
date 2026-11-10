@@ -2000,6 +2000,11 @@ void UiSpectrum_CalculateSnap(float32_t Lbin, float32_t Ubin, int posbin, float3
     		sc.snap = false;
     	}
     }
+    // 交给模型层(LVGL 调谐指示,widget_decode.c)
+    sc.delta_hz  = (int32_t)delta;
+    sc.update_ms = HAL_GetTick();
+    if (sc.update_ms == 0) sc.update_ms = 1;
+
     // graphical TUNE HELPER display
     UiSpectrum_CwSnapDisplay (delta);
 
