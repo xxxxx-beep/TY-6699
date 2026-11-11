@@ -39,7 +39,7 @@ cmake --build build --target fw-mchf     # 只编应用
   - R1：核心目录不得 `#include` `drivers/ui/` 下的头文件。
   - R2：核心目录不得调用真正在 `drivers/ui/` 下实现的 `UiDriver_`/`UiMenu_`/`UiLcdHy28_`/`UiSpectrum_`/`UiLvgl_` 函数。控制层自己实现的 `UiDriver_*`（如 `UiDriver_SetSplitMode`）不算，避免用改名伪装分层。
   - R3：`TransceiverState` 不得含 `LcdLayout`、`UiArea_t` 等界面类型。
-- 当前（阶段 A–F 部分完成）：43 处（R1=18，R2=25，R3=0），已从基线 377 降下来。剩余主要是：
+- 当前（阶段 A–F 部分完成）：43 处（R1=18，R2=25，R3=0）。初次扫描是 377 处，但当时 R2 把控制层自己实现的 `UiDriver_*` 也算成界面调用；改成“只统计真正在 `drivers/ui/` 下实现的函数”后，同一时点基线为 74 处，现已降到 43。剩余主要是：
   - 8 个 input/control 的 `.c` 仍直接包含 `ui_driver_internal.h`；菜单导航（`UiMenu_*`）仍由 `input_encoders.c`/`actions_menu.c` 直接调用。
   - `audio_driver.c` 为 `sd`（zoom/FFT 旧状态）仍包含 `ui_spectrum.h`；`hardware/uhsdr_board.c` 仍在 `Board_InitFull()` 里调 rotary/配置等界面初始化。
   - `codec.h` 仍包含 `ui_configuration.h`。
