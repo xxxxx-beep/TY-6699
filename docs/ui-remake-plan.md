@@ -1,3 +1,5 @@
+> 注:文中提到的 `UHSDR_LVGL_*` 编译开关已全部删除(恒真/恒假),LVGL 为唯一界面,旧界面在 `drivers/ui/legacy/`。
+
 # UI 重制路线图
 
 LVGL 全量重制 mcHF/RS-918 的界面。本文记录分阶段计划、每阶段的验收标准,以及
@@ -31,7 +33,7 @@ LVGL 全量重制 mcHF/RS-918 的界面。本文记录分阶段计划、每阶�
 - `UiLcdHy28_BulkWriteRaw()` 把缓冲直接交给 SPI DMA,等待完成后才 `flush_ready`;
 - 实测整屏 12 条带 12 × 4.891 ms ≈ 59 ms(21 MHz,99.7% 的时钟利用率)。
 
-**P1.5** 启动画面在 `ui_boot.c`,由 `mchf-f4-app.cmake` 的 `UHSDR_LVGL_BOOT` 开关控制。
+**P1.5** 启动画面在 `ui_boot.c`,(原 `UHSDR_LVGL_BOOT` 开关已删除,始终启用)。
 
 ### 端口约定(重要)
 
@@ -295,6 +297,35 @@ CW 解码的 WPM 与解出的字符、RTTY / BPSK 的文本,由 `view/widget_dec
 - BL 用不了 LVGL(64 KB 分区只剩 33.6 KB,LVGL 内核要 83 KB),手绘皮肤,预算 ≤ 6 KB;
 - 分区调整:BL 64 KB / APP 832 KB / 配置 128 KB(扇区 11 单页快照日志);
 - 升级顺序:先刷 APP(会迁移配置格式),再刷 BL。
+
+---
+
+## 分层整理(与 P4 并行,2026-11)
+
+目标:核心层(audio/decode/cat/input/control/measure/spectrum/hardware)不依赖
+`drivers/ui/`,界面层单向依赖核心层。守门脚本 `build-ui/layer_check.py`:
+
+```bash
+py -3 build-ui/layer_check.py   # Windows
+python3 build-ui/layer_check.py # WSL/Linux
+```
+
+当前 43 处(R1 包含界面头=18,R2 调用界面实现=25,R3 `ts` 含界面类型=0)。
+基线 377 处;阶段 A–F 已完成的部分见 `CLAUDE.md` 的同名章节。
+
+新增的中立模块:
+
+- `drivers/decode/decode_text.{c,h}`:CW/RTTY/PSK 与键盘文字行,ISR 写、界面读;
+- `drivers/spectrum/spectrum_src.{c,h}`:IQ 采集 + 256 点 FFT + 瀑布历史;
+- `hardware/uhsdr_display.h`:显示屏硬件属性(`mchf_display_t`);
+- `hardware/oscillator/`:从 `drivers/ui/oscillator/` 迁出;
+- `drivers/control/radio_state.h`:拨盘频率 `df` 与数字模式枚举;
+- `drivers/control/app_tasks.c`:PendSV 高优先级核心任务;
+- `drivers/ui/ui_frontend.{c,h}`:应用层看到的界面门面。
+
+剩余高风险项:菜单导航仍由 `input_encoders.c` 直接调用 `UiMenu_*`;`audio_driver.c`
+为旧 `sd` zoom 状态仍包含 `ui_spectrum.h`;`hardware/uhsdr_board.c` 仍调 rotary
+初始化。逐项处理后再把脚本纳入构建前置检查。
 
 ---
 

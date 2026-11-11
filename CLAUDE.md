@@ -20,8 +20,7 @@ cmake --build build --target fw-mchf     # 只编应用
 
 - 依赖：`arm-none-eabi-gcc` 10.3（preset 通过 `ARM_TOOLCHAIN_DIR` 指定，默认 `$HOME/.local/opt/gcc-arm-none-eabi-10.3-2021.10`）、Ninja、Python3。配置阶段会 import `support/hex2dfu/intelhex`，缺失即失败。
 - 源文件由 `cmake/mchf-f4-sources.cmake` 用 `CONFIGURE_DEPENDS` glob 自动发现，新增 `.c` 文件不需要改 CMake。
-- LVGL 相关开关（`cmake/mchf-f4-app.cmake`，配置时 `-D`）：`UHSDR_LVGL_P0`、`UHSDR_LVGL_P1`、`UHSDR_LVGL_P1_TEST`、`UHSDR_LVGL_BOOT`、`UHSDR_LVGL_UI`。依赖链：`UI ⊃ BOOT ⊃ P1`。默认全部 OFF，即旧界面。
-- `UHSDR_LVGL_UI=ON` 会把频谱引擎（`ui_spectrum.c`）移出构建，并让屏幕在开机画面结束后停止刷新，这是中间状态，不是故障。
+- LVGL 是唯一界面,没有 LVGL 相关的编译开关(P0/P1/BOOT/UI/P1_TEST 已删除)。旧界面代码在 `drivers/ui/legacy/`,仅作归档,不进构建、不再维护。
 - `cmake/mchf-f4-app.cmake` 中 `ui_driver.c` 的部分 unused 警告被关闭，属于过渡期设置。
 
 ## 检查与测试
@@ -32,16 +31,42 @@ cmake --build build --target fw-mchf     # 只编应用
 - 静态检查：`.clangd` + VS Code 中启用 `--clang-tidy`。仓库里没有 lint 脚本。
 - `third_party/lvgl` 单独编成 `mchf_lvgl` 静态库，不参与 LTO，并以 `-w` 关闭告警。
 
+## 分层约束与检查
+
+依赖方向：`drivers/ui/`（界面）→ 应用层 → 核心层（`drivers/audio`、`drivers/cat`、`drivers/input`、`drivers/control`、`drivers/measure`、`drivers/decode`、`drivers/spectrum`）→ 状态/硬件（`ts`/`df`/`ads`、`hardware/`、`hardware/oscillator/`、显示器属性）。核心层不得反向依赖界面。
+
+- `build-ui/layer_check.py` 是守门脚本：`py -3 build-ui/layer_check.py`（Linux/WSL 用 `python3`），有违规时退出码 1。
+  - R1：核心目录不得 `#include` `drivers/ui/` 下的头文件。
+  - R2：核心目录不得调用真正在 `drivers/ui/` 下实现的 `UiDriver_`/`UiMenu_`/`UiLcdHy28_`/`UiSpectrum_`/`UiLvgl_` 函数。控制层自己实现的 `UiDriver_*`（如 `UiDriver_SetSplitMode`）不算，避免用改名伪装分层。
+  - R3：`TransceiverState` 不得含 `LcdLayout`、`UiArea_t` 等界面类型。
+- 当前（阶段 A–F 部分完成）：43 处（R1=18，R2=25，R3=0），已从基线 377 降下来。剩余主要是：
+  - 8 个 input/control 的 `.c` 仍直接包含 `ui_driver_internal.h`；菜单导航（`UiMenu_*`）仍由 `input_encoders.c`/`actions_menu.c` 直接调用。
+  - `audio_driver.c` 为 `sd`（zoom/FFT 旧状态）仍包含 `ui_spectrum.h`；`hardware/uhsdr_board.c` 仍在 `Board_InitFull()` 里调 rotary/配置等界面初始化。
+  - `codec.h` 仍包含 `ui_configuration.h`。
+
+已完成的分层搬迁（行为不变，编译通过）：
+
+| 阶段 | 内容 |
+|---|---|
+| A | `ts` 删除 `LcdLayout`；新增 `hardware/uhsdr_display.h`（`mchf_display_t` 等）；LCD 初始化从 `Board_InitMinimal()` 移到 `UiDriver_StartUpScreenInit()` |
+| B | 解码文字通道迁到 `drivers/decode/decode_text.{c,h}`，ISR/主循环写入用临界区，界面只读快照 |
+| C | 频谱采样/FFT 迁到 `drivers/spectrum/spectrum_src.{c,h}`；`SpectrumSrc_*` 替代 `UiSpectrumSrc_*` |
+| D | PendSV 改调 `AppTasks_HighPrio()`（`drivers/control/app_tasks.c`）；新增 `drivers/ui/ui_frontend.{c,h}`，`uhsdr_main.c` 的启动调用改走门面 |
+| E | `radio_management.h`、`ui_util.*` 移入 `drivers/control/`；`oscillator/` 移入 `hardware/`；`input_state.h` 接管 `KeypadState`/`ks`；control/input 头文件不再包含 `ui_driver_internal.h` |
+| F | CAT 分裂/VFO 切换改调 `Control_SetSplit()`/`Control_ToggleVfoAB()`；按键活跃改为置 `ts.lcd_activity`，由界面层重置熄屏定时 |
+
 ## 代码结构（大图）
 
 **启动链路**：`basesw/mcHF/Src/startup_stm32f407xx.S`（必须是第一个目标文件）→ `main.c`（HAL_Init、CubeMX 生成的 `MX_*_Init`）→ `mchfMain()`（`src/uhsdr_main.c`）完成状态初始化后进入：
 
 ```c
 for(;;) {
-    UiLvgl_TaskHandler();            // LVGL 定时器与刷新（未启用时为空函数）
-    UiDriver_TaskHandler_MainTasks(); // 旧 UI 的事件与刷新
+    UiLvgl_TaskHandler();            // LVGL 定时器与刷新
+    UiDriver_TaskHandler_MainTasks(); // 输入/控制/测量的周期任务(不画任何东西)
 }
 ```
+
+启动阶段的界面调用已收口到 `drivers/ui/ui_frontend.{c,h}`（`UiFrontend_StartupBegin/Init/StartupEnd/Log*`）；`mchfMain()` 不再直接调 `UiBoot_*`/`UiDriver_StartUpScreen*`。主循环拆分（核心任务 vs `UiFrontend_Tick`）尚未完成。
 
 **音频链路（中断驱动）**：I2S DMA 回调 `AudioDriver_I2SCallback` 在 `drivers/audio/audio_driver.c`。
 - 接收：`AudioDriver_RxProcessor` → 按模式分派解调（SAM、NB 等）→ AGC / 降噪 / 滤波（`audio_agc.c`、`audio_nr.c`、`audio_filter.c`，滤波系数在 `drivers/audio/filters/`）。
@@ -52,14 +77,16 @@ for(;;) {
 - `fsmc.c` 是死代码，不要调用 `MX_FSMC_Init()`。
 - 按键映射、引脚表以 `hardware.yaml` 为准（`BUTTON_M1`/`BUTTON_F3` 固定在 PD14/PD15，与上游不同）。
 
-**界面层**（`drivers/ui/`）分两套，由编译开关切换：
-- 旧界面：`ui_driver.c` 持有 E4 选项条状态机、落笔（画 `ui_lcd_hy28.c` 驱动的 ST7789）、频谱 `ui_spectrum.c`、菜单 `menu/`（结构表在 `ui_menu_structure.c`）。`ui_driver.c` 体量很大（7000+ 行）。
-- 新界面（LVGL）：
-  - `lvgl_port/`：显示端口（`lv_port_display.c`，320×20 条带绘制、RGB565 SWAPPED、SPI DMA 零拷贝 flush）、`lv_conf.h`、开机画面 `ui_boot.c`。
-  - `model/ui_model.c`：把收发信机状态压成一帧只读快照（`UiModel_Tick()` 每轮主循环调用一次）。
-  - `view/`：快照 → LVGL 控件树（`screen_main.c`、`widget_e4_bar.c`、`ui_theme.c`）。
-  - 分层硬约束（写在 `ui_model.h` 头部）：model 不许出现 `lv_` 与 `UiLcdHy28_`；view 不许直接读 `ts.` / `df.` / `ads.`。input、port 的正式接入还在后续阶段。
-- 新旧界面不做区域共存：LVGL 的 PARTIAL 刷新会把没重写的像素残留推给面板。菜单仍是旧渲染器，菜单打开期间新界面必须停止落笔。
+**界面层与相关模块**:LVGL 是唯一界面,旧界面已整体移入 `drivers/ui/legacy/`(仅归档,不进构建、不再维护)。
+- `drivers/input/`(按键、编码器、E4 状态机)、`drivers/control/`(UI 动作:改频率/模式/DSP 等)、`drivers/measure/`(S 表、发射表、电压、温度的计算):都只改状态,不落笔。
+- `drivers/ui/ui_driver.c` 只剩初始化与主循环调度;`ui_startup.c`、`ui_timers.c`、`ui_state.c` 等是从原 7000+ 行巨石按功能拆出来的。
+- `drivers/audio/audio_isr_hooks.c`:音频 ISR 钩子表,`Input_IsrTick`(按键去抖)和 `UiDriver_Callback_AudioISR` 在 `src/uhsdr_main.c` 注册。
+- LVGL 界面:
+  - `lvgl_port/`:显示端口(`lv_port_display.c`,320×20 条带绘制、RGB565 SWAPPED、SPI DMA 零拷贝 flush)、`lv_conf.h`、开机画面 `ui_boot.c`。
+  - `model/ui_model.c`:把收发信机状态压成一帧只读快照(`UiModel_Tick()` 每轮主循环调用一次)。
+  - `view/`:快照 → LVGL 控件树(`screen_main.c`、`widget_e4_bar.c`、`ui_theme.c`)。
+  - 分层硬约束(写在 `ui_model.h` 头部):model 不许出现 `lv_` 与 `UiLcdHy28_`;view 不许直接读 `ts.` / `df.` / `ads.`;input/control/measure 不许调用 `UiLcdHy28_` 绘制函数。
+  - 菜单:`menu/ui_menu_nav.c` 做导航,`view/screen_menu.c` 显示;旧槽位渲染器在 legacy。
 
 **Bootloader**：`src/bootloader/`（USB-MSC 扫描、DFU 分支、IAP 命令、flash 擦写），与应用共用 `basesw` 与 `hardware`，由 `cmake/mchf-f4-bootloader*.cmake` 编译，`-Os`。它是软跳转到应用的，不清 SCB 寄存器，所以旧的 CFSR 错误会带进应用。
 

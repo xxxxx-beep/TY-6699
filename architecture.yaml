@@ -154,10 +154,10 @@ directory_layout:
             driver: drivers/ui/encoder/ui_rotary.c
             io_table: drivers/ui/encoder/ui_rotary.c:40-71  # encoderIO[4]
           oscillator:
-            abstraction: drivers/ui/oscillator/osc_interface.c
-            si570: drivers/ui/oscillator/osc_si570.c      # USE_OSC_SI570 (upstream mcHF original)
-            si5351a: drivers/ui/oscillator/osc_si5351a.c  # USE_OSC_SI5351A (commonly used in this fork's hardware)
-            soft_tcxo: drivers/ui/oscillator/soft_tcxo.c
+            abstraction: hardware/oscillator/osc_interface.c
+            si570: hardware/oscillator/osc_si570.c      # USE_OSC_SI570 (upstream mcHF original)
+            si5351a: hardware/oscillator/osc_si5351a.c  # USE_OSC_SI5351A (commonly used in this fork's hardware)
+            soft_tcxo: hardware/oscillator/soft_tcxo.c
       cat:
         driver: drivers/cat/cat_driver.c
         protocol: FT817_only                        # cat_driver.h:26-30
@@ -286,7 +286,7 @@ optional_hardware:
     status: commonly used in this fork's real hardware (Si570 often replaced by Si5351A)
     notes: |
       Both LO drivers share the I2C1 bus (PB6 SCL / PB7 SDA). Build selects one via
-      USE_OSC_SI570 or USE_OSC_SI5351A. Dispatched through drivers/ui/oscillator/osc_interface.c.
+      USE_OSC_SI570 or USE_OSC_SI5351A. Dispatched through hardware/oscillator/osc_interface.c.
   hmc1023_frontend:
     files: [hardware/uhsdr_hmc1023.c, hardware/uhsdr_hmc1023.h]
   config_storage_flash:
