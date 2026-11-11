@@ -19,6 +19,7 @@ cmake --build build --target fw-mchf     # 只编应用
 ```
 
 - 依赖：`arm-none-eabi-gcc` 10.3（preset 通过 `ARM_TOOLCHAIN_DIR` 指定，默认 `$HOME/.local/opt/gcc-arm-none-eabi-10.3-2021.10`）、Ninja、Python3。配置阶段会 import `support/hex2dfu/intelhex`，缺失即失败。
+- 本机 Windows 已用 Arm GNU Toolchain 15.3.1 验证通过：`C:\Program Files (x86)\GNU Arm Embedded Toolchain\arm-gnu-toolchain-mingw-w64-x86_64-arm-none-eabi`。CMake 4.4 的 `-DARM_TOOLCHAIN_DIR` 在 try_compile 子配置里不传递，Windows 下改为把该目录的 `bin` 加进 `PATH`，再配置独立构建目录（如 `build-gcc15`）；text 段比 10.3 大约 2 KB。链接期只剩 newlib nano 的 `_close/_read/_write` 等 syscall stub 警告，属于裸机正常现象。
 - 源文件由 `cmake/mchf-f4-sources.cmake` 用 `CONFIGURE_DEPENDS` glob 自动发现，新增 `.c` 文件不需要改 CMake。
 - LVGL 是唯一界面,没有 LVGL 相关的编译开关(P0/P1/BOOT/UI/P1_TEST 已删除)。旧界面代码在 `drivers/ui/legacy/`,仅作归档,不进构建、不再维护。
 - `cmake/mchf-f4-app.cmake` 中 `ui_driver.c` 的部分 unused 警告被关闭，属于过渡期设置。
