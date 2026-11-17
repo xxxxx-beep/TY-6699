@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Build the STM32F4 bootloader, firmware, and their merged flash image.
-# Usage: ./build.sh [configure/build preset]
+# Usage: ./build.sh [configure/build preset]   (default: f4-gcc15, needs Arm GCC 15.x on PATH)
 set -euo pipefail
 
-preset="${1:-f4-debug}"
+preset="${1:-f4-gcc15}"
 repo_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 
 cd "$repo_dir"

@@ -3,8 +3,8 @@
     // All paths below are resolved inside the WSL environment, not on Windows.
     "cmake.sourceDirectory": "${workspaceFolder}",
     "cmake.buildDirectory": "${workspaceFolder}/build",
-    "cmake.configurePreset": "f4-debug",
-    "cmake.buildPreset": "f4-debug",
+    "cmake.configurePreset": "f4-gcc15",
+    "cmake.buildPreset": "f4-gcc15",
     "cmake.configureOnOpen": true,
 
     // Use clangd for completion, diagnostics, navigation, and semantic

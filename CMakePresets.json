@@ -2,43 +2,22 @@
   "version": 2,
   "configurePresets": [
     {
-      "name": "f4-debug",
-      "displayName": "STM32F407VG 1MB Debug",
-      "description": "Build the STM32F407VG application, bootloader, and merged image with Ninja.",
+      "name": "f4-gcc15",
+      "displayName": "STM32F407VG 1MB (GCC 15)",
+      "description": "Build the STM32F407VG application, bootloader, and merged image with Arm GNU Toolchain 15.x. The compiler is taken from PATH (or -DARM_TOOLCHAIN_DIR).",
       "generator": "Ninja",
       "binaryDir": "${sourceDir}/build",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Debug",
         "CMAKE_TRY_COMPILE_TARGET_TYPE": "STATIC_LIBRARY",
-        "CMAKE_TOOLCHAIN_FILE": "${sourceDir}/cmake/arm-none-eabi-gcc.cmake",
-        "ARM_TOOLCHAIN_DIR": "$env{HOME}/.local/opt/gcc-arm-none-eabi-10.3-2021.10"
-      }
-    },
-    {
-      "name": "f4-ve-512k",
-      "displayName": "STM32F407VE 512KB (trimmed)",
-      "description": "512KB flash variant: DEBUG off, unused Codec2/FreeDV modes disabled (FreeDV 1600 only).",
-      "generator": "Ninja",
-      "binaryDir": "${sourceDir}/build-ve",
-      "cacheVariables": {
-        "CMAKE_BUILD_TYPE": "Debug",
-        "CMAKE_TRY_COMPILE_TARGET_TYPE": "STATIC_LIBRARY",
-        "CMAKE_TOOLCHAIN_FILE": "${sourceDir}/cmake/arm-none-eabi-gcc.cmake",
-        "MCHF_F4_FLASH_SIZE": "512k"
+        "CMAKE_TOOLCHAIN_FILE": "${sourceDir}/cmake/arm-none-eabi-gcc.cmake"
       }
     }
   ],
   "buildPresets": [
     {
-      "name": "f4-debug",
-      "configurePreset": "f4-debug",
-      "targets": [
-        "mchf-bl-fw"
-      ]
-    },
-    {
-      "name": "f4-ve-512k",
-      "configurePreset": "f4-ve-512k",
+      "name": "f4-gcc15",
+      "configurePreset": "f4-gcc15",
       "targets": [
         "mchf-bl-fw"
       ]

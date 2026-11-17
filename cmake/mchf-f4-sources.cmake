@@ -13,6 +13,7 @@ file(GLOB MCHF_F4_APP_SOURCES CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/basesw/mcHF/Middlewares/Third_Party/FatFs/src/option/*.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/basesw/mcHF/Src/*.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/hardware/*.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/hardware/oscillator/*.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/misc/*.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/misc/*.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/misc/*.cxx"

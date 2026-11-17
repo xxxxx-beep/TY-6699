@@ -3,19 +3,7 @@ set(CMAKE_SYSTEM_PROCESSOR arm)
 set(CMAKE_TRY_COMPILE_TARGET_TYPE STATIC_LIBRARY)
 
 set(ARM_TOOLCHAIN_DIR "" CACHE PATH
-    "GNU Arm Embedded Toolchain root; leave empty to use PATH")
-
-# Prefer the project-selected GNU Arm Embedded Toolchain 10.3-2021.10 when it
-# is installed for the current user.  An explicitly supplied
-# -DARM_TOOLCHAIN_DIR still takes precedence.
-if(NOT ARM_TOOLCHAIN_DIR)
-    set(_mchf_gcc10_root "$ENV{HOME}/.local/opt/gcc-arm-none-eabi-10.3-2021.10")
-    if(EXISTS "${_mchf_gcc10_root}/bin/arm-none-eabi-gcc")
-        set(ARM_TOOLCHAIN_DIR "${_mchf_gcc10_root}" CACHE PATH
-            "GNU Arm Embedded Toolchain root; leave empty to use PATH" FORCE)
-    endif()
-    unset(_mchf_gcc10_root)
-endif()
+    "GNU Arm Embedded Toolchain 15.x root; leave empty to use PATH")
 
 if(ARM_TOOLCHAIN_DIR)
     set(_arm_bin "${ARM_TOOLCHAIN_DIR}/bin")
@@ -46,6 +34,18 @@ mchf_set_arm_tool(CMAKE_ASM_COMPILER arm-none-eabi-gcc)
 mchf_set_arm_tool(CMAKE_AR arm-none-eabi-ar)
 mchf_set_arm_tool(CMAKE_RANLIB arm-none-eabi-ranlib)
 mchf_set_arm_tool(CMAKE_OBJCOPY arm-none-eabi-objcopy)
+
+# 工程只支持 GCC 15(已验证 15.3.1);10.x 等版本直接报错,避免静默用错编译器。
+execute_process(
+    COMMAND "${CMAKE_C_COMPILER}" -dumpfullversion
+    OUTPUT_VARIABLE _mchf_gcc_version
+    OUTPUT_STRIP_TRAILING_WHITESPACE
+    RESULT_VARIABLE _mchf_gcc_result)
+if(NOT _mchf_gcc_result EQUAL 0 OR NOT _mchf_gcc_version MATCHES "^15\\.")
+    message(FATAL_ERROR
+        "需要 Arm GNU Toolchain 15.x,当前 ${CMAKE_C_COMPILER} 版本为 '${_mchf_gcc_version}'。"
+        "请把 GCC 15 的 bin 放到 PATH 最前,或指定 -DARM_TOOLCHAIN_DIR=<15.x 根目录>。")
+endif()
 
 set(CMAKE_C_COMPILER_AR "${CMAKE_AR}" CACHE FILEPATH "" FORCE)
 set(CMAKE_CXX_COMPILER_AR "${CMAKE_AR}" CACHE FILEPATH "" FORCE)

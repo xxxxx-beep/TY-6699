@@ -1,7 +1,6 @@
-# Flash 容量变体:VG=1024k(全功能),VE=512k(裁剪 Codec2/FreeDV 未用模式 + 关 DEBUG)
-set(MCHF_F4_FLASH_SIZE "1024k" CACHE STRING "STM32F4 flash size variant: 1024k (VG) or 512k (VE)")
+# 仅支持 1MB Flash(STM32F407VG)全功能固件。
 set(MCHF_F4_LINKER_SCRIPT
-    ${CMAKE_CURRENT_SOURCE_DIR}/linker/arm-gcc-link_f4_flash${MCHF_F4_FLASH_SIZE}.ld)
+    ${CMAKE_CURRENT_SOURCE_DIR}/linker/arm-gcc-link_f4_flash1024k.ld)
 
 set(MCHF_F4_DEFINITIONS
     ARM_MATH_CM4
@@ -20,18 +19,6 @@ set(MCHF_F4_DEFINITIONS
     # drivers/ui/lvgl_port 提供),而不是去相对路径里找。
     LV_CONF_INCLUDE_SIMPLE)
 
-# 512k 变体专属裁剪:关 DEBUG 宏,并禁用未使用的 Codec2/FreeDV 模式
-# (固件运行时只用 FreeDV 1600 = Codec2 1300;禁用后 LTO + --gc-sections
-#  可移除 1200(jvm 码书 40KB)/700C(newamp1 码书 80KB)等不可达死代码)
-if(MCHF_F4_FLASH_SIZE STREQUAL "512k")
-    list(REMOVE_ITEM MCHF_F4_DEFINITIONS DEBUG)
-    list(APPEND MCHF_F4_DEFINITIONS
-        CODEC2_MODE_EN_DEFAULT=0
-        CODEC2_MODE_1300_EN=1
-        FREEDV_MODE_EN_DEFAULT=0
-        FREEDV_MODE_1600_EN=1)
-endif()
-
 set(MCHF_F4_INCLUDE_DIRS
     ${CMAKE_CURRENT_SOURCE_DIR}/basesw/mcHF/Inc
     ${CMAKE_CURRENT_SOURCE_DIR}/basesw/mcHF/Drivers/CMSIS/Device/ST/STM32F4xx/Include
@@ -41,9 +28,9 @@ set(MCHF_F4_INCLUDE_DIRS
     ${CMAKE_CURRENT_SOURCE_DIR}/basesw/mcHF/Middlewares/ST/STM32_USB_Host_Library/Class/MSC/Inc
     ${CMAKE_CURRENT_SOURCE_DIR}/basesw/mcHF/Middlewares/ST/STM32_USB_Host_Library/Core/Inc
     ${CMAKE_CURRENT_SOURCE_DIR}/hardware
+    ${CMAKE_CURRENT_SOURCE_DIR}/hardware/oscillator
     ${CMAKE_CURRENT_SOURCE_DIR}/drivers/freedv
     ${CMAKE_CURRENT_SOURCE_DIR}/drivers/audio
-    ${CMAKE_CURRENT_SOURCE_DIR}/drivers/ui/oscillator
     ${CMAKE_CURRENT_SOURCE_DIR}/drivers/ui
     ${CMAKE_CURRENT_SOURCE_DIR}/misc/v_eprom
     ${CMAKE_CURRENT_SOURCE_DIR}/drivers/ui/lcd
@@ -57,6 +44,11 @@ set(MCHF_F4_INCLUDE_DIRS
     ${CMAKE_CURRENT_SOURCE_DIR}/drivers/ui/view
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${CMAKE_CURRENT_SOURCE_DIR}/drivers/cat
+    ${CMAKE_CURRENT_SOURCE_DIR}/drivers/input
+    ${CMAKE_CURRENT_SOURCE_DIR}/drivers/control
+    ${CMAKE_CURRENT_SOURCE_DIR}/drivers/measure
+    ${CMAKE_CURRENT_SOURCE_DIR}/drivers/decode
+    ${CMAKE_CURRENT_SOURCE_DIR}/drivers/spectrum
     ${CMAKE_CURRENT_SOURCE_DIR}/drivers/audio/filters
     ${CMAKE_CURRENT_SOURCE_DIR}/src
     ${CMAKE_CURRENT_SOURCE_DIR}/drivers/diag
