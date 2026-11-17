@@ -3,15 +3,11 @@
  * @file lv_port.c
  * @brief LVGL 移植层的初始化部分(时基、内存池、DWT 计时)。
  *
- * 两种编译形态:
- *  - 只定义 UHSDR_LVGL_P0:只做 lv_init/lv_deinit,用来量体积,不碰屏幕;
- *  - 定义 UHSDR_LVGL_P1:真正建显示并刷测试画面,见 lv_port_display.c。
- * 两个都没定义时,本文件只产出空函数,LVGL 不会进入镜像。
+ * 显示本身见 lv_port_display.c。
  */
 
 #include "lv_port.h"
 
-#if defined(UHSDR_LVGL_P0) || defined(UHSDR_LVGL_P1)
 
 #include "lvgl.h"
 #include "uhsdr_board.h"
@@ -50,12 +46,6 @@ void UiLvgl_Deinit(void)
     lv_deinit();
 }
 
-void UiLvgl_P0SmokeTest(void)
-{
-    UiLvgl_Init();
-    UiLvgl_Deinit();
-}
-
 void UiLvgl_TaskHandler(void)
 {
     /* 主屏从模型快照取数,值没变就不会产生脏区域 */
@@ -66,24 +56,3 @@ void UiLvgl_TaskHandler(void)
     lv_timer_handler();
 }
 
-#else
-
-/* 两个开关都没打开:不引用 LVGL,整个库会被 gc-sections 剔除 */
-
-void UiLvgl_Init(void)
-{
-}
-
-void UiLvgl_Deinit(void)
-{
-}
-
-void UiLvgl_P0SmokeTest(void)
-{
-}
-
-void UiLvgl_TaskHandler(void)
-{
-}
-
-#endif

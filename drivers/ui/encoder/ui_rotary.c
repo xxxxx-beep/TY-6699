@@ -85,14 +85,12 @@ const encoder_io_t encoderIO[4] =
  */
 void UiRotaryEncoderInit(uint8_t id)
 {
-#ifdef UI_BRD_MCHF
     // MCHF 单编码器硬件布局只允许启动 E4/ENCFREQ（TIM8，PC6/PC7）。
     // 保留 ENC1-ENC3 的 ID 与旧接口，避免上层尚未迁移的读取代码越界或崩溃。
     if (id != ENCFREQ)
     {
         return;
     }
-#endif
 
     const encoder_io_t* encIO = &encoderIO[id];
     // 初始化编码器状态
@@ -137,14 +135,12 @@ void UiRotaryEncoderInit(uint8_t id)
  */
 void UiRotaryFreqEncoderInit(void)
 {
-#ifdef UI_BRD_MCHF
     // CubeMX 启动代码会先配置 TIM3/TIM4/TIM5。单编码器 MCHF 在这里释放
     // E1-E3 的定时器时钟和 GPIO，使 PB4/PB5、PD12/PD13、PA0/PA1 不再
     // 作为编码器输入运行。
     HAL_TIM_Encoder_DeInit(&htim3);
     HAL_TIM_Encoder_DeInit(&htim4);
     HAL_TIM_Encoder_DeInit(&htim5);
-#endif
 
     ///RCC_APB2PeriphClockCmd(RCC_APB2Periph_TIM8, ENABLE);
     UiRotaryEncoderInit(ENCFREQ);

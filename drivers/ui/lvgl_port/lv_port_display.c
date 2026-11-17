@@ -15,7 +15,6 @@
 
 #include "lv_port.h"
 
-#ifdef UHSDR_LVGL_P1
 
 #include "lvgl.h"
 #include "ui_lcd_hy28.h"
@@ -72,13 +71,3 @@ void UiLvgl_DisplayInit(void)
     lv_display_set_flush_cb(lv_disp, UiLvgl_Flush);
 }
 
-#else
-
-void UiLvgl_DisplayInit(void)
-{
-}
-
-volatile uint32_t UiLvgl_LastFlushCycles = 0;
-volatile uint32_t UiLvgl_MaxFlushCycles = 0;
-
-#endif

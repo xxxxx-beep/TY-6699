@@ -20,6 +20,7 @@
 #include "uhsdr_board_config.h"
 
 #include "ui_lcd_hy28_fonts.h"
+#include "ui_lcd_layouts.h"
 #include "ui_lcd_hy28.h"
 
 #define hspiDisplay hspi2
@@ -50,9 +51,6 @@
     #include "fsmc.h"
     #define MEM_Init() MX_FSMC_Init()
 
-
-   	#define LCD_REG_RA8875      (*((volatile unsigned short *) 0x60004000))
-    #define LCD_RAM_RA8875      (*((volatile unsigned short *) 0x60000000))
 
     #define LCD_REG      (*((volatile unsigned short *) 0x60000000))
     #define LCD_RAM      (*((volatile unsigned short *) 0x60020000))
@@ -409,64 +407,6 @@ static const RegisterValueSetInfo_t ili932x_regs =
 
 #endif
  
-#ifdef USE_GFX_RA8875
-static const RegisterValue_t ra8875[] =
-{
-        { 0x01, 0x01}, // Software reset the LCD
-	    { REGVAL_DELAY, 100},              // delay 100 ms
-        { 0x01, 0x00},
-	    { REGVAL_DELAY, 100},              // delay 100 ms
-        { 0x88, 0x0a},
-	    { REGVAL_DELAY, 100},              // delay 100 ms
-        { 0x89, 0x02},
-	    { REGVAL_DELAY, 100},              // delay 100 ms
-        { 0x10, 0x0F},   // 65K 16 bit 8080 mpu interface
-        { 0x04, 0x80},   // 00b: PCLK period = System Clock period.
-	    { REGVAL_DELAY, 100},              // delay 100 ms
-        //Horizontal set
-        { 0x14, 0x63}, //Horizontal display width(pixels) = (HDWR + 1)*8
-        { 0x15, 0x00}, //Horizontal Non-Display Period Fine Tuning(HNDFT) [3:0]
-        { 0x16, 0x03}, //Horizontal Non-Display Period (pixels) = (HNDR + 1)*8
-        { 0x17, 0x03}, //HSYNC Start Position(PCLK) = (HSTR + 1)*8
-        { 0x18, 0x0B}, //HSYNC Width [4:0]   HSYNC Pulse width(PCLK) = (HPWR + 1)*8
-        //Vertical set
-        { 0x19, 0xdf}, //Vertical pixels = VDHR + 1
-        { 0x1a, 0x01}, //Vertical pixels = VDHR + 1
-        { 0x1b, 0x20}, //Vertical Non-Display area = (VNDR + 1)
-        { 0x1c, 0x00}, //Vertical Non-Display area = (VNDR + 1)
-        { 0x1d, 0x16}, //VSYNC Start Position(PCLK) = (VSTR + 1)
-        { 0x1e, 0x00}, //VSYNC Start Position(PCLK) = (VSTR + 1)
-        { 0x1f, 0x01}, //VSYNC Pulse Width(PCLK) = (VPWR + 1)
-        // setting active window 0,799,0,479
-        { 0x30, 0x00},
-        { 0x31, 0x00},
-        { 0x34, 0x1f},
-        { 0x35, 0x03},
-        { 0x32, 0x00},
-        { 0x33, 0x00},
-        { 0x36, 0xDF},
-        { 0x37, 0x01},
-        { 0x8a, 0x80},
-        { 0x8a, 0x81}, //open PWM
-        { 0x8b, 0x1f}, //Brightness parameter 0xff-0x00
-        { 0x01, 0x80}, //display on
-
-        //UiLcdHy28_WriteReg(LCD_DPCR,0b00001111}, // rotacion 180º
-
-        { 0x60, 0x00}, /* ra8875_red */
-        { 0x61, 0x00}, /* ra8875_green */
-        { 0x62, 0x00}, /* ra8875_blue */
-
-        { 0x8E, 0x80},
-};
- 
-static const RegisterValueSetInfo_t ra8875_regs =
-{
-    ra8875, sizeof(ra8875)/sizeof(RegisterValue_t)
-};
-
-
-#endif
 
 #ifdef USE_GFX_ILI9486
 static const RegisterValue_t ili9486[] =
@@ -638,12 +578,6 @@ typedef struct
     uint16_t height;
 } lcd_bulk_transfer_header_t;
 
-#ifdef  USE_GFX_RA8875
-void UiLcdHy28_RA8875_WaitReady();
-void UiLcdRA8875_SetForegroundColor(uint16_t Color);
-void UiLcdRa8875_WriteReg_8bit(uint16_t LCD_Reg, uint8_t LCD_RegValue);
-void UiLcdRa8875_WriteReg_16bit(uint16_t LCD_Reg, uint16_t LCD_RegValue);
-#endif
 
 static void UiLcdHy28_BulkWriteColor(uint16_t Color, uint32_t len);
 
@@ -819,11 +753,6 @@ void UiLcdHy28_SpiDeInit()
     }
 }
 
-inline static void UiLcdHy28_SpiLcdCsDisable()
-{
-    GPIO_SetBits(mchf_display.lcd_cs_pio, mchf_display.lcd_cs);
-}
-
 inline static void UiLcdHy28_SpiLcdCsEnable()
 {
     GPIO_ResetBits(mchf_display.lcd_cs_pio, mchf_display.lcd_cs);
@@ -918,24 +847,6 @@ uint8_t UiLcdHy28_SpiReadByte()
     return retval;
 }
 
-uint8_t UiLcdHy28_SpiReadByteFast()
-{
-    uint8_t retval = 0;
-
-#ifdef USE_SPI_HAL
-    uint8_t dummy = 0;
-    HAL_SPI_TransmitReceive(&hspi2, &dummy, &retval,1,SPI_TIMEOUT);
-#else
-
-    /* Send a Transmit a dummy byte and Receive Byte through the SPI peripheral */
-    while ((SPI_DISPLAY->SR & (SPI_FLAG_TXE)) == (uint16_t)RESET) {}
-    SPI_DISPLAY->DR = 0;
-    while ((SPI_DISPLAY->SR & (SPI_FLAG_RXNE)) == (uint16_t)RESET) {}
-    retval = SPI_DISPLAY->DR;
-#endif
-    return retval;
-}
-
 
 // TODO: Function Per Controller Group
 void UiLcdHy28_WriteIndexSpi(unsigned char index)
@@ -982,22 +893,10 @@ static inline void UiLcdHy28_WriteDataOnly( unsigned short data)
 #endif
     }
 }
-#ifdef USE_GFX_RA8875
-static inline void UiLcdHy28_WriteDataOnlyRA8875( unsigned short data)
-{
-	LCD_RAM_RA8875 = data;
-	__DMB();
-}
-#endif
 
 static inline void UiLcdHy28_WriteData( unsigned short data)
 {
-	if(mchf_display.DeviceCode==0x8875)
-	{
-        LCD_RAM_RA8875 = data;
-        __DMB();
-	}
-	else if(UiLcdHy28_SpiDisplayUsed())
+	if(UiLcdHy28_SpiDisplayUsed())
     {
         UiLcdHy28_WriteDataSpiStart();
         UiLcdHy28_SpiSendByte((data >>   8));                    /* Write D8..D15                */
@@ -1039,7 +938,7 @@ unsigned short UiLcdHy28_LcdReadDataSpi()
 
 /**
  * @brief writes a controller register in its native width 16 bit or 8bit
- * width is controller dependent (RA8875 uses 8bit, all other 16bit)
+ * 所有支持的控制器都是 16bit 寄存器宽度
  */
 void UiLcdHy28_WriteReg(unsigned short LCD_Reg, unsigned short LCD_RegValue)
 {
@@ -1069,29 +968,6 @@ uint16_t UiLcdHy28_ReadReg(uint16_t LCD_Reg)
 {
 	return mchf_display.ReadReg(LCD_Reg);
 }
-#ifdef USE_GFX_RA8875
-
-void UiLcdHy28_WriteRegRA8875(unsigned short LCD_Reg, unsigned short LCD_RegValue)
-{
-	UiLcdHy28_RA8875_WaitReady();
-	LCD_REG_RA8875 = LCD_Reg;
-	__DMB();
-	LCD_RAM_RA8875 = LCD_RegValue;
-	__DMB();
-}
-
-uint16_t UiLcdHy28_ReadRegRA8875(uint16_t LCD_Reg)
-{
-	uint16_t retval;
-    // Write 16-bit Index (then Read Reg)
-	LCD_REG_RA8875 = LCD_Reg;
-    // Read 16-bit Reg
-    __DMB();
-    retval = LCD_RAM_RA8875;
-
-    return retval;
-}
-#endif
 unsigned short UiLcdHy28_ReadRegILI(uint16_t LCD_Reg)
 {
     uint16_t retval;
@@ -1124,12 +1000,7 @@ static void UiLcdHy28_SetCursorA( unsigned short Xpos, unsigned short Ypos )
 
 static void UiLcdHy28_WriteRAM_Prepare_Index(uint16_t wr_prep_reg)
 {
-	if(mchf_display.DeviceCode==0x8875)
-	{
-        LCD_REG_RA8875 = wr_prep_reg;
-        __DMB();
-	}
-	else if(UiLcdHy28_SpiDisplayUsed())
+	if(UiLcdHy28_SpiDisplayUsed())
     {
         UiLcdHy28_WriteIndexSpi(wr_prep_reg);
         UiLcdHy28_WriteDataSpiStart();
@@ -1164,16 +1035,6 @@ static void UiLcdHy28_BulkWrite(uint16_t* pixel, uint32_t len)
     if(UiLcdHy28_SpiDisplayUsed() == false)
 #endif
     {
-#ifdef USE_GFX_RA8875
-    	if(mchf_display.DeviceCode==0x8875)
-    	{
-    		for (uint32_t i = len; i; i--)
-    		{
-    			UiLcdHy28_WriteDataOnlyRA8875(*(pixel++));
-    		}
-    	}
-    	else
-#endif
     	{
     		for (uint32_t i = len; i; i--)
     		{
@@ -1251,14 +1112,6 @@ void UiLcdHy28_BulkPixel_FinishWrite(void)
 
 static void UiLcdHy28_CloseBulkWrite()
 {
-#ifdef USE_GFX_RA8875
-	if(mchf_display.DeviceCode==0x8875)
-	{
-		uint16_t MAX_X=mchf_display.MAX_X; uint16_t MAX_Y=mchf_display.MAX_Y;
-		UiLcdHy28_SetActiveWindow(0, MAX_X - 1, 0, MAX_Y - 1);
-		UiLcdHy28_WriteReg(0x40, 0);
-	}
-#endif
 }
 
 #define PIXELBUFFERSIZE 512
@@ -1383,179 +1236,6 @@ void UiLcdHy28_DrawFullRect_ILI(uint16_t Xpos, uint16_t Ypos, uint16_t Height, u
 }
 
 
-#ifdef  USE_GFX_RA8875
-void UiLcdHy28_DrawFullRect_RA8875(uint16_t Xpos, uint16_t Ypos, uint16_t Height, uint16_t Width ,uint16_t color)
-{
-    UiLcdRA8875_SetForegroundColor(color);
-    UiLcdRa8875_WriteReg_16bit(0x91, Xpos);				//Horizontal start
-    UiLcdRa8875_WriteReg_16bit(0x95, Xpos + Width-1);	//Horizontal end
-    UiLcdRa8875_WriteReg_16bit(0x93, Ypos);				//Vertical start
-    UiLcdRa8875_WriteReg_16bit(0x97, Ypos + Height-1);	//Vertical end
-    UiLcdHy28_WriteRegRA8875(0x90, 0xB0);				// Fill rectangle
-}
-
-void UiLcdHy28_DrawColorPoint_RA8875(uint16_t Xpos,uint16_t Ypos,uint16_t point)
-{
-	uint16_t MAX_X=mchf_display.MAX_X; uint16_t MAX_Y=mchf_display.MAX_Y;
-    if( Xpos < MAX_X && Ypos < MAX_Y )
-    {
-        UiLcdHy28_SetCursorA(Xpos, Ypos);
-        UiLcdHy28_WriteRegRA8875(0x02, point);
-    }
-}
-
-void UiLcdHy28_RA8875_WaitReady()
-{
-    uint16_t temp;
-    do {
-        temp = LCD_REG_RA8875;
-    } while ((temp & 0x80) == 0x80);
-}
-
-void UiLcdRa8875_WriteReg_8bit(uint16_t LCD_Reg, uint8_t LCD_RegValue)
-{
-	UiLcdHy28_WriteRegRA8875(LCD_Reg, LCD_RegValue);
-}
-void UiLcdRa8875_WriteReg_16bit(uint16_t LCD_Reg, uint16_t LCD_RegValue)
-{
-	UiLcdHy28_WriteRegRA8875(LCD_Reg,LCD_RegValue & 0xff);
-	UiLcdHy28_WriteRegRA8875(LCD_Reg+1,(LCD_RegValue >> 8) & 0xff);
-}
-
-
-/*
-++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
-+                               SCROLL STUFF                                             +
-++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
-*/
-/**************************************************************************/
-/*!
-        Sets the scroll mode. This is controlled by bits 6 and 7 of
-        REG[52h] Layer Transparency Register0 (LTPR0)
-        Author: The Experimentalist
-*/
-/**************************************************************************/
-void UiLcdRA8875_setScrollMode(uint8_t mode)
-{
-
-#define RA8875_LTPR0                  0x52//Layer Transparency Register 0
-
-    uint8_t temp = UiLcdHy28_ReadReg(RA8875_LTPR0);
-    temp &= 0x3F;            // Clear bits 6 and 7 to zero
-    switch(mode){           // bit 7,6 of LTPR0
-        case 0:  // 00b : Layer 1/2 scroll simultaneously.
-            // Do nothing
-        break;
-        case 1:        // 01b : Only Layer 1 scroll.
-            temp |= 0x40;
-        break;
-        case 2:        // 10b : Only Layer 2 scroll.
-            temp |= 0x80;
-        break;
-        case 3:          // 11b: Buffer scroll (using Layer 2 as scroll buffer)
-            temp |= 0xC0;
-        break;
-        default:
-            return;             //do nothing
-    }
-    LCD_RAM=temp;
-    __DMB();
-
-}
-
-/**************************************************************************/
-/*!
-        Define a window for perform scroll
-        Parameters:
-        XL: x window start left
-        XR: x window end right
-        YT: y window start top
-        YB: y window end bottom
-*/
-/**************************************************************************/
-void UiLcdRA8875_setScrollWindow(int16_t XL,int16_t XR ,int16_t YT ,int16_t YB)
-{
-
-#define RA8875_HSSW0                  0x38//Horizontal Start Point 0 of Scroll Window
-//#define RA8875_HSSW1                0x39//Horizontal Start Point 1 of Scroll Window
-#define RA8875_VSSW0                  0x3A//Vertical     Start Point 0 of Scroll Window
-//#define RA8875_VSSW1                0x3B//Vertical     Start Point 1 of Scroll Window
-#define RA8875_HESW0                  0x3C//Horizontal End   Point 0 of Scroll Window
-//#define RA8875_HESW1                0x3D//Horizontal End   Point 1 of Scroll Window
-#define RA8875_VESW0                  0x3E//Vertical     End   Point 0 of Scroll Window
-//#define RA8875_VESW1                0x3F//Vertical     End   Point 1 of Scroll Window
-
-
-    UiLcdRa8875_WriteReg_16bit(RA8875_HSSW0,XL);
-    UiLcdRa8875_WriteReg_16bit(RA8875_HESW0,XR);
-    UiLcdRa8875_WriteReg_16bit(RA8875_VSSW0,YT);
-    UiLcdRa8875_WriteReg_16bit(RA8875_VESW0,YB);
-}
-
-/**************************************************************************/
-/*!
-        Perform the scroll
-*/
-/**************************************************************************/
-void UiLcdRA8875_scroll(int16_t x,int16_t y)
-{
-
-#define RA8875_HOFS0                  0x24//Horizontal Scroll Offset Register 0
-#define RA8875_HOFS1                  0x25//Horizontal Scroll Offset Register 1
-#define RA8875_VOFS0                  0x26//Vertical Scroll Offset Register 0
-#define RA8875_VOFS1                  0x27//Vertical Scroll Offset Register 1
-
-    UiLcdRa8875_WriteReg_16bit(RA8875_HOFS0,x);
-    UiLcdRa8875_WriteReg_16bit(RA8875_VOFS0,y);
-
-}
-
-void UiLcdHy28_DrawStraightLine_RA8875(uint16_t x, uint16_t y, uint16_t Length, uint8_t Direction,uint16_t color)
-{
-    /* Drawing Control Registers */
-    #define LCD_DCR     (0x90)      /* Draw Line/Circle/Square Control Register */
-    #define LCD_DLHSR0  (0x91)      /* Draw Line/Square Horizontal Start Address Register0 */
-    #define LCD_DLHSR1  (0x92)      /* Draw Line/Square Horizontal Start Address Register1 */
-    #define LCD_DLVSR0  (0x93)      /* Draw Line/Square Vertical Start Address Register0 */
-    #define LCD_DLVSR1  (0x94)      /* Draw Line/Square Vertical Start Address Register1 */
-    #define LCD_DLHER0  (0x95)      /* Draw Line/Square Horizontal End Address Register0 */
-    #define LCD_DLHER1  (0x96)      /* Draw Line/Square Horizontal End Address Register1 */
-    #define LCD_DLVER0  (0x97)      /* Draw Line/Square Vertical End Address Register0 */
-    #define LCD_DLVER1  (0x98)      /* Draw Line/Square Vertical End Address Register1 */
-
-	if(Length>0)
-	{
-		UiLcdRA8875_SetForegroundColor(color);
-
-		uint16_t x_end, y_end;
-
-		if (Direction == LCD_DIR_VERTICAL)
-		{
-			x_end = x;
-			y_end = y + Length-1;
-		}
-		else
-		{
-			x_end = x + Length-1;
-			y_end = y;
-		}
-
-		if(x_end==x && y_end==y)
-			UiLcdHy28_DrawColorPoint_RA8875(x,y,color);
-		else
-		{
-			/* Horizontal + vertical start */
-			UiLcdRa8875_WriteReg_16bit(LCD_DLHSR0, x);
-			UiLcdRa8875_WriteReg_16bit(LCD_DLVSR0, y);
-			UiLcdRa8875_WriteReg_16bit(LCD_DLHER0, x_end);
-			UiLcdRa8875_WriteReg_16bit(LCD_DLVER0, y_end);
-
-			UiLcdHy28_WriteRegRA8875(LCD_DCR, 0x80);
-		}
-	}
-}
-
-#endif
 
 
 void UiLcdHy28_DrawStraightLineWidth(ushort x, ushort y, ushort Length, uint16_t Width, uchar Direction,ushort color)
@@ -1651,16 +1331,6 @@ static void UiLcdHy28_BulkWriteColor(uint16_t Color, uint32_t len)
 #endif
     {
     	uint32_t i = len;
-#ifdef USE_GFX_RA8875
-    	if(mchf_display.DeviceCode==0x8875)
-    	{
-    		for (uint32_t i = len; i; i--)
-    		{
-    			UiLcdHy28_WriteDataOnlyRA8875(Color);
-    		}
-    	}
-    	else
-#endif
     	{
     		for (; i; i--)
     		{
@@ -1939,33 +1609,6 @@ uint16_t UiLcdHy28_TextHeight(uint8_t font)
 }
 
 #if 0
-/**
- * @returns pixel width of a given char (only used pixel!)
- */
-uint16_t UiLcdHy28_CharWidth(const char c, uint8_t font)
-{
-
-
-    const sFONT   *cf = UiLcdHy28_Font(font);
-    uint16_t retval;
-
-#ifdef USE_8bit_FONT
-    switch(cf->BitCount)
-    {
-    case 1:     //1 bit font (basic type)
-#endif
-        retval = UiLcdHy28_CharWidth_1bit(c, cf);
-#ifdef USE_8bit_FONT
-        break;
-    case 8: //8 bit grayscaled font
-        retval = UiLcdHy28_CharWidth_8bit(c, cf);
-        break;
-    }
-#endif
-
-
-    return retval;
-}
 #endif
 
 /**
@@ -2109,59 +1752,6 @@ uint16_t UiLcdHy28_PrintTextCentered(const uint16_t XposStart,const uint16_t Ypo
  *
  * *******************************************************************/
 
-#ifdef USE_GFX_RA8875
-static void UiLcdHy28_SetCursorA_RA8875( unsigned short Xpos, unsigned short Ypos )
-{
-    UiLcdRa8875_WriteReg_16bit(0x46, Xpos);
-    UiLcdRa8875_WriteReg_16bit(0x48, Ypos);
-}
-
-static void UiLcdHy28_WriteRAM_Prepare_RA8875()
-{
-    UiLcdHy28_WriteRAM_Prepare_Index(0x02);
-}
-
-void UiLcdRA8875_SetForegroundColor(uint16_t Color)
-{
-    UiLcdRa8875_WriteReg_8bit(0x63, (uint16_t) (Color >> 11)); /* ra8875_red */
-    UiLcdRa8875_WriteReg_8bit(0x64, (uint16_t) (Color >> 5)); /* ra8875_green */
-    UiLcdRa8875_WriteReg_8bit(0x65, (uint16_t) (Color)); /* ra8875_blue */
-}
-
-static void UiLcdHy28_SetActiveWindow_RA8875(uint16_t XLeft, uint16_t XRight, uint16_t YTop,
-        uint16_t YBottom)
-{
-    /* setting active window X */
-    UiLcdRa8875_WriteReg_16bit(0x30, XLeft);
-    UiLcdRa8875_WriteReg_16bit(0x34, XRight);
-
-    /* setting active window Y */
-    UiLcdRa8875_WriteReg_16bit(0x32, YTop);
-    UiLcdRa8875_WriteReg_16bit(0x36, YBottom);
-}
-
-static uint16_t UiLcdHy28_ReadDisplayId_RA8875()
-{
-	uint16_t retval =0;
-	uint16_t reg_63_val=UiLcdHy28_ReadReg(0x63);
-	uint16_t reg_64_val=UiLcdHy28_ReadReg(0x64);
-	uint16_t reg_65_val=UiLcdHy28_ReadReg(0x65);
-	uint16_t reg_88_val=UiLcdHy28_ReadReg(0x88);
-	uint16_t reg_89_val=UiLcdHy28_ReadReg(0x89);
-
-	if((reg_63_val==0x1f)&&
-			(reg_64_val==0x3f)&&
-			(reg_65_val==0x1f)&&
-			(reg_88_val==0x07)&&
-			(reg_89_val==0x03))
-	{
-		retval=0x8875;
-		mchf_display.reg_info  = &ra8875_regs;
-	}
-
-	return retval;
-}
-#endif
 
 #ifdef USE_GFX_ILI9486
 
@@ -2536,21 +2126,6 @@ const uhsdr_display_info_t display_infos[] = {
         },
 #endif
 #endif
-#ifdef USE_GFX_RA8875
-        {
-                DISPLAY_RA8875_PARALLEL, "RA8875 Para.",
-				.ReadDisplayId = UiLcdHy28_ReadDisplayId_RA8875,
-                .SetActiveWindow = UiLcdHy28_SetActiveWindow_RA8875,
-                .SetCursorA = UiLcdHy28_SetCursorA_RA8875,
-                .WriteRAM_Prepare = UiLcdHy28_WriteRAM_Prepare_RA8875,
-				.WriteReg = UiLcdHy28_WriteRegRA8875,
-				.ReadReg = UiLcdHy28_ReadRegRA8875,
-				.DrawStraightLine = UiLcdHy28_DrawStraightLine_RA8875,
-				.DrawFullRect = UiLcdHy28_DrawFullRect_RA8875,
-				.DrawColorPoint = UiLcdHy28_DrawColorPoint_RA8875,
-
-        },
-#endif
 #endif
 
 #if  defined(USE_SPI_DISPLAY)
@@ -2593,24 +2168,6 @@ const uhsdr_display_info_t display_infos[] = {
                 .is_spi = true,
 				.spi_speed=false
         },
-#endif
-#ifdef USE_GFX_RA8875
-		//currently RA8875 parallel interface supported only
-/*        {
-                DISPLAY_RA8875_SPI, "RA8875 SPI",
-                .SetActiveWindow = UiLcdHy28_SetActiveWindow_RA8875,
-                .SetCursorA = UiLcdHy28_SetCursorA_RA8875,
-                .WriteRAM_Prepare = UiLcdHy28_WriteRAM_Prepare_RA8875,
-                .WriteDataSpiStart_Prepare = UiLcdHy28_WriteDataSpiStart_Prepare_RA8875,
-                .WriteIndexSpi_Prepare = UiLcdHy28_WriteIndexSpi_Prepare_RA8875,
-  				.WriteReg = UiLcdHy28_WriteRegRA8875,
-				.ReadReg = UiLcdHy28_ReadRegRA8875,
-				.DrawStraightLine = UiLcdHy28_DrawStraightLine_RA8875,
-				.DrawFullRect = UiLcdHy28_DrawFullRect_RA8875,
-				.DrawColorPoint = UiLcdHy28_DrawColorPoint_RA8875,
-                .spi_cs_port = LCD_CSA_PIO,
-                .spi_cs_pin = LCD_CSA,
-                true, false },*/
 #endif
 #if defined(USE_GFX_ST7789V)
         {       DISPLAY_ST7789V_SPI, "ST7789V SPI",
@@ -2801,10 +2358,10 @@ uint8_t UiLcdHy28_Init()
 
 #ifndef BOOTLOADER_BUILD
     // 仅使用 320x240 + E4 单编码器布局
-    ts.Layout=&LcdLayouts[LcdLayout_320x240];
+    ui_layout_current=&LcdLayouts[LcdLayout_320x240];
     disp_resolution=RESOLUTION_320_240;
-    mchf_display.MAX_X=ts.Layout->Size.x;
-    mchf_display.MAX_Y=ts.Layout->Size.y;
+    mchf_display.MAX_X=ui_layout_current->Size.x;
+    mchf_display.MAX_Y=ui_layout_current->Size.y;
 #else
     // 引导加载程序阶段同样固定 320x240
     mchf_display.MAX_X=320;

@@ -34,7 +34,7 @@
 #define ENC_ROW_2ND_OFF (14)
 #define Xspacing 5
 #define ui_txt_msg_buffer_size 51		// 定义最大配置下文本消息行缓冲区的大小。
-										// 请将其设为比 ts.Layout->TextMsg_buffer_max 大一。
+										// 请将其设为比 ui_layout_current->TextMsg_buffer_max 大一。
 typedef enum
 {
     RESOLUTION_320_240
@@ -155,6 +155,11 @@ enum LcdLayout_{
 };
 
 extern const LcdLayout LcdLayouts[LcdLayoutsCount];
+/**
+ * 当前使用的版式。指针由界面层持有并初始化,核心层不再感知 LcdLayout。
+ * 迁移前它是 ui_layout_current,由 LCD 检测后设置。
+ */
+extern const LcdLayout* ui_layout_current;
 extern disp_resolution_t disp_resolution;
 
 #endif /* UI_LCD_LAYOUTS_H_ */

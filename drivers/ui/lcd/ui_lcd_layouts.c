@@ -14,6 +14,7 @@
 
 #ifndef BOOTLOADER_BUILD
 #include "uhsdr_board.h"
+#include "ui_lcd_hy28.h"
 #include "ui_lcd_layouts.h"
 #include "ui_driver.h"
 
@@ -211,4 +212,7 @@ const LcdLayout LcdLayouts[LcdLayoutsCount]=
 
 
 disp_resolution_t disp_resolution;
+
+/* 版式指针从 ui_layout_current 移出,由界面层自己持有。 */
+const LcdLayout* ui_layout_current = &LcdLayouts[LcdLayout_320x240];
 #endif

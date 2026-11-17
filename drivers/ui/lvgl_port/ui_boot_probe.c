@@ -9,13 +9,12 @@
 
 #include "ui_boot.h"
 
-#ifdef UHSDR_LVGL_BOOT
 
 #include <stdio.h>
 
 #include "ui_lcd_hy28.h"
 #include "uhsdr_board.h"
-#include "drivers/ui/oscillator/osc_interface.h"
+#include "osc_interface.h"
 
 void UiBoot_LogRam(void)
 {
@@ -115,47 +114,3 @@ void UiBoot_LogPaBias(void)
     UiBoot_Log("PA bias", buf, (ts.pa_bias != 0) ? UI_BOOT_ST_OK : UI_BOOT_ST_FAIL);
 }
 
-#else /* UHSDR_LVGL_BOOT */
-
-/* 没有 LVGL 启动画面时这些函数仍要可调用,调用方不必写 #ifdef */
-
-void UiBoot_LogRam(void)
-{
-}
-
-void UiBoot_LogDisplay(void)
-{
-}
-
-void UiBoot_LogConfig(void)
-{
-}
-
-void UiBoot_LogCodec(void)
-{
-}
-
-void UiBoot_LogBootloader(const char* version)
-{
-    (void)version;
-}
-
-void UiBoot_LogOsc(void)
-{
-}
-
-void UiBoot_LogTcxo(bool present)
-{
-    (void)present;
-}
-
-void UiBoot_LogSwr(bool mod_ok)
-{
-    (void)mod_ok;
-}
-
-void UiBoot_LogPaBias(void)
-{
-}
-
-#endif /* UHSDR_LVGL_BOOT */

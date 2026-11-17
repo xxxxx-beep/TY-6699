@@ -16,6 +16,7 @@
 #define __UI_LCD_HY28_H
 
 #include "uhsdr_types.h"
+#include "uhsdr_display.h"
 #include "stm32f4xx_hal.h"
 
 
@@ -63,33 +64,6 @@
 
 // ----------------------------------------------------------
 
-typedef enum
-{
-    DISPLAY_NONE = 0,
-    DISPLAY_HY28A_SPI,
-    DISPLAY_HY28B_SPI,
-    DISPLAY_HY28B_PARALLEL,
-    DISPLAY_RA8875_SPI,
-    DISPLAY_RA8875_PARALLEL,
-    DISPLAY_ILI9486_PARALLEL,
-    DISPLAY_RPI_SPI,
-    DISPLAY_HY32D_PARALLEL_SSD1289,
-    DISPLAY_ST7789V_SPI,
-
-	// keep this always at the end of the enum
-	DISPLAY_NUM
-} mchf_display_types_t;
-
-typedef struct  {
-    uint16_t reg;
-    uint16_t val;
-} RegisterValue_t;
-
-typedef struct  RegisterValueSetInfo_s {
-    const RegisterValue_t* addr;
-    size_t size;
-} RegisterValueSetInfo_t;
-
 #define REGVAL_DATA (0xffff) // 指示应使用 WriteData 写入该值，而不是 WriteReg
 #define REGVAL_DELAY (0x0000) // 指示该值应作为毫秒延迟使用，而不是调用 WriteReg
 
@@ -113,31 +87,6 @@ typedef struct
     uint16_t      is_spi:1;
     uint16_t      spi_speed:1;
 } uhsdr_display_info_t;
-
-
-typedef struct
-{
-    uint8_t display_type;           // 显示屏类型的存在性/标识
-    uint16_t DeviceCode;      		// LCD 标识码
-    bool use_spi;
-    int16_t lcd_cs;
-    uint16_t MAX_X;
-    uint16_t MAX_Y;
-    GPIO_TypeDef* lcd_cs_pio;
-    const RegisterValueSetInfo_t* reg_info;
-    void (*SetActiveWindow) (uint16_t XLeft, uint16_t XRight, uint16_t YTop, uint16_t YBottom);
-    void (*SetCursorA)( unsigned short Xpos, unsigned short Ypos );
-    void (*WriteRAM_Prepare) (void);
-    void (*WriteDataSpiStart_Prepare)(void);
-    void (*WriteIndexSpi_Prepare)(void);
-    void (*WriteReg)(unsigned short LCD_Reg, unsigned short LCD_RegValue);
-    uint16_t (*ReadReg)( uint16_t LCD_Reg);
-    void (*DrawStraightLine)(uint16_t x, uint16_t y, uint16_t Length, uint8_t Direction,uint16_t color);
-    void (*DrawFullRect)(uint16_t Xpos, uint16_t Ypos, uint16_t Height, uint16_t Width ,uint16_t color);
-    void (*DrawColorPoint)(uint16_t Xpos, uint16_t Ypos, uint16_t point);
-} mchf_display_t;
-
-extern mchf_display_t mchf_display;
 
 /** 获取指定显示屏类型的显示信息。 */
 const uhsdr_display_info_t* UiLcdHy28_DisplayInfoGet(mchf_display_types_t display_type);

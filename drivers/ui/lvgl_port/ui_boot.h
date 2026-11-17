@@ -3,8 +3,6 @@
  * @file ui_boot.h
  * @brief LVGL 启动画面:品牌区 + 可滚动的硬件自检日志 + 进度条。
  *
- * 只在构建时定义了 UHSDR_LVGL_BOOT 才有实际动作,否则所有函数都是空实现
- * (原文本启动画面继续由 UiDriver_StartUpScreenInit() 绘制)。
  *
  * 用法:在 UiDriver_StartUpScreenInit() 里调用 UiBoot_Init() 建屏,之后每完成
  * 一项硬件探测就调用对应的 UiBoot_LogXxx(),最后由 UiDriver_StartUpScreenFinish()

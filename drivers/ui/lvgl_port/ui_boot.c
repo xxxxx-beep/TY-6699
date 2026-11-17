@@ -23,7 +23,6 @@
 
 #include "ui_boot.h"
 
-#ifdef UHSDR_LVGL_BOOT
 
 #include <stdio.h>
 
@@ -326,38 +325,3 @@ void UiBoot_Release(void)
     }
 }
 
-#else /* UHSDR_LVGL_BOOT */
-
-/*
- * 没有 LVGL 启动画面时这些函数必须仍然可调用,调用方不必到处写 #ifdef。
- * 这里刻意什么都不做,旧文本启动画面会照常绘制。
- */
-
-void UiBoot_Init(void)
-{
-}
-
-void UiBoot_Log(const char* name, const char* value, UiBootStatus_t status)
-{
-    (void)name;
-    (void)value;
-    (void)status;
-}
-
-void UiBoot_Finish(bool ok, const char* msg, uint32_t hold_ms)
-{
-    (void)ok;
-    (void)msg;
-    (void)hold_ms;
-}
-
-bool UiBoot_IsActive(void)
-{
-    return false;
-}
-
-void UiBoot_Release(void)
-{
-}
-
-#endif /* UHSDR_LVGL_BOOT */
