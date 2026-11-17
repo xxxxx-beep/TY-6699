@@ -18,7 +18,7 @@
 
 #include "softdds.h"
 #include "rtty.h"
-#include "ui_driver.h" // 仅因使用 UiDriver_TextMsgPutChar 而需要
+#include "decode_text.h"
 #include "radio_management.h" // 仅因使用 RadioManagement_Request_TxOff 而需要
 #include "uhsdr_digi_buffer.h"
 
@@ -709,7 +709,7 @@ void Rtty_Demodulator_ProcessSample(float32_t sample)
                     charResult = RTTYLetters[rttyDecoderData.byteResult];
                     break;
 				}
-				UiDriver_TextMsgPutChar(charResult);
+				DecodeText_PutChar(charResult);
 				break;
 			}
 			rttyDecoderData.state = RTTY_RUN_STATE_WAIT_START;
@@ -799,16 +799,6 @@ void Rtty_Modulator_Code2Bits(uint8_t baudot_info)
 		}
 	}
 	Rtty_BaudotAdd(baudot_info & ~RTTY_CODE_MODE_MASK);
-}
-
-// 必须在开始 RTTY TX 前调用，即处于 RX 模式时调用
-/** @brief 启动 RTTY 发送。 @note 必须在 RTTY TX 开始前调用，即处于 RX 模式时调用。 */
-void Rtty_Modulator_StartTX()
-{
-	rtty_tx.last_bit = 1;
-	rtty_tx.last_value = INT16_MIN;
-	rtty_tx.char_mode = RTTY_MODE_LETTERS;
-	Rtty_Modulator_Code2Bits(RTTY_LETTER_CODE);
 }
 
 const char rtty_test_string[] = " --- UHSDR FIRMWARE RTTY TX TEST DE DB4PLE --- ";

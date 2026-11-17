@@ -13,6 +13,7 @@
 ************************************************************************************/
 #include <assert.h>
 #include "uhsdr_board.h"
+#include "uhsdr_display.h"
 #include "audio_filter.h"
 #include "audio_driver.h"
 #include "filters.h"

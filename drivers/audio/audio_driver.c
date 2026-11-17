@@ -15,7 +15,7 @@
 // Common
 #include <assert.h>
 #include "uhsdr_board.h"
-#include "ui_driver.h"
+#include "audio_isr_hooks.h"
 #include "profiling.h"
 
 #include <stdio.h>
@@ -33,8 +33,9 @@
 #include "audio_management.h"
 #include "radio_management.h"
 #include "usbd_audio_if.h"
-#include "ui_spectrum.h"
-#include "ui_spectrum_src.h"
+#include "ui_spectrum.h"    /* 过渡期:sd(zoom/FFT 状态)仍定义在界面头 */
+#include "spectrum_src.h"
+#include "cb_state.h"
 #include "filters.h"
 #include "uhsdr_hw_i2s.h"
 #include "rtty.h"
@@ -42,9 +43,6 @@
 #include "cw_decoder.h"
 #include "freq_shift.h"
 #include "audio_nr.h"
-#ifdef USE_CONVOLUTION
-#include "audio_convolution.h"
-#endif
 
 #include "fm_subaudible_tone_table.h" // hm.
 #include "uhsdr_math.h"
@@ -1116,9 +1114,6 @@ void AudioDriver_SetProcessingChain(uint8_t dmod_mode, bool reset_dsp_nr)
 
     AudioDriver_Spectrum_Set();
 
-#ifdef USE_CONVOLUTION
-// TODO: insert interpolation filter settings for convolution filter HERE
-#else
     // Set up RX interpolation/filter
     // NOTE:  Phase Length MUST be an INTEGER and is the number of taps divided by the decimation rate, and it must be greater than 1.
     for (int chan = 0; chan < NUM_AUDIO_CHANNELS; chan++)
@@ -1137,20 +1132,7 @@ void AudioDriver_SetProcessingChain(uint8_t dmod_mode, bool reset_dsp_nr)
             INTERPOLATE_RX[chan].pCoeffs = NULL;
         }
     }
-#endif
 
-#ifdef USE_CONVOLUTION
-    // Convolution Filter
-    // calculate coeffs
-    // for first trial, use hard-coded USB filter from 250Hz to 2700Hz
-    // hardcoded sample rate and Blackman-Harris 4th term
-    cbs.size = 128; // 128 samples processed at one time, this defines the latency:
-    // latency = cbs.size / sample rate = 128/48000 = 2.7ms
-    cbs.nc = 1024; // use 1024 coefficients
-    cbs.nfor = cbs.nc / cbs.size; // number of blocks used for the uniformly partitioned convolution
-    cbs.buffidx = 0; // needs to be reset to zero each time new coeffs are being calculated
-    AudioDriver_CalcConvolutionFilterCoeffs (cbs.nc, 250.0, 2700.0, IQ_SAMPLE_RATE_F, 0, 1, 1.0);
-#endif
 
     AudioDriver_SetSamPllParameters();
     AudioDriver_SetRxIqCorrection();
@@ -1583,7 +1565,6 @@ void AudioDriver_IQPhaseAdjust(uint16_t txrx_mode, float32_t* i_buffer, float32_
  */
 static void AudioDriver_SpectrumCopyIqBuffers(iq_buffer_t* iq_puf_b, const size_t blockSize)
 {
-#if defined(UHSDR_LVGL_UI)
     /*
      * 频谱引擎不参与编译,环形缓冲也随之消失 —— 这段跑在音频中断里的
      * 采样搬运跟着停掉,顺带把每块 2*blockSize 次存储从中断里省下来。
@@ -1591,21 +1572,6 @@ static void AudioDriver_SpectrumCopyIqBuffers(iq_buffer_t* iq_puf_b, const size_
      */
     (void)iq_puf_b;
     (void)blockSize;
-#else
-    for(int i = 0; i < blockSize; i++)
-    {
-        // Collect I/Q samples
-        sd.FFT_RingBuffer[sd.samp_ptr] = iq_puf_b->q_buffer[i];    // get floating point data for FFT for spectrum scope/waterfall display
-        sd.samp_ptr++;
-        sd.FFT_RingBuffer[sd.samp_ptr] = iq_puf_b->i_buffer[i];
-        sd.samp_ptr++;
-
-        if(sd.samp_ptr >= sd.fft_iq_len-1)
-        {
-            sd.samp_ptr = 0;
-        }
-    }
-#endif
 }
 
 /**
@@ -1642,7 +1608,6 @@ static void AudioDriver_SpectrumNoZoomProcessSamples(iq_buffer_t* iq_puf_b, cons
  */
 static void AudioDriver_SpectrumZoomProcessSamples(iq_buffer_t* iq_buf_p,  const uint16_t blockSize)
 {
-#if defined(UHSDR_LVGL_UI)
     /*
      * P4:新频谱取"频移之后"的 IQ —— 此时 DC 就是拨盘频率,通带里的信号按音频
      * 偏移落在中心两侧。取样数量由调用方给(是否已经抽取由 use_decimatedIQ 决定),
@@ -1650,55 +1615,6 @@ static void AudioDriver_SpectrumZoomProcessSamples(iq_buffer_t* iq_buf_p,  const
      */
     (void)iq_buf_p;
     (void)blockSize;
-#else
-    if(sd.reading_ringbuffer == false && sd.fft_iq_len > 0)
-    {
-        if(sd.magnify != 0)        //
-            // magnify 2, 4, 8, 16, or 32
-        {
-            // ZOOM FFT
-            // is used here to have a very close look at a small part
-            // of the spectrum display of the mcHF
-            // The ZOOM FFT is based on the principles described in Lyons (2011)
-            // 1. take the I & Q samples
-            // 2. complex conversion to baseband (at this place has already been done in audio_rx_freq_conv!)
-            // 3. lowpass I and lowpass Q separately (48kHz sample rate)
-            // 4. decimate I and Q separately
-            // 5. apply 256-point-FFT to decimated I&Q samples
-            //
-            // frequency resolution: spectrum bandwidth / 256
-            // example: decimate by 8 --> 48kHz / 8 = 6kHz spectrum display bandwidth
-            // frequency resolution of the display --> 6kHz / 256 = 23.44Hz
-            // in 32x Mag-mode the resolution is 5.9Hz, not bad for such a small processor . . .
-            //
-
-            iq_buffer_t decim_iq_buf;
-
-            // lowpass Filtering
-            // Mag 2x - 12k lowpass --> 24k bandwidth
-            // Mag 4x - 6k lowpass --> 12k bandwidth
-            // Mag 8x - 3k lowpass --> 6k bandwidth
-            // Mag 16x - 1k5 lowpass --> 3k bandwidth
-            // Mag 32x - 750Hz lowpass --> 1k5 bandwidth
-
-            // 1st attempt - use low processor power biquad lowpass filters with 4 stages each
-            arm_biquad_cascade_df1_f32 (&IIR_biquad_Zoom_FFT_I, iq_buf_p->i_buffer,decim_iq_buf.i_buffer, blockSize);
-            arm_biquad_cascade_df1_f32 (&IIR_biquad_Zoom_FFT_Q, iq_buf_p->q_buffer,decim_iq_buf.q_buffer, blockSize);
-
-            // decimation
-            arm_fir_decimate_f32(&DECIMATE_ZOOM_FFT_I, decim_iq_buf.i_buffer, decim_iq_buf.i_buffer, blockSize);
-            arm_fir_decimate_f32(&DECIMATE_ZOOM_FFT_Q, decim_iq_buf.q_buffer, decim_iq_buf.q_buffer, blockSize);
-            // collect samples for spectrum display 256-point-FFT
-
-            AudioDriver_SpectrumCopyIqBuffers(&decim_iq_buf, blockSize/ (1<<sd.magnify));
-            sd.FFT_frequency = ts.tune_freq + AudioDriver_GetTranslateFreq(); // spectrum shows center at translate frequency, LO + Translate Freq  is center frequency;
-
-            // TODO: also insert sample collection for snap carrier here
-            // and subsequently rebuild snap carrier to use a much smaller FFT (say 256 or 512)
-            // in order to save many kilobytes of RAM ;-)
-        }
-    }
-#endif /* UHSDR_LVGL_UI */
 }
 
 static float32_t AudioDriver_FadeLeveler(int chan, float32_t audio, float32_t corr)
@@ -2226,7 +2142,7 @@ static void AudioDriver_RxProcessorNoiseReduction(uint16_t blockSizeDecim, float
 /**
  * @brief 在 AGC 之前测一次带内音频电平,喂给 S 表。
  *
- * **只在 LVGL 界面(UHSDR_LVGL_UI)下编译**:旧界面由 ui_spectrum.c 用 FFT
+ * 旧界面曾由 ui_spectrum.c 用 FFT
  * 频点求和算 sm.dbm_cur(带斜率标定),两者写同一个字段,不能同时跑。
  *
  * 测点选在 AGC 之前:AGC 之后幅度被压平,测不出信号强弱。这里的样本已经过了
@@ -2241,7 +2157,6 @@ static void AudioDriver_RxProcessorNoiseReduction(uint16_t blockSizeDecim, float
  * 增益链,只能上板拿信号源对一次;对完之后日常用 ts.dbm_constant 微调。
  * 现在的取值是按"底噪约 S0、满刻度约 -60 dBm"反推的初值。
  */
-#if defined(UHSDR_LVGL_UI)
 
 #define AUDIO_DBM_OFFSET    60.0f
 
@@ -2288,7 +2203,6 @@ static void AudioDriver_MeasureRxLevel(const float32_t* buf, const size_t n)
     sm.dbmhz_cur = dbm - 10.0f * log10f((bw > 1.0f) ? bw : 1.0f);
 }
 
-#endif /* UHSDR_LVGL_UI */
 
 static void RxProcessor_DemodAudioPostprocessing(float32_t (*a_buffer)[AUDIO_BLOCK_SIZE], const size_t blockSize, const size_t blockSizeDecim, const uint32_t sampleRateDecim, const bool use_stereo)
 {
@@ -2340,9 +2254,7 @@ static void RxProcessor_DemodAudioPostprocessing(float32_t (*a_buffer)[AUDIO_BLO
 
     // now process the samples and perform the receiver AGC function
     /* S 表取样:AGC 之前的带内音频(见 AudioDriver_MeasureRxLevel 的说明) */
-#if defined(UHSDR_LVGL_UI)
     AudioDriver_MeasureRxLevel(a_buffer[0], blockSizeDecim);
-#endif
 
     AudioAgc_RunAgcWdsp(blockSizeDecim, a_buffer, use_stereo);
 
@@ -2610,7 +2522,17 @@ static void AudioDriver_RxProcessor(IqSample_t * const srcCodec, AudioSample_t *
              * SSB-> wants for wider bandwidth full IQ_SAMPLE_RATE input, shifted I and Q shifted by 90 degrees
              */
 
-#if defined(UHSDR_LVGL_UI)
+            /*
+             * CB 模式:邻近信道活动条要看 ±20 kHz,12 kHz 取样只有 ±6 kHz。
+             * CB 屏不画频谱,所以取样点前移到抽取之前,不论什么模式都用 48 kHz。
+             * 代价:本振泄漏(落在 -平移频率处)不再被抽滤挡掉,由取用方避开。
+             */
+            const bool spectrum_wideband = (g_app_mode == APP_MODE_CB);
+            if(spectrum_wideband)
+            {
+                SpectrumSrc_CaptureIq(adb.iq_buf.i_buffer, adb.iq_buf.q_buffer, blockSize, IQ_SAMPLE_RATE);
+            }
+
             if(use_decimatedIQ)
             {
                 arm_fir_decimate_f32(&DECIMATE_RX_I, adb.iq_buf.i_buffer, adb.iq_buf.i_buffer, blockSize);      // LPF built into decimation (Yes, you can decimate-in-place!)
@@ -2623,14 +2545,10 @@ static void AudioDriver_RxProcessor(IqSample_t * const srcCodec, AudioSample_t *
              * 窄滤波器下这里是 12 kHz(抽滤已经滤掉了 -12 kHz 那根本振泄漏,DC 干净),
              * 宽滤波器下不抽取,仍是 IQ_SAMPLE_RATE(48 kHz),只是频点变粗。
              */
-            UiSpectrumSrc_CaptureIq(adb.iq_buf.i_buffer, adb.iq_buf.q_buffer, blockSizeIQ, sampleRateIQ);
-#else
-            if(use_decimatedIQ)
+            if(!spectrum_wideband)
             {
-                arm_fir_decimate_f32(&DECIMATE_RX_I, adb.iq_buf.i_buffer, adb.iq_buf.i_buffer, blockSize);      // LPF built into decimation (Yes, you can decimate-in-place!)
-                arm_fir_decimate_f32(&DECIMATE_RX_Q, adb.iq_buf.q_buffer, adb.iq_buf.q_buffer, blockSize);      // LPF built into decimation (Yes, you can decimate-in-place!)
+                SpectrumSrc_CaptureIq(adb.iq_buf.i_buffer, adb.iq_buf.q_buffer, blockSizeIQ, sampleRateIQ);
             }
-#endif
 
             if(dmod_mode != DEMOD_SAM && dmod_mode != DEMOD_AM) // for SAM & AM leave out this processor-intense filter
             {
@@ -2764,12 +2682,10 @@ static void AudioDriver_RxProcessor(IqSample_t * const srcCodec, AudioSample_t *
         //  0 - 16: via codec command
         // 17 - 20: soft gain after decoder
         //
-#ifdef UI_BRD_MCHF
         if(ts.rx_gain[RX_AUDIO_SPKR].value > CODEC_SPEAKER_MAX_VOLUME)    // is volume control above highest hardware setting?
         {
             arm_scale_f32(adb.a_buffer[1], (float32_t)ts.rx_gain[RX_AUDIO_SPKR].active_value, adb.a_buffer[1], blockSize);    // yes, do software volume control adjust on "b" buffer
         }
-#endif
     }
 
     float32_t usb_audio_gain = ts.rx_gain[RX_AUDIO_DIG].value/31.0;
@@ -2874,11 +2790,7 @@ void AudioDriver_I2SCallback(AudioSample_t *audio, IqSample_t *iq, AudioSample_t
             to_rx = false;                          // caused by the content of the buffers from TX - used on return from SSB TX
         }
 
-#ifdef USE_CONVOLUTION
-        AudioDriver_RxProcessorConvolution(iq, audio, blockSize, muted);
-#else
         AudioDriver_RxProcessor(iq, audio, blockSize, muted);
-#endif
         if (ts.audio_dac_muting_buffer_count > 0)
         {
             ts.audio_dac_muting_buffer_count--;
@@ -2922,7 +2834,7 @@ void AudioDriver_I2SCallback(AudioSample_t *audio, IqSample_t *iq, AudioSample_t
         to_rx = true;		// Set flag to indicate that we WERE transmitting when we eventually go back to receive mode
     }
 
-    UiDriver_Callback_AudioISR();
+    AudioIsrHooks_Run();    // 注册顺序:Input_IsrTick,再 UiDriver_Callback_AudioISR(见 uhsdr_main.c)
 
     if(ts.show_debug_info)
     {

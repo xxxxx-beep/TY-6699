@@ -42,7 +42,6 @@
 #include "softdds.h"
 #include "cw_gen.h"
 #include "cat_driver.h"
-#include "ui_driver.h"
 #include "uhsdr_digi_buffer.h"
 
 // States

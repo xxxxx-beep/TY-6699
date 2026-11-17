@@ -13,7 +13,7 @@
 #include <stdlib.h>
 #include "softdds.h"
 #include "uhsdr_digi_buffer.h"
-#include "ui_driver.h" // 仅因 UiDriver_TextMsgPutChar 而需要
+#include "decode_text.h"
 #include "radio_management.h" // 仅因 RadioManagement_Request_TxOff 而需要
 
 
@@ -571,7 +571,7 @@ static void BpskDecoder_NextSymbol(float32_t symbol_out)
         {
             // 查找已接收的比特（减去最后一个向右移出的零）
             // 并将其放入缓冲区
-            UiDriver_TextMsgPutChar(Bpsk_DecodeVaricode(psk_state.rx_word >> 1));
+            DecodeText_PutChar(Bpsk_DecodeVaricode(psk_state.rx_word >> 1));
 
             // 清除已存储的比特模式
             psk_state.rx_word = 0;

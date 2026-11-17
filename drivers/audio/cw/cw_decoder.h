@@ -53,8 +53,4 @@ extern cw_config_t cw_decoder_config;
 void CwDecode_RxProcessor(float32_t * const src, int16_t blockSize);
 /** 配置 CW 解码器滤波器。 */
 void CwDecode_Filter_Set(void);
-/** 更新显示的 CW 每分钟字数值。 */
-void CwDecoder_WpmDisplayUpdate(bool force_update);
-/** 清除或准备 CW 每分钟字数显示。 */
-void CwDecoder_WpmDisplayClearOrPrepare(bool prepare);
 #endif /* AUDIO_CW_CW_DECODER_H_ */

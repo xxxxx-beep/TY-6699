@@ -51,11 +51,6 @@ typedef struct {
     __packed iq_data_t r;
 } IqSample_t;
 
-#ifdef USE_CONVOLUTION
-typedef struct {
-   COMP samples[SAMPLE_BUFFER_SIZE];
-}  Sample_Buffer;
-#endif
 
 // -----------------------------
 // FFT 缓冲区大小是频谱显示和瀑布图所用 FFT 长度的两倍

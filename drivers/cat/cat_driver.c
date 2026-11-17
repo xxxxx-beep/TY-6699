@@ -513,7 +513,9 @@ struct FT817
 #endif
 };
 
-#include "ui_driver.h"
+#include "actions_radio.h"
+#include "control_mode.h"
+#include "ui_util.h"
 #include "uhsdr_board.h"
 // FT817 仿真
 #if 0
@@ -610,7 +612,7 @@ bool CatDriver_Ft817_EEPROM_RW_Func(bool readEEPROM, uint16_t addr, uint8_t* dat
             )
             {
                 // 需要切换当前活动的 VFO
-                UiAction_ToggleVfoAB();
+                Control_ToggleVfoAB();
                 retval = true;
             }
             break;
@@ -1240,7 +1242,6 @@ static void CatDriver_HandleCommands()
                 RadioManagement_FmDevSet5khz(new_fmdev5khz);
                 ts.cw_lsb = new_cwlsb;
                 RadioManagement_SetDemodMode(new_mode);
-                UiDriver_UpdateDisplayAfterParamChange();
             }
         }
         break;
@@ -1257,17 +1258,17 @@ static void CatDriver_HandleCommands()
             bc = 1;
             break;
         case FT817_TOGGLE_VFO:
-            UiAction_ToggleVfoAB();
+            Control_ToggleVfoAB();
             resp[0] = 0;
             bc = 1;
             break;
         case FT817_SPLIT_ON:
-            UiDriver_SetSplitMode(true);
+            Control_SetSplit(true);
             resp[0] = 0;
             bc = 1;
             break;
         case FT817_SPLIT_OFF:
-            UiDriver_SetSplitMode(false);
+            Control_SetSplit(false);
             resp[0] = 0;
             bc = 1;
             break;

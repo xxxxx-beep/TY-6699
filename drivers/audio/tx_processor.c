@@ -840,8 +840,10 @@ void TxProcessor_Run(AudioSample_t * const srcCodec, IqSample_t * const dst, Aud
         }
         signal_active = true;
     }
-    else if (ts.digital_mode != DigitalMode_None)
+    else if (dmod_mode == DEMOD_DIGI && ts.digital_mode != DigitalMode_None)
     {
+        /* 必须限定 DEMOD_DIGI:离开 DIGI 后 ts.digital_mode 不会清零(原来靠 ts.dvmode 区分),
+         * 否则 CW/SSB/AM/FM 发射会被 RTTY/BPSK 分支截走,IQ 为零 */
         switch(ts.digital_mode)
         {
         case DigitalMode_RTTY:

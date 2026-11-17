@@ -10,8 +10,9 @@
  **  许可证：GNU GPLv3                                                      **
  ************************************************************************************/
 #include <assert.h>
-#include "ui_driver.h" // 用于推送到 UI 缓冲区
+#include "decode_text.h"
 #include "uhsdr_digi_buffer.h"
+#include "stm32f4xx_hal.h"
 
 #define DIGIMODES_TX_BUFFER_SIZE 128
 
@@ -94,7 +95,7 @@ bool DigiModes_TxBufferRemove( uint8_t* c_ptr, digi_buff_consumer_t consumer )
         // UI 和 CW 的字符会在其写入 digi_buffer 时打印。
         if ( active_consumer == RTTY || active_consumer == BPSK )
         {
-            UiDriver_TextMsgPutChar( *c_ptr );
+            DecodeText_PutChar( *c_ptr );
         }
         retval = true;
     }
@@ -119,7 +120,7 @@ int32_t DigiModes_TxBufferPutChar( uint8_t c, digi_buff_consumer_t source )
      */
     if ( active_consumer == source )
     {
-        UiDriver_TextMsgPutChar( c );
+        DecodeText_PutChar( c );
     }
     else
     {
@@ -135,7 +136,7 @@ int32_t DigiModes_TxBufferPutChar( uint8_t c, digi_buff_consumer_t source )
              */
             if ( active_consumer == UI )
             {
-                UiDriver_TextMsgPutChar( c );
+                DecodeText_PutChar( c );
             }
             ret ++;
         }
