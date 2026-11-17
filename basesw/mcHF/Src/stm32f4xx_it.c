@@ -35,6 +35,9 @@
 #include "stm32f4xx.h"
 #include "stm32f4xx_it.h"
 #include "uhsdr_board.h"
+#ifndef BOOTLOADER_BUILD
+#include "app_tasks.h"
+#endif
 
 /* USER CODE BEGIN 0 */
 
@@ -314,7 +317,7 @@ void PendSV_Handler(void)
 {
   /* USER CODE BEGIN PendSV_IRQn 0 */
 #ifndef BOOTLOADER_BUILD
-    UiDriver_TaskHandler_HighPrioTasks();
+    AppTasks_HighPrio();
 #endif
   /* USER CODE END PendSV_IRQn 0 */
   /* USER CODE BEGIN PendSV_IRQn 1 */

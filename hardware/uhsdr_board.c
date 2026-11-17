@@ -13,8 +13,8 @@
 ************************************************************************************/
 
 #include "uhsdr_board.h"
+#include "uhsdr_display.h"
 #include "ui_configuration.h"
-#include "ui_lcd_hy28.h"
 #include <stdio.h>
 
 #include "uhsdr_hw_i2c.h"
@@ -191,9 +191,8 @@ void Board_InitMinimal()
 
     // 到这里：如果我们找出 MiniTRX SPI 白屏的原因，代码可移至 init_full()
 
-    // TODO: 似乎某些 SPI 显示屏需要一些时间才能启动...
-    // 液晶屏初始化
-    UiLcdHy28_Init();
+    // 注意:LCD 初始化属于界面层,已移到 UiDriver_StartUpScreenInit()。
+    // Board_InitMinimal() 只负责板级(I2C/GPIO/SPI/本振)初始化。
 
     // 在此处检测并设置正确的射频板类型
     ts.rf_board = Si5351a_IsPresent()?FOUND_RF_BOARD_OVI40:FOUND_RF_BOARD_MCHF;

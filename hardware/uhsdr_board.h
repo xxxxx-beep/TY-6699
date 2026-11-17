@@ -20,8 +20,7 @@
 #include "uhsdr_types.h"
 #include "audio_filter.h"
 #include "osc_interface.h"
-#include "ui_lcd_layouts.h"
-#include "ui_lcd_hy28.h"
+#include "uhsdr_display.h"
 #include "audio_driver.h"
 
 struct mchf_waterfall
@@ -560,6 +559,7 @@ typedef struct TransceiverState
     uint32_t	last_tuning;				// this is a timer used to prevent too fast tuning per second
     uint32_t	lcd_blanking_time;			// this holds the system time after which the LCD is blanked - if blanking is enabled
     bool	lcd_blanking_flag;			// if TRUE, the LCD is blanked completely (e.g. backlight is off)
+    bool	lcd_activity;				// 核心层置位:有用户操作,界面层负责重置熄屏定时器
     bool	xvtr_adjust_flag;			// set TRUE if transverter offset adjustment is in process
     bool	SpectrumResize_flag;		// set TRUE if waterfall/spectrum resize request from touchscreen action
     uint32_t SpectrumResize_timer;		//
@@ -611,6 +611,7 @@ typedef struct TransceiverState
 //    bool	dBm_Hz_Test;			// for testing only
 //    uint32_t	dBm_count;				// timer for calculating RX dBm
     uint8_t 	display_dbm;			// display dbm or dbm/Hz or OFF
+    uint8_t 	ui_theme;				// 界面主题 0 = 暗色,1 = 浅色(UI_THEME_*,ui_theme.h);存于 EEPROM_UI_THEME
     uint8_t	s_meter;				// defines S-Meter style/configuration
 	uint8_t	meter_colour_up;
 	uint8_t	meter_colour_down;
@@ -694,7 +695,6 @@ typedef struct TransceiverState
 
 	uint8_t debug_si5351a_pllreset;
 	uint16_t graticulePowerupYpos;	//initial (after powerup) position of graticule (frequency bar)
-	const LcdLayout* Layout;				//current lcd layout (set by lcd detection routine)
 	uint8_t FreqDisplayFont;		//0= old thin font, 1=new bold 8 bit (if available)
 
 	RfBoard_t rf_board; // the detected rf board connected to the control logic

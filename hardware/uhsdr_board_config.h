@@ -88,10 +88,6 @@
  *
  */
 
-// 快速卷积滤波
-// 目前仍处于实验阶段 DD4WH, 2018_08_18
-//#define USE_CONVOLUTION
-
 // 旧版 LMS 降噪
 // 今后可能不会再被使用
 //#define OBSOLETE_NR
@@ -148,9 +144,6 @@
     // #define USE_GFX_SSD1289
     // 本工程固定 320x240 布局（E4 单编码器），不再启用 480x320 相关代码路径
     // #define USE_DISP_480_320
-    #if defined(STM32F7) || defined(STM32H7)
-      #define USE_GFX_RA8875
-    #endif
 #endif
 
 #define USE_FFT_1024
