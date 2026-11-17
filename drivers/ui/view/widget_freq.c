@@ -33,7 +33,6 @@
 
 #include "widget_freq.h"
 
-#if defined(UHSDR_LVGL_UI)
 
 #include <stdio.h>
 #include <string.h>
@@ -166,21 +165,22 @@ static bool place_step_line(const char* txt, size_t hi_len, int k)
  *
  * E4 SET 的"调值"状态已经由顶部选项条的琥珀卡片表达,这里不再重复,和 NAV 同色;
  * 琥珀只留给顶部选项条之外的"正在改"(BW ADJ / SPAN / MNU SET)。
+ * 颜色存的是调色板字段的地址(UI_C_* 随主题变,不是常量),用时取值。
  */
 static const struct
 {
-    const char* text;
-    uint32_t    bg;
-    uint32_t    fg;
-    uint32_t    fill;
+    const char*     text;
+    const uint32_t* bg;
+    const uint32_t* fg;
+    const uint32_t* fill;
 } k_e4_mode_style[UI_E4_MODE_COUNT] = {
-    [UI_E4_MODE_NAV]      = { "E4 NAV", UI_C_FOCUS_BG, UI_C_FOCUS_TEXT,  UI_C_HOLD_CYAN },
-    [UI_E4_MODE_SET]      = { "E4 SET", UI_C_FOCUS_BG, UI_C_FOCUS_TEXT,  UI_C_HOLD_CYAN },
-    [UI_E4_MODE_TUNE]     = { NULL,     UI_C_RAISED,   UI_C_VFO,         UI_C_HOLD_DARK },   /* 文字随步进变化,见 UiFreq_Update */
-    [UI_E4_MODE_BW]       = { "BW ADJ", UI_C_ADJ,      UI_C_ON_FILL_TEXT, UI_C_HOLD_AMBER },  /* 长按被吞,不会出进度 */
-    [UI_E4_MODE_SPAN]     = { "SPAN",   UI_C_ADJ,      UI_C_ON_FILL_TEXT, UI_C_HOLD_AMBER },
-    [UI_E4_MODE_MENU_NAV] = { "MNU NAV", UI_C_FOCUS_BG, UI_C_FOCUS_TEXT,  UI_C_HOLD_CYAN },
-    [UI_E4_MODE_MENU_SET] = { "MNU SET", UI_C_ADJ,      UI_C_ON_FILL_TEXT, UI_C_HOLD_AMBER },
+    [UI_E4_MODE_NAV]      = { "E4 NAV", &UI_C_FOCUS_BG, &UI_C_FOCUS_TEXT,  &UI_C_HOLD_CYAN },
+    [UI_E4_MODE_SET]      = { "E4 SET", &UI_C_FOCUS_BG, &UI_C_FOCUS_TEXT,  &UI_C_HOLD_CYAN },
+    [UI_E4_MODE_TUNE]     = { NULL,     &UI_C_RAISED,   &UI_C_VFO,         &UI_C_HOLD_DARK },   /* 文字随步进变化,见 UiFreq_Update */
+    [UI_E4_MODE_BW]       = { "BW ADJ", &UI_C_ADJ,      &UI_C_ON_FILL_TEXT, &UI_C_HOLD_AMBER },  /* 长按被吞,不会出进度 */
+    [UI_E4_MODE_SPAN]     = { "SPAN",   &UI_C_ADJ,      &UI_C_ON_FILL_TEXT, &UI_C_HOLD_AMBER },
+    [UI_E4_MODE_MENU_NAV] = { "MNU NAV", &UI_C_FOCUS_BG, &UI_C_FOCUS_TEXT,  &UI_C_HOLD_CYAN },
+    [UI_E4_MODE_MENU_SET] = { "MNU SET", &UI_C_ADJ,      &UI_C_ON_FILL_TEXT, &UI_C_HOLD_AMBER },
 };
 
 /* ---------------------------------------------------------------- 对外 */
@@ -309,9 +309,9 @@ void UiFreq_Update(const ui_model_t* model)
             e4text = e4txt;
         }
         UiTheme_LabelSet(f_e4mode, e4text);
-        UiTheme_LabelColor(f_e4mode, k_e4_mode_style[e4mode].fg);
-        UiTheme_BgColor(f_e4base, k_e4_mode_style[e4mode].bg);
-        UiTheme_BgColor(f_e4fill, k_e4_mode_style[e4mode].fill);
+        UiTheme_LabelColor(f_e4mode, *k_e4_mode_style[e4mode].fg);
+        UiTheme_BgColor(f_e4base, *k_e4_mode_style[e4mode].bg);
+        UiTheme_BgColor(f_e4fill, *k_e4_mode_style[e4mode].fill);
     }
 
     /* --- 长按进度条:从"开始显示"到"触发长按"线性填满;宽度没变就不动控件 --- */
@@ -402,4 +402,3 @@ void UiFreq_Forget(void)
     f_hi = NULL;
 }
 
-#endif /* UHSDR_LVGL_UI */

@@ -28,7 +28,6 @@
 
 #include "widget_watch.h"
 
-#if defined(UHSDR_LVGL_UI)
 
 #include <stdio.h>
 #include <math.h>
@@ -36,7 +35,7 @@
 
 #include "lvgl.h"
 
-#include "ui_spectrum_src.h"
+#include "spectrum_src.h"
 #include "ui_theme.h"
 
 #if LV_USE_OS != LV_OS_NONE || LV_DRAW_SW_DRAW_UNIT_CNT != 1
@@ -333,7 +332,7 @@ static void wt_build_field(void)
     static uint8_t raw[WT_HF_N];
     for (int32_t r = 0; r < WT_ROWS; r++)
     {
-        const uint8_t* row = UiSpectrumSrc_WfRow((uint32_t)r);
+        const uint8_t* row = SpectrumSrc_WfRow((uint32_t)r);
         memset(raw, 0, WT_HF_N);
         if (row != NULL)
         {
@@ -756,11 +755,11 @@ void UiWatch_Update(const ui_model_t* model)
     nv.pass_lo_hz = model->sp_pass_lo_hz;
     nv.pass_hi_hz = model->sp_pass_hi_hz;
     nv.mark_hz    = model->sp_mark_hz;
-    nv.rate_hz    = UiSpectrumSrc_RateHz();
+    nv.rate_hz    = SpectrumSrc_RateHz();
     nv.span_pm    = model->sp_span_pm;
     nv.zoom_adj   = model->sp_zoom_adjusting;
 
-    const uint32_t seq = UiSpectrumSrc_Seq();
+    const uint32_t seq = SpectrumSrc_Seq();
     if (seq != wt_drawn_seq || memcmp(&nv, &wt_view, sizeof(nv)) != 0)
     {
         wt_drawn_seq = seq;
@@ -780,20 +779,3 @@ void UiWatch_Forget(void)
     wt_drawn_seq = 0xFFFFFFFFu;
 }
 
-#else /* !UHSDR_LVGL_UI */
-
-void UiWatch_Create(lv_obj_t* parent)
-{
-    (void)parent;
-}
-
-void UiWatch_Update(const ui_model_t* model)
-{
-    (void)model;
-}
-
-void UiWatch_Forget(void)
-{
-}
-
-#endif /* UHSDR_LVGL_UI */

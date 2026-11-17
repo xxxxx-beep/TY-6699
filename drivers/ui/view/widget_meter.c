@@ -25,7 +25,6 @@
 
 #include "widget_meter.h"
 
-#if defined(UHSDR_LVGL_UI)
 
 #include <stdio.h>
 #include <string.h>
@@ -305,4 +304,3 @@ void UiMeter_Forget(void)
     m_canvas = NULL;
 }
 
-#endif /* UHSDR_LVGL_UI */

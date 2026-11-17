@@ -16,7 +16,6 @@
 
 #include "widget_fkeys.h"
 
-#if defined(UHSDR_LVGL_UI)
 
 #include <string.h>
 
@@ -107,4 +106,3 @@ void UiFkeys_Forget(void)
     memset(&k_main, 0, sizeof(k_main));
 }
 
-#endif /* UHSDR_LVGL_UI */

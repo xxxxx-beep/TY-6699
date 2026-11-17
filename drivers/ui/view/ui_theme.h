@@ -30,48 +30,128 @@ extern "C" {
  *       琥珀只表示"正在改",红只表示发射/告警。
  */
 
+/*
+ * 主题:暗色 / 浅色两套调色板,数值见 ui_theme.c。
+ *
+ * UI_C_* 读的是"当前调色板"(ui_pal),换主题 = 换掉 ui_pal 的内容再重建屏幕,
+ * 已经建好的控件不会自己变色。所以 UI_C_* 不是编译期常量:
+ *   - 不能用在 case 标签和 #if 里;
+ *   - 静态表要存颜色就存地址(&UI_C_xxx),用的时候再取值。
+ *
+ * 频谱 / 瀑布画布(widget_spectrum.c、widget_watch.c)是仪表窗口,两套主题都是暗底,
+ * 用的是各自文件里的固定颜色,不跟主题走。
+ */
+
+/** 主题编号;数值存进配置(EEPROM_UI_THEME),不要改。 */
+#define UI_THEME_DARK       0
+#define UI_THEME_LIGHT      1
+#define UI_THEME_COUNT      2
+
+typedef struct
+{
+    /* 中性色阶 */
+    uint32_t bg;            /**< 屏幕底色 */
+    uint32_t panel;         /**< 面板 */
+    uint32_t raised;        /**< 面板上的格子/徽章 */
+    uint32_t line;          /**< 分隔线/描边/空段 */
+    uint32_t dim;           /**< 刻度、单位、不可用 */
+    uint32_t muted;         /**< 次要文字 */
+    uint32_t text;          /**< 主文字、频率 */
+
+    /* 类别色:既当面板上的字色,也当激活徽章的实底(上面的字用 on_fill_text) */
+    uint32_t mode;          /**< 解调模式(蓝) */
+    uint32_t band;          /**< 频段(紫) */
+    uint32_t dsp;           /**< AGC/NR/NB/陷波(绿) */
+    uint32_t audio;         /**< 音频与发射处理(橙) */
+    uint32_t vfo;           /**< VFO/SPLIT/LOCK/RIT,兼焦点色(青) */
+    uint32_t tx;            /**< 发射、削波、SWR 超限(红) */
+    uint32_t adj;           /**< 正在调值(琥珀),不作他用 */
+    uint32_t good;          /**< S9 以上、通过 */
+    uint32_t offband;       /**< 非业余波段的功率徽章底;与琥珀 ADJ 拉开色相 */
+
+    uint32_t on_fill_text;  /**< 彩色实底上的字 */
+
+    uint32_t focus_bg;      /**< E4 当前项卡片底 */
+    uint32_t focus_text;    /**< E4 当前项名称 */
+    /* 长按进度条的填充色:和所在徽章的底色拉开一档,同时保证徽章上的字仍然读得清 */
+    uint32_t hold_cyan;     /**< 青底徽章(E4 NAV/SET、菜单)的填充 */
+    uint32_t hold_dark;     /**< 面板底徽章(调频率,青字)的填充 */
+    uint32_t hold_amber;    /**< 琥珀底徽章(SPAN)的填充 */
+
+    /* E4 族色的低饱和填充版,只用于选项条格子的整块底色(缩写用同族高饱和色) */
+    uint32_t audio_soft;
+    uint32_t dsp_soft;
+    uint32_t vfo_soft;
+    uint32_t mode_soft;
+
+    /* CB 屏 */
+    uint32_t cb_app;        /**< "CB" 徽章底色 */
+    uint32_t seg_ghost;     /**< 7 段数码管不亮的段(只做残影,比面板略深即可) */
+    uint32_t seg_on_vfo;    /**< 7 段数码管亮段:接收(VFO 色,浅色主题要压暗才读得清) */
+    uint32_t seg_on_tx;     /**< 7 段数码管亮段:发射 */
+
+    /* 频谱 / 瀑布画布。两套主题各一组;瀑布色阶表在 widget_spectrum.c 里按主题选 */
+    uint32_t sp_bg;         /**< 频谱区底色 */
+    uint32_t sp_grid;       /**< 横向 dB 网格 */
+    uint32_t sp_pass;       /**< 通带底色 */
+    uint32_t sp_pass_grid;  /**< 通带里的网格 */
+    uint32_t sp_fill;       /**< 曲线下面的填充 */
+    uint32_t sp_halo;       /**< 曲线边缘过渡色 */
+    uint32_t sp_trace;      /**< 曲线 */
+    uint32_t sp_fill_pb;    /**< 通带内填充 */
+    uint32_t sp_halo_pb;    /**< 通带内过渡色 */
+    uint32_t sp_trace_pb;   /**< 通带内曲线 */
+    uint32_t sp_div;        /**< 频谱与瀑布之间的分隔线 */
+    uint32_t sp_mark;       /**< 调谐线 */
+    uint32_t sp_label;      /**< 频率刻度字 */
+} ui_palette_t;
+
+/** 当前调色板。只由 UiTheme_Select() 改。 */
+extern ui_palette_t ui_pal;
+
+/**
+ * @brief 切换主题(只换调色板,不碰控件)。
+ * @return 真的换了返回 true,调用方据此重建屏幕。
+ */
+bool UiTheme_Select(uint8_t theme);
+
+/** @brief 当前调色板是哪一套。 */
+uint8_t UiTheme_Active(void);
+
 /* ------------------------------------------------------ 配色:中性色阶 */
 
-#define UI_C_BG             0x081018    /**< 屏幕底色           565 (1,4,3)   */
-#define UI_C_PANEL          0x102031    /**< 面板               565 (2,8,6)   */
-#define UI_C_RAISED         0x182C42    /**< 面板上的格子/徽章  565 (3,11,8)  */
-#define UI_C_LINE           0x293852    /**< 分隔线/描边/空段   565 (5,14,10) */
-#define UI_C_DIM            0x5A6984    /**< 刻度、单位、不可用 */
-#define UI_C_MUTED          0x94A6BD    /**< 次要文字 */
-#define UI_C_TEXT           0xEFF3FF    /**< 主文字、频率 */
+#define UI_C_BG             (ui_pal.bg)
+#define UI_C_PANEL          (ui_pal.panel)
+#define UI_C_RAISED         (ui_pal.raised)
+#define UI_C_LINE           (ui_pal.line)
+#define UI_C_DIM            (ui_pal.dim)
+#define UI_C_MUTED          (ui_pal.muted)
+#define UI_C_TEXT           (ui_pal.text)
 
 /* ------------------------------------------------------ 配色:类别色 */
 
-#define UI_C_MODE           0x4A92FF    /**< 解调模式(蓝) */
-#define UI_C_BAND           0xA579FF    /**< 频段(紫) */
-#define UI_C_DSP            0x18AE6B    /**< AGC/NR/NB/陷波(绿) */
-#define UI_C_AUDIO          0xEF8A29    /**< 音频与发射处理(橙) */
-#define UI_C_VFO            0x10B6D6    /**< VFO/SPLIT/LOCK/RIT,兼焦点色(青) */
-#define UI_C_TX             0xF7595A    /**< 发射、削波、SWR 超限(红) */
-#define UI_C_ADJ            0xFFB221    /**< 正在调值(琥珀),不作他用 */
-#define UI_C_GOOD           0x39DF84    /**< S9 以上、通过 */
-#define UI_C_OFFBAND        0xFFE339    /**< 非业余波段的功率徽章底(亮黄,字用深色);与琥珀 ADJ 拉开色相  565 (31,56,7) */
+#define UI_C_MODE           (ui_pal.mode)
+#define UI_C_BAND           (ui_pal.band)
+#define UI_C_DSP            (ui_pal.dsp)
+#define UI_C_AUDIO          (ui_pal.audio)
+#define UI_C_VFO            (ui_pal.vfo)
+#define UI_C_TX             (ui_pal.tx)
+#define UI_C_ADJ            (ui_pal.adj)
+#define UI_C_GOOD           (ui_pal.good)
+#define UI_C_OFFBAND        (ui_pal.offband)
 
-#define UI_C_ON_FILL_TEXT   UI_C_BG     /**< 彩色实底上的字一律用深色 */
+#define UI_C_ON_FILL_TEXT   (ui_pal.on_fill_text)
 
-#define UI_C_FOCUS_BG       0x103852    /**< E4 当前项卡片底 */
-#define UI_C_FOCUS_TEXT     0x7BE3FF    /**< E4 当前项名称 */
-/* 长按进度条的填充色:比所在徽章的底色亮一档,同时保证徽章上的字仍然读得清(对比度约 3~4 : 1) */
-#define UI_C_HOLD_CYAN      0x1B6A8A    /**< 青底徽章(E4 NAV/SET、菜单)的填充 */
-#define UI_C_HOLD_DARK      0x0E5A73    /**< 面板底徽章(调频率,青字)的填充 */
-#define UI_C_HOLD_AMBER     0xB87400    /**< 琥珀底徽章(SPAN,深色字)的填充 */
+#define UI_C_FOCUS_BG       (ui_pal.focus_bg)
+#define UI_C_FOCUS_TEXT     (ui_pal.focus_text)
+#define UI_C_HOLD_CYAN      (ui_pal.hold_cyan)
+#define UI_C_HOLD_DARK      (ui_pal.hold_dark)
+#define UI_C_HOLD_AMBER     (ui_pal.hold_amber)
 
-/*
- * E4 族色的低饱和填充版:类别色按 0.40 压暗,量化到 RGB565。
- *
- * 只用于选项条格子的**整块底色**。不能直接用高饱和的徽章色大面积铺开;
- * 也不能只混进 RAISED 变灰棕 —— 那样缩写再用同族高饱和色就会糊在底上。
- * 压暗保留色相、拉大与亮字的亮度差:一族一色靠"暗底 + 高饱和亮字"两头表达。
- */
-#define UI_C_AUDIO_SOFT     0x633410
-#define UI_C_DSP_SOFT       0x084529
-#define UI_C_VFO_SOFT       0x004952
-#define UI_C_MODE_SOFT      0x183863
+#define UI_C_AUDIO_SOFT     (ui_pal.audio_soft)
+#define UI_C_DSP_SOFT       (ui_pal.dsp_soft)
+#define UI_C_VFO_SOFT       (ui_pal.vfo_soft)
+#define UI_C_MODE_SOFT      (ui_pal.mode_soft)
 
 /* ------------------------------------------------ 旧名(P2.3 迁移后删除) */
 
@@ -152,8 +232,9 @@ LV_FONT_DECLARE(ui_font_freq36)
 LV_FONT_DECLARE(ui_font_e4chip12)
 #define UI_FONT_E4CHIP      (&ui_font_e4chip12)
 /**
- * E4 右侧格子里的纯数字值(含正负号):Iosevka Term Medium 14 px,只有 0-9 . + - 空格,
- * 字宽 7 px、数字高 11 px。数字没有超长风险,所以比 UI_FONT_E4CHIP 大一档。
+ * E4 右侧格子里的短值:Iosevka Term Medium 14 px,收 0-9 . + - 空格和大写 A-Z,
+ * 字宽 7 px、字高 11 px(行框 15,Q 的尾巴要伸到基线下面)。短值没有超长风险,
+ * 所以比 UI_FONT_E4CHIP 大一档。
  */
 LV_FONT_DECLARE(ui_font_e4num14)
 #define UI_FONT_E4NUM       (&ui_font_e4num14)

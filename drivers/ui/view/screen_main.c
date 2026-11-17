@@ -24,11 +24,15 @@
 
 #include "screen_main.h"
 
-#if defined(UHSDR_LVGL_UI)
 
 #include "screen_menu.h"
+#include "screen_cb.h"
 
 #include "lvgl.h"
+
+#include <stdio.h>
+
+#include "cb_view.h"
 
 #include "ui_boot.h"
 #include "ui_lcd_hy28.h"
@@ -48,6 +52,12 @@ static lv_obj_t* main_scr;
 /** 当前 main_scr 上铺的是守听界面(整屏 3D 瀑布)还是普通主屏。 */
 static bool main_watch;
 
+/** 当前 main_scr 是不是 CB 屏(此时 main_scr 就是 UiScreenCb_Create() 返回的屏)。 */
+static bool main_cb;
+
+/** 模式过场卡片显示到这个时刻(lv_tick),0 = 没有卡片。 */
+static uint32_t card_until_ms;
+
 /** 开机画面结束、主屏第一次建立之后为 true(之后主屏可能因菜单暂时不存在)。 */
 static bool main_started;
 
@@ -60,8 +70,34 @@ static void main_new_screen(void)
     lv_obj_set_style_bg_color(main_scr, lv_color_hex(UI_C_BG), 0);
 }
 
+/**
+ * @brief 这一帧该用哪套调色板。
+ *
+ * 守听界面整屏就是暗色 3D 瀑布,字直接压在瀑布上,浅色主题的深字会看不见,
+ * 所以它固定用暗色;其余(主屏、CB 屏、菜单)按用户的选择。
+ */
+static uint8_t main_theme_for(const ui_model_t* model)
+{
+    const bool watch = (model->menu.open == false) && (model->app_mode != 1) && model->watch_screen;
+    return watch ? UI_THEME_DARK : model->theme;
+}
+
 static void main_widgets(void)
 {
+    main_cb = (UiModel_Current()->app_mode == 1);
+    if (main_cb)
+    {
+        /* CB 屏自己带屏对象:main_new_screen() 建的空屏已经是 main_scr,这里换成 CB 屏 */
+        lv_obj_t* empty = main_scr;
+        main_scr = UiScreenCb_Create();
+        lv_screen_load(main_scr);
+        if (empty != NULL)
+        {
+            lv_obj_delete(empty);
+        }
+        return;
+    }
+
     main_watch = UiModel_Current()->watch_screen;
     if (main_watch)
     {
@@ -87,7 +123,15 @@ static void main_widgets(void)
  */
 static void main_teardown(void)
 {
-    lv_obj_delete(main_scr);
+    if (main_cb)
+    {
+        UiScreenCb_Destroy();   /* 内部删屏并清零 */
+        main_cb = false;
+    }
+    else
+    {
+        lv_obj_delete(main_scr);
+    }
     main_scr = NULL;
 
     UiE4Bar_Forget();
@@ -121,6 +165,32 @@ static void main_switch_layout(void)
     main_widgets();
 }
 
+/** PC13 切换模式后的过场卡片:两个标签 + 第二行当前信道/频段信息,显示约 1.2 s。 */
+static void main_show_mode_card(const ui_model_t* model)
+{
+    char detail[32];
+
+    if (model->app_mode == 1)
+    {
+        const ui_cb_view_t* v = UiModel_CbCurrent();
+        snprintf(detail, sizeof(detail), "%s   CH %u   %s", v->region_text ? v->region_text : "",
+                 (unsigned)v->channel, v->mode_text ? v->mode_text : "");
+        UiModeCard_Show(UI_APP_CB, detail);
+    }
+    else
+    {
+        snprintf(detail, sizeof(detail), "%s  %s  %u.%03u", model->band_name ? model->band_name : "",
+                 model->mode_text ? model->mode_text : "", (unsigned)(model->dial_freq / 1000000U),
+                 (unsigned)((model->dial_freq / 1000U) % 1000U));
+        UiModeCard_Show(UI_APP_SDR, detail);
+    }
+    card_until_ms = lv_tick_get() + 1200U;
+    if (card_until_ms == 0)
+    {
+        card_until_ms = 1;
+    }
+}
+
 void UiScreenMain_Create(void)
 {
     if (main_scr != NULL)
@@ -136,8 +206,10 @@ void UiScreenMain_Create(void)
         return;
     }
 
-    main_new_screen();
+    /* 存档里是浅色主题时,第一块屏就按浅色建,不要先建暗色再重建 */
+    UiTheme_Select(main_theme_for(UiModel_Current()));
 
+    main_new_screen();
     /* 先切过去再拆开机画面 —— 反过来会先删掉当前活动屏幕 */
     lv_screen_load(main_scr);
     UiBoot_Release();
@@ -162,9 +234,26 @@ void UiScreenMain_Task(void)
 
     const ui_model_t* model = UiModel_Current();
 
+    /* 模式过场卡片到时间就收;放在最前面,菜单打开时也要收 */
+    if (card_until_ms != 0 && (int32_t)(lv_tick_get() - card_until_ms) >= 0)
+    {
+        UiModeCard_Hide();
+        card_until_ms = 0;
+    }
+
+    /*
+     * 换主题(菜单里改,或进出守听界面):先换调色板,再把当前这块屏按新颜色重建。
+     * 已经建好的控件不会自己变色,所以只能重建;只在真变了的那一帧做。
+     */
+    const bool theme_changed = UiTheme_Select(main_theme_for(model));
+
     /* LVGL 菜单屏(P3)打开时由它接管整屏:先切到空菜单屏,再拆主屏,最后铺菜单控件 */
     if (model->menu.open)
     {
+        if (theme_changed)
+        {
+            UiScreenMenu_Restyle();
+        }
         UiScreenMenu_Prepare();
         if (main_scr != NULL)
         {
@@ -191,10 +280,22 @@ void UiScreenMain_Task(void)
     else
     {
         UiScreenMenu_Close();
-        if (model->watch_screen != main_watch)
+        const bool want_cb = (model->app_mode == 1);
+        if (theme_changed || want_cb != main_cb || (!main_cb && model->watch_screen != main_watch))
         {
+            const bool mode_changed = (want_cb != main_cb);
             main_switch_layout();
+            if (mode_changed)
+            {
+                main_show_mode_card(model);
+            }
         }
+    }
+
+    if (main_cb)
+    {
+        UiScreenCb_Update(UiModel_CbCurrent());
+        return;
     }
 
     if (main_watch)
@@ -217,19 +318,3 @@ bool UiScreenMain_IsCreated(void)
     return main_scr != NULL;
 }
 
-#else /* UHSDR_LVGL_UI */
-
-void UiScreenMain_Create(void)
-{
-}
-
-void UiScreenMain_Task(void)
-{
-}
-
-bool UiScreenMain_IsCreated(void)
-{
-    return false;
-}
-
-#endif /* UHSDR_LVGL_UI */

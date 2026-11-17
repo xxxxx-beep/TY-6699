@@ -523,14 +523,7 @@ const char* UiMenu_GetSystemInfo(uint32_t* m_clr_ptr, int info_item)
     {
         // const char* disp_com = ts.display_type==3?"parallel":"SPI";
         // snprintf(out,32,"ILI%04x %s",ts.DeviceCode,disp_com);
-    	if(ts.display->DeviceCode==0x8875)
-    	{
-    		snprintf(out,32,"RA%04x",ts.display->DeviceCode);
-    	}
-    	else
-    	{
-    		snprintf(out,32,"ILI%04x",ts.display->DeviceCode);
-    	}
+    	snprintf(out,32,"ILI%04x",ts.display->DeviceCode);
         break;
     }
 #ifdef USE_OSC_SI570
@@ -773,6 +766,29 @@ bool __attribute__ ((noinline))  UiDriverMenuBandRevCouplingAdjust(int var, Menu
  * @param txt_ptr_ptr this is a return value. if the address in the referenced pointer is not NULL, this is displayed, not options.
  * @param clr_ptr pointer to the value display color
  */
+/* ---- 以下两个函数原在 legacy_encoders.c / ui_menu_internal_legacy.c,只读,随菜单逻辑迁入 ---- */
+static uint32_t UiMenu_NbColor(void)
+{
+    if (ts.dsp.nb_setting >= NB_WARNING3_SETTING)
+    {
+        return Red;         /* 强度过高:红 */
+    }
+    if (ts.dsp.nb_setting >= NB_WARNING2_SETTING)
+    {
+        return Orange;
+    }
+    if (ts.dsp.nb_setting >= NB_WARNING1_SETTING)
+    {
+        return Yellow;
+    }
+    return White;
+}
+
+bool UiMenu_IsEnabled(const MenuDescriptor *entry)
+{
+    return entry == NULL ? false : (entry->enabled != NULL ? *entry->enabled : true);
+}
+
 void UiMenu_UpdateItem(uint16_t select, MenuProcessingMode_t mode, int pos, int var, char* options, const char** txt_ptr_ptr, uint32_t* clr_ptr)
 {
 
@@ -1065,7 +1081,6 @@ void UiMenu_UpdateItem(uint16_t select, MenuProcessingMode_t mode, int pos, int 
 
         if(var_change)      // did RFGain get changed?
         {
-            UiDriver_RefreshEncoderDisplay(); // maybe shown on encoder boxes
         }
         snprintf(options, 32, "  %d", ts.rf_gain);
         break;
@@ -1198,6 +1213,16 @@ void UiMenu_UpdateItem(uint16_t select, MenuProcessingMode_t mode, int pos, int 
          {
              UiMenu_RenderMenu(MENU_RENDER_ONLY);
          }
+         break;
+
+     case MENU_UI_THEME:      // 界面主题;换色和重建屏幕由 screen_main.c 看到快照里的 theme 变化后做
+         var_change = UiDriverMenuItemChangeUInt8(var, mode, &ts.ui_theme,
+                                                  0,
+                                                  1,
+                                                  0,
+                                                  1
+                                                 );
+         txt_ptr = (ts.ui_theme == 1) ? "   LIGHT" : "    DARK";
          break;
 
     case MENU_AGC_WDSP_HANG_TIME:      //
@@ -1431,7 +1456,7 @@ void UiMenu_UpdateItem(uint16_t select, MenuProcessingMode_t mode, int pos, int 
                                               10,
                                               1
                                              );
-        clr = UiDriver_GetNBColor();
+        clr = UiMenu_NbColor();
         snprintf(options,32,"   %u", ts.dsp.nb_setting);
 
         break;
@@ -1501,7 +1526,6 @@ void UiMenu_UpdateItem(uint16_t select, MenuProcessingMode_t mode, int pos, int 
         {
             if(ts.dmod_mode != DEMOD_CW)
             {
-                UiDriver_RefreshEncoderDisplay(); // maybe shown on encoder boxes
             }
         }
         break;
@@ -1539,7 +1563,6 @@ void UiMenu_UpdateItem(uint16_t select, MenuProcessingMode_t mode, int pos, int 
 
             if(ts.dmod_mode != DEMOD_CW)
             {
-                UiDriver_RefreshEncoderDisplay(); // maybe shown on encoder boxes
             }
         }
 
@@ -1568,7 +1591,6 @@ void UiMenu_UpdateItem(uint16_t select, MenuProcessingMode_t mode, int pos, int 
         {
             if(ts.dmod_mode != DEMOD_CW)
             {
-                UiDriver_RefreshEncoderDisplay(); // maybe shown on encoder boxes
                 if(ts.txrx_mode == TRX_MODE_TX)     // in transmit mode?
                 {
                     // TODO: Think about this, this is a hack
@@ -1628,7 +1650,6 @@ void UiMenu_UpdateItem(uint16_t select, MenuProcessingMode_t mode, int pos, int 
             {
                 if(ts.dmod_mode != DEMOD_CW)    // In voice mode?
                 {
-                    UiDriver_RefreshEncoderDisplay(); // maybe shown on encoder boxes
                 }
             }
         }
@@ -1658,7 +1679,6 @@ void UiMenu_UpdateItem(uint16_t select, MenuProcessingMode_t mode, int pos, int 
 
             if(ts.dmod_mode != DEMOD_CW)    // In voice mode?
             {
-                UiDriver_RefreshEncoderDisplay(); // maybe shown on encoder boxes
             }
         }
 
@@ -1714,7 +1734,6 @@ void UiMenu_UpdateItem(uint16_t select, MenuProcessingMode_t mode, int pos, int 
         if(var_change && ts.dmod_mode == DEMOD_CW)         // did it change?
         {
             CwGen_SetSpeed(); // make sure keyerspeed is being used
-            UiDriver_RefreshEncoderDisplay(); // maybe shown on encoder boxes
         }
         snprintf(options,32, "  %u", ts.cw_keyer_speed);
         break;
@@ -1730,7 +1749,6 @@ void UiMenu_UpdateItem(uint16_t select, MenuProcessingMode_t mode, int pos, int 
         if(var_change && ts.dmod_mode == DEMOD_CW)         // did it change?
         {
             CwGen_SetSpeed(); // make sure keyerspeed is being used
-            UiDriver_RefreshEncoderDisplay(); // maybe shown on encoder boxes
         }
         snprintf(options,32, "  %u.%02u", ts.cw_keyer_weight/100,ts.cw_keyer_weight%100);
         break;
@@ -1744,7 +1762,6 @@ void UiMenu_UpdateItem(uint16_t select, MenuProcessingMode_t mode, int pos, int 
                                              );
         if(var_change && ts.dmod_mode == DEMOD_CW)          // did it change?
         {
-            UiDriver_RefreshEncoderDisplay(); // maybe shown on encoder boxes
         }
         snprintf(options,32, "  %u", ts.cw_sidetone_gain);
         break;
@@ -1801,7 +1818,6 @@ void UiMenu_UpdateItem(uint16_t select, MenuProcessingMode_t mode, int pos, int 
             ts.cw_offset_mode = RadioManagement_CWModeEntryToConfigValue(&new_mode);
 
             ts.cw_lsb = RadioManagement_CalculateCWSidebandMode();
-            UiDriver_DisplayDemodMode();
             UiDriver_FrequencyUpdateLOandDisplay(true); // update frequency display and local oscillator
         }
 
@@ -1839,7 +1855,6 @@ void UiMenu_UpdateItem(uint16_t select, MenuProcessingMode_t mode, int pos, int 
             ts.cw_offset_mode = RadioManagement_CWModeEntryToConfigValue(&new_mode);
 
             ts.cw_lsb = RadioManagement_CalculateCWSidebandMode();
-            UiDriver_DisplayDemodMode();
             UiDriver_FrequencyUpdateLOandDisplay(true); // update frequency display and local oscillator
         }
 
@@ -1968,7 +1983,6 @@ void UiMenu_UpdateItem(uint16_t select, MenuProcessingMode_t mode, int pos, int 
         RadioManagement_TcxoSetMode(temp_var_u8);   // overlay new temperature setting with old status of upper nibble
         if(var_change)
         {
-            UiDriver_CreateTemperatureDisplay();
         }
 
         switch(temp_var_u8)
@@ -2030,7 +2044,6 @@ void UiMenu_UpdateItem(uint16_t select, MenuProcessingMode_t mode, int pos, int 
         }
         if(var_change)      // update screen if a change was made
         {
-            UiDriver_CreateTemperatureDisplay();
         }
 
         txt_ptr =temp_var_u8?"F":"C";
@@ -2134,7 +2147,6 @@ void UiMenu_UpdateItem(uint16_t select, MenuProcessingMode_t mode, int pos, int 
             txt_ptr = " x1";
             break;
         }
-        UiDriver_SpectrumChangeLayoutParameters();
         break;
     case MENU_SCOPE_AGC_ADJUST: // Spectrum scope AGC adjust
         var_change = UiDriverMenuItemChangeUInt8(var, mode, &ts.spectrum_agc_rate,
@@ -2218,18 +2230,13 @@ void UiMenu_UpdateItem(uint16_t select, MenuProcessingMode_t mode, int pos, int 
             txt_ptr = "SCOPE";
             break;
         case SPECTRUM_WATERFALL:
-#if defined(UHSDR_LVGL_UI)
             txt_ptr = "3D WF";      // 新界面:整屏 3D 瀑布守听界面
-#else
-            txt_ptr = "WFALL";
-#endif
             break;
         case SPECTRUM_BLANK:
             txt_ptr = "  OFF";
             break;
         }
         UiDriver_SetSpectrumMode(temp_var_u8);
-        UiSpectrum_ResetSpectrum();
         break;
     case MENU_WFALL_COLOR_SCHEME:   // Adjustment of dB/division of spectrum scope
         UiDriverMenuItemChangeUInt8(var, mode, &ts.waterfall.color_scheme,
@@ -2502,7 +2509,6 @@ void UiMenu_UpdateItem(uint16_t select, MenuProcessingMode_t mode, int pos, int 
         var_change = UiDriverMenuItemChangeEnableOnOffFlag(var, mode, &ts.freq_step_config,0,options,&clr, FREQ_STEP_SHOW_MARKER);
         if(var_change)          // something changed?
         {
-            UiDriver_DisplayFreqStepSize();  // update screen
         }
         break;
     case CONFIG_STEP_SIZE_BUTTON_SWAP:  // Step size button swap on/off
@@ -2512,7 +2518,6 @@ void UiMenu_UpdateItem(uint16_t select, MenuProcessingMode_t mode, int pos, int 
         var_change = UiDriverMenuItemChangeEnableOnOffFlag(var, mode, &ts.flags1,0,options,&clr, FLAGS1_DYN_TUNE_ENABLE);
         if(var_change)
         {
-            UiDriver_DisplayFreqStepSize();
         }
         break;
     case CONFIG_BAND_BUTTON_SWAP:   // Swap position of Band+ and Band- buttons
@@ -2523,7 +2528,6 @@ void UiMenu_UpdateItem(uint16_t select, MenuProcessingMode_t mode, int pos, int 
         if (var_change)
         {
             bandInfo = bandInfos[bandinfo_idx].bands;
-            UiDriver_UpdateDisplayAfterParamChange();
         }
         snprintf(options,32,"     %s",bandInfos[bandinfo_idx].name);
         break;
@@ -2536,7 +2540,6 @@ void UiMenu_UpdateItem(uint16_t select, MenuProcessingMode_t mode, int pos, int 
         {
             // FIXME: Call "abstract" function to update status of tune,
             // do not redraw menu button here directly
-            UiDriver_DrawFButtonLabel(5,"TUNE",ts.tx_disable?Grey1:White);
         }
     }
         break;
@@ -2648,7 +2651,6 @@ void UiMenu_UpdateItem(uint16_t select, MenuProcessingMode_t mode, int pos, int 
         if(ts.rx_gain[RX_AUDIO_SPKR].value > ts.rx_gain[RX_AUDIO_SPKR].max)             // is the volume currently higher than the new setting?
         {
             ts.rx_gain[RX_AUDIO_SPKR].value = ts.rx_gain[RX_AUDIO_SPKR].max;        // yes - force the volume to the new value
-            UiDriver_RefreshEncoderDisplay(); // maybe shown on encoder boxes
         }
         snprintf(options,32, "    %u", ts.rx_gain[RX_AUDIO_SPKR].max);
         //
@@ -3835,7 +3837,6 @@ void UiMenu_UpdateItem(uint16_t select, MenuProcessingMode_t mode, int pos, int 
         var_change = UiDriverMenuItemChangeEnableOnOffBool(var, mode, &ts.show_debug_info,0,options,&clr);
         if(var_change)
         {
-            UiDriver_DebugInfo_DisplayEnable(ts.show_debug_info);
         }
         break;
 #ifdef USE_TWO_CHANNEL_AUDIO
@@ -4224,7 +4225,6 @@ void UiMenu_UpdateItem(uint16_t select, MenuProcessingMode_t mode, int pos, int 
          {
              if (ts.dmod_mode == DEMOD_CW)
              {
-                 UiDriver_UpdateDemodSpecificDisplayAfterParamChange();
              }
              Board_RedLed(LED_STATE_OFF);
          }
@@ -4266,7 +4266,6 @@ void UiMenu_UpdateItem(uint16_t select, MenuProcessingMode_t mode, int pos, int 
          {
              if (ts.dmod_mode == DEMOD_CW)
              {
-                 UiDriver_UpdateDemodSpecificDisplayAfterParamChange();
              }
          }
     	 break;

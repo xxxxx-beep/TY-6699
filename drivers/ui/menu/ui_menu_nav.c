@@ -1,7 +1,7 @@
 /*  -*-  mode: c; tab-width: 4; indent-tabs-mode: t; c-basic-offset: 4; coding: utf-8  -*-  */
 /**
  * @file ui_menu_nav.c
- * @brief LVGL 界面(UHSDR_LVGL_UI)下的菜单导航:下钻分页。
+ * @brief LVGL 界面的菜单导航:下钻分页。
  *
  * 旧菜单(ui_menu_internal.c)是"槽位 + 就地展开"的树:所有组排在一条长列表里,
  * 组标题行转编码器展开/折叠,每次变化直接往面板写字。新界面改成:
@@ -20,7 +20,6 @@
 
 #include "uhsdr_board.h"
 
-#if defined(UHSDR_LVGL_UI)
 
 #include <stdio.h>
 #include <string.h>
@@ -458,4 +457,3 @@ void UiMenu_DisplayValue(const char* value, uint32_t clr, uint16_t pos)
     (void)pos;
 }
 
-#endif /* UHSDR_LVGL_UI */

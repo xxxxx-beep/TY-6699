@@ -38,6 +38,9 @@ void UiScreenMenu_Close(void);
 /** 菜单屏当前是否存在。 */
 bool UiScreenMenu_IsOpen(void);
 
+/** 换主题后按新调色板重建菜单屏(菜单没开时什么也不做)。 */
+void UiScreenMenu_Restyle(void);
+
 #ifdef __cplusplus
 }
 #endif

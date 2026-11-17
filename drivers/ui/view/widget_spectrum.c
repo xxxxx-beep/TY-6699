@@ -14,8 +14,8 @@
  * 规矩(docs/ui-visual-spec.md):整条频谱只用 VFO 青一个色相,亮度表达强弱;
  * 红/琥珀不出现在这里 —— 它们分别留给发射告警和"正在调值"。
  *
- * 电平刻度(见 ui_spectrum_src.h):底噪 + 余量以下一律是 0,贴基线不画;
- * 门槛往上每 10 dB 是 SP_LEVEL_PER_10DB 个电平单位,横向网格就是 10 dB 一条。
+ * 电平刻度(见 spectrum_src.h):以底噪为 0 dB,反比例软膝曲线把底噪压平、
+ * 把信号拉开;横向网格仍是高出底噪每 10 dB 一条,位置按同一条曲线算。
  *
  * 画法:一个对象,在 DRAW_MAIN 里自己画。312 列 × (填充 + 过渡 + 描线) 如果
  * 每段都 lv_draw_rect,一帧几千个绘制任务。所以:
@@ -29,14 +29,13 @@
 
 #include "widget_spectrum.h"
 
-#if defined(UHSDR_LVGL_UI)
 
 #include <stdio.h>
 #include <string.h>
 
 #include "lvgl.h"
 
-#include "ui_spectrum_src.h"
+#include "spectrum_src.h"
 #include "ui_theme.h"
 
 /* ---------------------------------------------------------------- 版式 */
@@ -74,23 +73,25 @@
 
 /* ---------------------------------------------------------------- 配色 */
 
-#define SP_C_BG         0x060A0F
-#define SP_C_GRID       0x142230
-#define SP_C_PASS       0x0B2131    /* 通带底色 */
-#define SP_C_PASS_GRID  0x173246    /* 通带里的网格,比外面亮一点才看得见 */
+/* 颜色全部取自调色板(随主题变),暗色值与原来的常量一致 */
+#define SP_C_BG         (ui_pal.sp_bg)
+#define SP_C_GRID       (ui_pal.sp_grid)
+#define SP_C_PASS       (ui_pal.sp_pass)
+#define SP_C_PASS_GRID  (ui_pal.sp_pass_grid)
 
-#define SP_C_FILL       0x0A2F3E
-#define SP_C_HALO       0x11657C
-#define SP_C_TRACE      0x10B6D6    /* = UI_C_VFO */
+#define SP_C_FILL       (ui_pal.sp_fill)
+#define SP_C_HALO       (ui_pal.sp_halo)
+#define SP_C_TRACE      (ui_pal.sp_trace)
 
-#define SP_C_FILL_PB    0x0D4152    /* 通带内:整体提亮一档 */
-#define SP_C_HALO_PB    0x1A8FAA
-#define SP_C_TRACE_PB   0x7BE3FF    /* = UI_C_FOCUS_TEXT */
+#define SP_C_FILL_PB    (ui_pal.sp_fill_pb)
+#define SP_C_HALO_PB    (ui_pal.sp_halo_pb)
+#define SP_C_TRACE_PB   (ui_pal.sp_trace_pb)
 
-#define SP_C_DIV        0x1C3448    /* 瀑布上方的分隔线 */
+#define SP_C_DIV        (ui_pal.sp_div)
 
-#define SP_C_MARK       UI_C_TEXT
-#define SP_C_LABEL      UI_C_DIM
+#define SP_C_MARK       (ui_pal.sp_mark)
+#define SP_C_LABEL      (ui_pal.sp_label)
+
 
 /* ---------------------------------------------------------------- 状态 */
 
@@ -243,41 +244,65 @@ static uint8_t  wf_line_b[SP_W];
 
 static void wf_build_lut(void)
 {
+    /*
+     * 色阶:0 = 底色(无信号),255 = 最强。暗色主题从黑底走向亮青白;
+     * 浅色主题从浅底走向深青,信号越强越深,和浅底上的曲线同一套逻辑。
+     */
     static const struct
     {
         uint16_t at;
         uint32_t rgb;
-    } stop[] = {
-        {   0, 0x060A0F },      /* = SP_C_BG */
+    } stop_dark[] = {
+        {   0, 0x060A0F },
         {  70, 0x0A2A38 },
-        { 130, 0x11657C },      /* = SP_C_HALO */
-        { 185, 0x10B6D6 },      /* = UI_C_VFO */
-        { 225, 0x7BE3FF },      /* = UI_C_FOCUS_TEXT */
+        { 130, 0x11657C },
+        { 185, 0x10B6D6 },
+        { 225, 0x7BE3FF },
         { 255, 0xF0FCFF },
     };
+    static const struct
+    {
+        uint16_t at;
+        uint32_t rgb;
+    } stop_light[] = {
+        {   0, 0xF7F9FC },
+        {  70, 0xCFE3EE },
+        { 130, 0x6FA9C0 },
+        { 185, 0x1B6F88 },
+        { 225, 0x0A4357 },
+        { 255, 0x021A26 },
+    };
+
+    const bool light = (UiTheme_Active() == UI_THEME_LIGHT);
+    const uint32_t n = light ? (uint32_t)(sizeof(stop_light) / sizeof(stop_light[0]))
+                             : (uint32_t)(sizeof(stop_dark) / sizeof(stop_dark[0]));
 
     for (uint32_t i = 0; i < 256; i++)
     {
         uint32_t s = 0;
-        while (s + 2 < sizeof(stop) / sizeof(stop[0]) && i > stop[s + 1].at)
+        while (s + 2 < n && i > (light ? stop_light[s + 1].at : stop_dark[s + 1].at))
         {
             s++;
         }
-        const int32_t  span = stop[s + 1].at - stop[s].at;
-        const int32_t  t    = (int32_t)i - stop[s].at;
-        const uint32_t a    = stop[s].rgb;
-        const uint32_t b    = stop[s + 1].rgb;
+        const uint16_t at_a = light ? stop_light[s].at     : stop_dark[s].at;
+        const uint16_t at_b = light ? stop_light[s + 1].at : stop_dark[s + 1].at;
+        const uint32_t rgb_a = light ? stop_light[s].rgb     : stop_dark[s].rgb;
+        const uint32_t rgb_b = light ? stop_light[s + 1].rgb : stop_dark[s + 1].rgb;
+
+        const int32_t  span = at_b - at_a;
+        const int32_t  t    = (int32_t)i - at_a;
         int32_t ch[3];
         for (int k = 0; k < 3; k++)
         {
-            const int32_t ca = (int32_t)((a >> (16 - 8 * k)) & 0xFF);
-            const int32_t cb = (int32_t)((b >> (16 - 8 * k)) & 0xFF);
+            const int32_t ca = (int32_t)((rgb_a >> (16 - 8 * k)) & 0xFF);
+            const int32_t cb = (int32_t)((rgb_b >> (16 - 8 * k)) & 0xFF);
             ch[k] = ca + ((cb - ca) * t) / span;
         }
         wf_lut[i] = (uint16_t)(((ch[0] >> 3) << 11) | ((ch[1] >> 2) << 5) | (ch[2] >> 3));
     }
     wf_lut_ok = true;
 }
+
 
 /** 列 → 频点映射只随显示宽度变,缓存起来(和 col_level 同一个换算)。 */
 static void wf_build_map(void)
@@ -298,7 +323,7 @@ static void wf_build_map(void)
 /** 第 age 行(0 = 最新)按列插值;没有那么多历史就是 0。 */
 static void wf_line(uint32_t age, uint8_t* out)
 {
-    const uint8_t* row = UiSpectrumSrc_WfRow(age);
+    const uint8_t* row = SpectrumSrc_WfRow(age);
     if (row == NULL)
     {
         memset(out, 0, SP_W);
@@ -417,9 +442,11 @@ static void draw_grid(lv_layer_t* layer, int32_t x0, int32_t y0, int32_t base, i
 {
     const int32_t usable = base - SP_TOP_Y;
 
-    /* 横线:底噪往上每 10 dB 一条(底噪那条不画,它就是填充的上沿) */
-    for (int32_t lvl = SP_LEVEL_PER_10DB; lvl <= 255; lvl += SP_LEVEL_PER_10DB)
+    /* 横线:底噪往上每 10 dB 一条(底噪那条不画)。刻度是非线性的,
+       线的位置要按同一条曲线算,所以越往下越挤、往上越疏 */
+    for (int32_t db = 10; db <= SP_TOP_DB; db += 10)
     {
+        const int32_t lvl = (int32_t)SpectrumSrc_DbToLevel((float)db);
         const int32_t y = y0 + base - (usable * lvl) / 255;
 
         sp_fill(layer, x0, y, x0 + SP_W - 1, y, SP_C_GRID);
@@ -545,7 +572,7 @@ static void sp_draw(lv_event_t* e)
     draw_grid(layer, x0, y0, base, pb_x1, pb_x2, rate, v->zoom_adj);
 
     /* --- 填充 + 过渡 + 描线 --- */
-    const uint8_t* bins = UiSpectrumSrc_Bins();
+    const uint8_t* bins = SpectrumSrc_Bins();
 
     SpRun fill  = { .layer = layer, .clip = layer->_clip_area };
     SpRun halo  = fill;
@@ -686,6 +713,7 @@ void UiSpectrum_View_Create(lv_obj_t* parent)
     lv_obj_add_event_cb(sp_obj, sp_draw, LV_EVENT_DRAW_MAIN, NULL);
 
     sp_drawn_seq = 0xFFFFFFFFu;     /* 第一帧一定要画 */
+    wf_lut_ok    = false;           /* 色阶随主题变,重建屏幕时重算一次 */
     memset(&sp_view, 0, sizeof(sp_view));
 }
 
@@ -702,12 +730,12 @@ void UiSpectrum_View_Update(const ui_model_t* model)
     nv.pass_hi_hz = model->sp_pass_hi_hz;
     nv.mark_hz    = model->sp_mark_hz;
     nv.compact    = model->decode_on || model->snap_on;
-    nv.rate_hz    = UiSpectrumSrc_RateHz();
+    nv.rate_hz    = SpectrumSrc_RateHz();
     nv.span_pm    = model->sp_span_pm;
     nv.zoom_adj   = model->sp_zoom_adjusting;
     nv.waterfall  = model->sp_waterfall;
 
-    const uint32_t seq = UiSpectrumSrc_Seq();
+    const uint32_t seq = SpectrumSrc_Seq();
 
     if (seq != sp_drawn_seq || memcmp(&nv, &sp_view, sizeof(nv)) != 0)
     {
@@ -723,20 +751,3 @@ void UiSpectrum_View_Forget(void)
     sp_drawn_seq = 0xFFFFFFFFu;
 }
 
-#else /* !UHSDR_LVGL_UI */
-
-void UiSpectrum_View_Create(lv_obj_t* parent)
-{
-    (void)parent;
-}
-
-void UiSpectrum_View_Update(const ui_model_t* model)
-{
-    (void)model;
-}
-
-void UiSpectrum_View_Forget(void)
-{
-}
-
-#endif /* UHSDR_LVGL_UI */

@@ -24,10 +24,10 @@ typedef struct
 } UiE4Item;
 
 /**
- * 24 项平表。注释里的旧下标是重排前的位置,方便对照旧面板/旧文档。
+ * 25 项平表。注释里的旧下标是重排前的位置,方便对照旧面板/旧文档。
  *
- * 族区间:音频与增益 0..6、DSP 与滤波 7..14、调谐 VFO 15..16、
- *         模式与键控 17..23。
+ * 族区间:音频与增益 0..6、DSP 与滤波 7..14、调谐 VFO 15..17、
+ *         模式与键控 18..24。
  */
 static const UiE4Item ui_e4_items[UI_E4_ITEM_COUNT] =
 {
@@ -53,6 +53,7 @@ static const UiE4Item ui_e4_items[UI_E4_ITEM_COUNT] =
     /* ---- 调谐 / VFO 族(青) ---- */
     { "RIT", "RIT Offset",    UI_CAT_VFO,   false, E4_ADJ_RIT         },  // 旧 2
     { "DYN", "Dynamic Tune",  UI_CAT_VFO,   true,  E4_QCK_DYNAMIC_TUNE }, // 旧 24
+    { "REG", "CB Region",     UI_CAT_VFO,   false, E4_ADJ_CB_REGION   },  // 新增,仅 CB 模式可用
 
     /* ---- 模式与键控族(蓝) ---- */
     { "WPM", "CW Speed",      UI_CAT_MODE,  false, E4_ADJ_CW_SPEED     }, // 旧 11

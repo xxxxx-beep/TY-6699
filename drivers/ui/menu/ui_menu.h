@@ -61,7 +61,6 @@ void UiMenu_ActivateCurrentItem(void);
 /** @brief Select green navigation or yellow value-edit cursor rendering. */
 void UiMenu_SetCursorEditing(bool editing);
 
-#if defined(UHSDR_LVGL_UI)
 #include "ui_model.h"
 /**
  * @brief 返回上一级(LVGL 菜单,E4 长按):正在改值 → 回到浏览;组内 → 回到顶层。
@@ -71,7 +70,6 @@ bool UiMenu_Back(void);
 
 /** @brief 把菜单当前页写进模型(ui_menu_nav.c)。 */
 void UiMenu_FillView(ui_menu_view_t* v);
-#endif
 /** @brief 渲染最后一屏菜单 */
 void UiMenu_RenderLastScreen(void);
 /** @brief 渲染第一屏菜单 */
@@ -117,7 +115,7 @@ enum MENU_INFO_ITEM
  *  @return 信息项对应的字符串指针
  */
 const char* UiMenu_GetSystemInfo(uint32_t* m_clr_ptr, int info_item);
-#define MAX_MENUSIZE 14		// 一次显示菜单项的内存分配数，必须大于或等于 ts.Layout->MENUSIZE 的最大值
+#define MAX_MENUSIZE 14		// 一次显示菜单项的内存分配数，必须大于或等于 ui_layout_current->MENUSIZE 的最大值
 /*
 #ifdef USE_DISP_480_320
 //

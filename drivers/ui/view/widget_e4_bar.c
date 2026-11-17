@@ -16,6 +16,8 @@
  *   - **整个格子铺满低饱和族色**(UI_C_*_SOFT)当作底色;
  *   - **缩写用高饱和族色**(UI_C_*),是全格最亮的一点;
  *   - 数值保持中性 TEXT,读数要清晰;当前项卡片左侧一条 2 px 高饱和族色竖条呼应。
+ *   - 数值分两档字体:纯数字和 3 字以内的短词(ON/OFF、EXT、CUS、NR…)用 14 px 大字,
+ *     其余用 12 px 等宽(理由见 ui-visual-spec.md 第 3 节);两档按基线 y=28 对齐。
  * 同族相邻时几块淡底连成一整片,跨族时换成另一种淡底,不会把顶部切成彩虹。
  *
  * 参数和快捷功能**不做视觉区分**:两类都是整格淡底 + 高饱和缩写。
@@ -28,7 +30,6 @@
 
 #include "widget_e4_bar.h"
 
-#if defined(UHSDR_LVGL_UI)
 
 #include <stdio.h>
 #include <string.h>
@@ -55,7 +56,7 @@
 
 /* 格子内竖向:缩写顶到 y=1;数值按基线 y=28 对齐(字体不同,所以顶边不同) */
 #define E4_SHORT_Y      1
-#define E4_VAL_Y_NUM    17      /* Iosevka 14,数字高 11,行框 11 */
+#define E4_VAL_Y_BIG    17      /* Iosevka 14,字高 11,行框 15(Q 的下伸),基线仍在 28 */
 #define E4_VAL_Y_TXT    18      /* Iosevka 12,行框 13,基线在框内 10 */
 #define E4_NO_ITEM      0xFF
 
@@ -69,7 +70,7 @@ static lv_obj_t* bar_chip[E4_SLOT_COUNT];
 static lv_obj_t* bar_chip_short[E4_SLOT_COUNT];
 static lv_obj_t* bar_chip_value[E4_SLOT_COUNT];
 static uint8_t   bar_slot_item[E4_SLOT_COUNT];
-static bool      bar_slot_num[E4_SLOT_COUNT];   /* 当前用的是不是数字大字 */
+static bool      bar_slot_big[E4_SLOT_COUNT];   /* 当前用的是不是 14 px 大字 */
 
 static uint8_t   bar_count;
 static int16_t   bar_sel;
@@ -97,7 +98,7 @@ static lv_obj_t* e4_make_chip(lv_obj_t* parent, uint8_t slot)
     bar_chip_short[slot] = s;
     bar_chip_value[slot] = v;
     bar_slot_item[slot]  = E4_NO_ITEM;
-    bar_slot_num[slot]   = false;       /* 新建的标签是小字,缓存必须一起复位 */
+    bar_slot_big[slot]   = false;       /* 新建的标签是小字,缓存必须一起复位 */
 
     return chip;
 }
@@ -123,7 +124,35 @@ static bool e4_is_numeric(const char* s)
 }
 
 /**
- * @brief 从 cur 往后找下一个可用项(跳过掩码里空着的位置)。
+ * @brief 值能不能整串用大一档(14 px)显示:纯数字,或者 3 字以内的短词。
+ *
+ * 14 px 版收了 0-9 . + - 空格和大写 A-Z,所以这里只放行这些字符;
+ * 小写、别的符号、以及超过 3 字的(MIC 5、IAMB-B、STRAIGHT)一律回 12 px 版,
+ * 顺带保证不会画出缺字方框。
+ */
+static bool e4_use_big_font(const char* s)
+{
+    if (e4_is_numeric(s))
+    {
+        return true;
+    }
+
+    uint8_t len = 0;
+    for (; s[len] != '\0'; len++)
+    {
+        const char c = s[len];
+        const bool in_font = (c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z')
+                             || c == '+' || c == '-' || c == '.' || c == ' ';
+        if (in_font == false)
+        {
+            return false;
+        }
+    }
+
+    return (len > 0U) && (len <= 3U);
+}
+
+/** @brief 从 cur 往后找下一个可用项(跳过掩码里空着的位置)。
  *
  * 和 UiDriver_E4NextApplicable() 同一个语义,保证列表顺序 = 转动顺序。
  * 整圈都不可用时退回"位置 +1",避免死循环。
@@ -166,13 +195,13 @@ static void e4_set_slot(uint8_t slot, uint8_t item)
     char value[E4_VALUE_LEN];
     UiModel_E4ItemValue(item, value, sizeof(value));
 
-    /* 数字用大一档的字体并上移到基线对齐;只在数字/文字切换时才改样式 */
-    const bool num = e4_is_numeric(value);
-    if (num != bar_slot_num[slot])
+    /* 数字和 ON/OFF 用大一档的字体并上移到基线对齐;只在切换时才改样式 */
+    const bool big = e4_use_big_font(value);
+    if (big != bar_slot_big[slot])
     {
-        bar_slot_num[slot] = num;
-        lv_obj_set_style_text_font(bar_chip_value[slot], num ? UI_FONT_E4NUM : UI_FONT_E4CHIP, 0);
-        lv_obj_set_y(bar_chip_value[slot], num ? E4_VAL_Y_NUM : E4_VAL_Y_TXT);
+        bar_slot_big[slot] = big;
+        lv_obj_set_style_text_font(bar_chip_value[slot], big ? UI_FONT_E4NUM : UI_FONT_E4CHIP, 0);
+        lv_obj_set_y(bar_chip_value[slot], big ? E4_VAL_Y_BIG : E4_VAL_Y_TXT);
     }
 
     UiTheme_LabelSet(bar_chip_value[slot], value);
@@ -223,8 +252,12 @@ void UiE4Bar_Update(const ui_e4_view_t* view)
         return;
     }
 
-    /* 菜单、调谐、带宽模式下这条不动(那几种状态下屏上归旧渲染器) */
-    if (view->active == false)
+    /*
+     * 菜单、调谐、带宽模式下这条不动(冻结在最后一次画的内容)。
+     * 例外:控件刚建好、还没填过(bar_sel < 0)时必须填一遍,否则 CB → SDR、
+     * 调谐状态下重建主屏后,条上只有 "Text" 占位符。
+     */
+    if (view->active == false && bar_sel >= 0)
     {
         return;
     }
@@ -292,4 +325,3 @@ void UiE4Bar_Forget(void)
     bar_card = NULL;
 }
 
-#endif /* UHSDR_LVGL_UI */

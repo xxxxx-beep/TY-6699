@@ -20,7 +20,6 @@
 
 #include "widget_decode.h"
 
-#if defined(UHSDR_LVGL_UI)
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -335,4 +334,3 @@ void UiDecode_Forget(void)
     d_bar = NULL;
 }
 
-#endif /* UHSDR_LVGL_UI */

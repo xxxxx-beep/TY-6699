@@ -20,7 +20,6 @@
 
 #include "screen_menu.h"
 
-#if defined(UHSDR_LVGL_UI)
 
 #include <stdio.h>
 #include <string.h>
@@ -627,20 +626,25 @@ bool UiScreenMenu_IsOpen(void)
     return menu_scr != NULL;
 }
 
-#else /* UHSDR_LVGL_UI */
-
-void UiScreenMenu_Task(const ui_model_t* model)
+void UiScreenMenu_Restyle(void)
 {
-    (void)model;
+    if (menu_scr == NULL)
+    {
+        return;
+    }
+
+    /*
+     * 换主题后整屏按新调色板重建。和主屏进出菜单同一个顺序:先切到一块空屏,
+     * 再删旧菜单屏,最后建新的 —— 两套菜单控件不同时占 LVGL 池子。
+     */
+    lv_obj_t* blank = lv_obj_create(NULL);
+    lv_obj_remove_style_all(blank);
+    lv_obj_set_style_bg_opa(blank, LV_OPA_COVER, 0);
+    lv_obj_set_style_bg_color(blank, lv_color_hex(UI_C_BG), 0);
+    lv_screen_load(blank);
+
+    UiScreenMenu_Close();
+    UiScreenMenu_Prepare();     /* 建新屏并切过去;控件由下一次 UiScreenMenu_Task 铺 */
+    lv_obj_delete(blank);
 }
 
-void UiScreenMenu_Close(void)
-{
-}
-
-bool UiScreenMenu_IsOpen(void)
-{
-    return false;
-}
-
-#endif /* UHSDR_LVGL_UI */

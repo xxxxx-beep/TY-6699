@@ -14,7 +14,6 @@
 
 #include "widget_status.h"
 
-#if defined(UHSDR_LVGL_UI)
 
 #include <stdio.h>
 
@@ -114,4 +113,3 @@ void UiStatus_Forget(void)
     s_mode = NULL;
 }
 
-#endif /* UHSDR_LVGL_UI */
