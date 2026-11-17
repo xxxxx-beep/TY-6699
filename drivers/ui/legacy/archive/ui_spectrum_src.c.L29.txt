@@ -1,0 +1,43 @@
+// Archived legacy branch from drivers\ui\model\ui_spectrum_src.c (originally guarded by UHSDR_LVGL_UI), line 29
+
+/* 旧界面用 ui_spectrum.c 里那套引擎,这里不参与编译 */
+void UiSpectrumSrc_CaptureIq(const float* i_buf, const float* q_buf, uint32_t n, uint32_t rate_hz)
+{
+    (void)i_buf;
+    (void)q_buf;
+    (void)n;
+    (void)rate_hz;
+}
+
+void UiSpectrumSrc_Tick(void)
+{
+}
+
+void UiSpectrumSrc_SetPassband(int32_t lo_hz, int32_t hi_hz)
+{
+    (void)lo_hz;
+    (void)hi_hz;
+}
+
+const uint8_t* UiSpectrumSrc_Bins(void)
+{
+    static const uint8_t none[SP_BINS];
+    return none;
+}
+
+uint32_t UiSpectrumSrc_Seq(void)
+{
+    return 0;
+}
+
+const uint8_t* UiSpectrumSrc_WfRow(uint32_t age)
+{
+    (void)age;
+    return NULL;
+}
+
+uint32_t UiSpectrumSrc_RateHz(void)
+{
+    return 12000u;
+}
+

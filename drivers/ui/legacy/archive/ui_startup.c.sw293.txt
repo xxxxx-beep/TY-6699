@@ -1,0 +1,3 @@
+// 归档: drivers/ui/ui_startup.c 第 293 行(原受常量开关保护的旧分支)
+	/* P0 体积测量:只做 lv_init/lv_deinit,不绘制任何内容。 */
+	UiLvgl_P0SmokeTest();

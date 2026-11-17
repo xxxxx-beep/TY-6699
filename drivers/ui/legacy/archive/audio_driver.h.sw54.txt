@@ -1,0 +1,4 @@
+// 归档: drivers/audio/audio_driver.h 第 54 行(原受常量开关保护的分支)
+typedef struct {
+   COMP samples[SAMPLE_BUFFER_SIZE];
+}  Sample_Buffer;

@@ -1,0 +1,48 @@
+// Archived legacy branch from drivers\audio\audio_driver.c (originally guarded by UHSDR_LVGL_UI), line 1646
+    if(sd.reading_ringbuffer == false && sd.fft_iq_len > 0)
+    {
+        if(sd.magnify != 0)        //
+            // magnify 2, 4, 8, 16, or 32
+        {
+            // ZOOM FFT
+            // is used here to have a very close look at a small part
+            // of the spectrum display of the mcHF
+            // The ZOOM FFT is based on the principles described in Lyons (2011)
+            // 1. take the I & Q samples
+            // 2. complex conversion to baseband (at this place has already been done in audio_rx_freq_conv!)
+            // 3. lowpass I and lowpass Q separately (48kHz sample rate)
+            // 4. decimate I and Q separately
+            // 5. apply 256-point-FFT to decimated I&Q samples
+            //
+            // frequency resolution: spectrum bandwidth / 256
+            // example: decimate by 8 --> 48kHz / 8 = 6kHz spectrum display bandwidth
+            // frequency resolution of the display --> 6kHz / 256 = 23.44Hz
+            // in 32x Mag-mode the resolution is 5.9Hz, not bad for such a small processor . . .
+            //
+
+            iq_buffer_t decim_iq_buf;
+
+            // lowpass Filtering
+            // Mag 2x - 12k lowpass --> 24k bandwidth
+            // Mag 4x - 6k lowpass --> 12k bandwidth
+            // Mag 8x - 3k lowpass --> 6k bandwidth
+            // Mag 16x - 1k5 lowpass --> 3k bandwidth
+            // Mag 32x - 750Hz lowpass --> 1k5 bandwidth
+
+            // 1st attempt - use low processor power biquad lowpass filters with 4 stages each
+            arm_biquad_cascade_df1_f32 (&IIR_biquad_Zoom_FFT_I, iq_buf_p->i_buffer,decim_iq_buf.i_buffer, blockSize);
+            arm_biquad_cascade_df1_f32 (&IIR_biquad_Zoom_FFT_Q, iq_buf_p->q_buffer,decim_iq_buf.q_buffer, blockSize);
+
+            // decimation
+            arm_fir_decimate_f32(&DECIMATE_ZOOM_FFT_I, decim_iq_buf.i_buffer, decim_iq_buf.i_buffer, blockSize);
+            arm_fir_decimate_f32(&DECIMATE_ZOOM_FFT_Q, decim_iq_buf.q_buffer, decim_iq_buf.q_buffer, blockSize);
+            // collect samples for spectrum display 256-point-FFT
+
+            AudioDriver_SpectrumCopyIqBuffers(&decim_iq_buf, blockSize/ (1<<sd.magnify));
+            sd.FFT_frequency = ts.tune_freq + AudioDriver_GetTranslateFreq(); // spectrum shows center at translate frequency, LO + Translate Freq  is center frequency;
+
+            // TODO: also insert sample collection for snap carrier here
+            // and subsequently rebuild snap carrier to use a much smaller FFT (say 256 or 512)
+            // in order to save many kilobytes of RAM ;-)
+        }
+    }

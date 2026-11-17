@@ -1,0 +1,2 @@
+// 归档: drivers/input/input_e4.c 第 87 行(原受常量开关保护的旧分支)
+    return false;

@@ -1,0 +1,57 @@
+// 归档: drivers/ui/lcd/ui_lcd_hy28.c 第 412 行(原受常量开关保护的分支)
+static const RegisterValue_t ra8875[] =
+{
+        { 0x01, 0x01}, // Software reset the LCD
+	    { REGVAL_DELAY, 100},              // delay 100 ms
+        { 0x01, 0x00},
+	    { REGVAL_DELAY, 100},              // delay 100 ms
+        { 0x88, 0x0a},
+	    { REGVAL_DELAY, 100},              // delay 100 ms
+        { 0x89, 0x02},
+	    { REGVAL_DELAY, 100},              // delay 100 ms
+        { 0x10, 0x0F},   // 65K 16 bit 8080 mpu interface
+        { 0x04, 0x80},   // 00b: PCLK period = System Clock period.
+	    { REGVAL_DELAY, 100},              // delay 100 ms
+        //Horizontal set
+        { 0x14, 0x63}, //Horizontal display width(pixels) = (HDWR + 1)*8
+        { 0x15, 0x00}, //Horizontal Non-Display Period Fine Tuning(HNDFT) [3:0]
+        { 0x16, 0x03}, //Horizontal Non-Display Period (pixels) = (HNDR + 1)*8
+        { 0x17, 0x03}, //HSYNC Start Position(PCLK) = (HSTR + 1)*8
+        { 0x18, 0x0B}, //HSYNC Width [4:0]   HSYNC Pulse width(PCLK) = (HPWR + 1)*8
+        //Vertical set
+        { 0x19, 0xdf}, //Vertical pixels = VDHR + 1
+        { 0x1a, 0x01}, //Vertical pixels = VDHR + 1
+        { 0x1b, 0x20}, //Vertical Non-Display area = (VNDR + 1)
+        { 0x1c, 0x00}, //Vertical Non-Display area = (VNDR + 1)
+        { 0x1d, 0x16}, //VSYNC Start Position(PCLK) = (VSTR + 1)
+        { 0x1e, 0x00}, //VSYNC Start Position(PCLK) = (VSTR + 1)
+        { 0x1f, 0x01}, //VSYNC Pulse Width(PCLK) = (VPWR + 1)
+        // setting active window 0,799,0,479
+        { 0x30, 0x00},
+        { 0x31, 0x00},
+        { 0x34, 0x1f},
+        { 0x35, 0x03},
+        { 0x32, 0x00},
+        { 0x33, 0x00},
+        { 0x36, 0xDF},
+        { 0x37, 0x01},
+        { 0x8a, 0x80},
+        { 0x8a, 0x81}, //open PWM
+        { 0x8b, 0x1f}, //Brightness parameter 0xff-0x00
+        { 0x01, 0x80}, //display on
+
+        //UiLcdHy28_WriteReg(LCD_DPCR,0b00001111}, // rotacion 180º
+
+        { 0x60, 0x00}, /* ra8875_red */
+        { 0x61, 0x00}, /* ra8875_green */
+        { 0x62, 0x00}, /* ra8875_blue */
+
+        { 0x8E, 0x80},
+};
+ 
+static const RegisterValueSetInfo_t ra8875_regs =
+{
+    ra8875, sizeof(ra8875)/sizeof(RegisterValue_t)
+};
+
+

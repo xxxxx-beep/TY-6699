@@ -1,0 +1,14 @@
+// Archived legacy branch from drivers\audio\audio_driver.c (originally guarded by UHSDR_LVGL_UI), line 1587
+    for(int i = 0; i < blockSize; i++)
+    {
+        // Collect I/Q samples
+        sd.FFT_RingBuffer[sd.samp_ptr] = iq_puf_b->q_buffer[i];    // get floating point data for FFT for spectrum scope/waterfall display
+        sd.samp_ptr++;
+        sd.FFT_RingBuffer[sd.samp_ptr] = iq_puf_b->i_buffer[i];
+        sd.samp_ptr++;
+
+        if(sd.samp_ptr >= sd.fft_iq_len-1)
+        {
+            sd.samp_ptr = 0;
+        }
+    }

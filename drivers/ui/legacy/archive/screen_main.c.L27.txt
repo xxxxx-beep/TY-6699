@@ -1,0 +1,15 @@
+// Archived legacy branch from drivers\ui\view\screen_main.c (originally guarded by UHSDR_LVGL_UI), line 27
+
+void UiScreenMain_Create(void)
+{
+}
+
+void UiScreenMain_Task(void)
+{
+}
+
+bool UiScreenMain_IsCreated(void)
+{
+    return false;
+}
+

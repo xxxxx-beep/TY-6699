@@ -1,0 +1,9 @@
+// Archived legacy branch from drivers\control\actions_menu.c (originally guarded by UHSDR_LVGL_UI), line 77
+    if (temp != SPECTRUM_BLANK)
+    {
+        // 我们需要 0～2 的范围，而非通常的 1～3
+        temp--;
+    }
+    temp++;
+    temp%=3;
+    temp++;

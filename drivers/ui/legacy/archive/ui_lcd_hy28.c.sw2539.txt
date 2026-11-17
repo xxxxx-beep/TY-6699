@@ -1,0 +1,14 @@
+// 归档: drivers/ui/lcd/ui_lcd_hy28.c 第 2539 行(原受常量开关保护的分支)
+        {
+                DISPLAY_RA8875_PARALLEL, "RA8875 Para.",
+				.ReadDisplayId = UiLcdHy28_ReadDisplayId_RA8875,
+                .SetActiveWindow = UiLcdHy28_SetActiveWindow_RA8875,
+                .SetCursorA = UiLcdHy28_SetCursorA_RA8875,
+                .WriteRAM_Prepare = UiLcdHy28_WriteRAM_Prepare_RA8875,
+				.WriteReg = UiLcdHy28_WriteRegRA8875,
+				.ReadReg = UiLcdHy28_ReadRegRA8875,
+				.DrawStraightLine = UiLcdHy28_DrawStraightLine_RA8875,
+				.DrawFullRect = UiLcdHy28_DrawFullRect_RA8875,
+				.DrawColorPoint = UiLcdHy28_DrawColorPoint_RA8875,
+
+        },

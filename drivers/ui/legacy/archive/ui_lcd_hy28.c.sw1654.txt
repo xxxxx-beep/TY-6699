@@ -1,0 +1,9 @@
+// 归档: drivers/ui/lcd/ui_lcd_hy28.c 第 1654 行(原受常量开关保护的分支)
+    	if(mchf_display.DeviceCode==0x8875)
+    	{
+    		for (uint32_t i = len; i; i--)
+    		{
+    			UiLcdHy28_WriteDataOnlyRA8875(Color);
+    		}
+    	}
+    	else

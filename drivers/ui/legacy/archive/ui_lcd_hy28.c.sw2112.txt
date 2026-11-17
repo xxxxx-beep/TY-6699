@@ -1,0 +1,52 @@
+// 归档: drivers/ui/lcd/ui_lcd_hy28.c 第 2112 行(原受常量开关保护的分支)
+static void UiLcdHy28_SetCursorA_RA8875( unsigned short Xpos, unsigned short Ypos )
+{
+    UiLcdRa8875_WriteReg_16bit(0x46, Xpos);
+    UiLcdRa8875_WriteReg_16bit(0x48, Ypos);
+}
+
+static void UiLcdHy28_WriteRAM_Prepare_RA8875()
+{
+    UiLcdHy28_WriteRAM_Prepare_Index(0x02);
+}
+
+void UiLcdRA8875_SetForegroundColor(uint16_t Color)
+{
+    UiLcdRa8875_WriteReg_8bit(0x63, (uint16_t) (Color >> 11)); /* ra8875_red */
+    UiLcdRa8875_WriteReg_8bit(0x64, (uint16_t) (Color >> 5)); /* ra8875_green */
+    UiLcdRa8875_WriteReg_8bit(0x65, (uint16_t) (Color)); /* ra8875_blue */
+}
+
+static void UiLcdHy28_SetActiveWindow_RA8875(uint16_t XLeft, uint16_t XRight, uint16_t YTop,
+        uint16_t YBottom)
+{
+    /* setting active window X */
+    UiLcdRa8875_WriteReg_16bit(0x30, XLeft);
+    UiLcdRa8875_WriteReg_16bit(0x34, XRight);
+
+    /* setting active window Y */
+    UiLcdRa8875_WriteReg_16bit(0x32, YTop);
+    UiLcdRa8875_WriteReg_16bit(0x36, YBottom);
+}
+
+static uint16_t UiLcdHy28_ReadDisplayId_RA8875()
+{
+	uint16_t retval =0;
+	uint16_t reg_63_val=UiLcdHy28_ReadReg(0x63);
+	uint16_t reg_64_val=UiLcdHy28_ReadReg(0x64);
+	uint16_t reg_65_val=UiLcdHy28_ReadReg(0x65);
+	uint16_t reg_88_val=UiLcdHy28_ReadReg(0x88);
+	uint16_t reg_89_val=UiLcdHy28_ReadReg(0x89);
+
+	if((reg_63_val==0x1f)&&
+			(reg_64_val==0x3f)&&
+			(reg_65_val==0x1f)&&
+			(reg_88_val==0x07)&&
+			(reg_89_val==0x03))
+	{
+		retval=0x8875;
+		mchf_display.reg_info  = &ra8875_regs;
+	}
+
+	return retval;
+}

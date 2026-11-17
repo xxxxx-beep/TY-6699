@@ -1,0 +1,2 @@
+// Archived legacy branch from drivers\ui\menu\ui_menu.c (originally guarded by UHSDR_LVGL_UI), line 2221
+            txt_ptr = "WFALL";

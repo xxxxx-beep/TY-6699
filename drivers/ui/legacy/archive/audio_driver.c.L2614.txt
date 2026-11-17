@@ -1,0 +1,6 @@
+// Archived legacy branch from drivers\audio\audio_driver.c (originally guarded by UHSDR_LVGL_UI), line 2614
+            if(use_decimatedIQ)
+            {
+                arm_fir_decimate_f32(&DECIMATE_RX_I, adb.iq_buf.i_buffer, adb.iq_buf.i_buffer, blockSize);      // LPF built into decimation (Yes, you can decimate-in-place!)
+                arm_fir_decimate_f32(&DECIMATE_RX_Q, adb.iq_buf.q_buffer, adb.iq_buf.q_buffer, blockSize);      // LPF built into decimation (Yes, you can decimate-in-place!)
+            }

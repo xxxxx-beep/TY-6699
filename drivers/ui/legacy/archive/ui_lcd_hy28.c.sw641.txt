@@ -1,0 +1,5 @@
+// 归档: drivers/ui/lcd/ui_lcd_hy28.c 第 641 行(原受常量开关保护的分支)
+void UiLcdHy28_RA8875_WaitReady();
+void UiLcdRA8875_SetForegroundColor(uint16_t Color);
+void UiLcdRa8875_WriteReg_8bit(uint16_t LCD_Reg, uint8_t LCD_RegValue);
+void UiLcdRa8875_WriteReg_16bit(uint16_t LCD_Reg, uint16_t LCD_RegValue);

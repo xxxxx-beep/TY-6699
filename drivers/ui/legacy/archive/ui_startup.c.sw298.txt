@@ -1,0 +1,26 @@
+// 归档: drivers/ui/ui_startup.c 第 298 行(原受常量开关保护的旧分支)
+	char   tx[100];
+	//uint32_t clr;
+	// 全部清除
+	UiLcdHy28_LcdClear(Black);
+	uint16_t nextY = ts.Layout->StartUpScreen_START.y;
+	snprintf(tx,100,"%s",DEVICE_STRING);
+	nextY = UiLcdHy28_PrintTextCentered(ts.Layout->StartUpScreen_START.x, nextY+85, 320, tx, Cyan, Black, 1);
+
+#ifdef TRX_HW_LIC
+	//snprintf(tx,100,"Welcome %s",TRX_HW_LIC);
+	//nextY = UiLcdHy28_PrintTextCentered(ts.Layout->StartUpScreen_START.x, nextY + 3, 320, tx, White,Black, 0);
+#endif
+#ifdef TRX_HW_CREATOR
+	//nextY = UiLcdHy28_PrintTextCentered(ts.Layout->StartUpScreen_START.x, nextY, 320, TRX_HW_CREATOR, White,Black, 0);
+#endif
+
+	snprintf(tx,100,"%s",TRX_MODEL_NAME);
+	nextY = UiLcdHy28_PrintTextCentered(ts.Layout->StartUpScreen_START.x, nextY + 8, 320, tx, Yellow, Black, 1);
+
+	nextY = UiLcdHy28_PrintTextCentered(ts.Layout->StartUpScreen_START.x, nextY + 3, 320, "" UHSDR_LICENCE "\n" UHSDR_REPO, White, Black, 0);
+
+	// 显示重要错误状态
+	startUpScreen_nextLineY = nextY + 10; // 将 y 坐标重置为错误消息的第一行
+
+	UiLcdHy28_BacklightEnable(true);

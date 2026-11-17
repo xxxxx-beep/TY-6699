@@ -1,0 +1,4 @@
+// Archived legacy branch from drivers\ui\lcd\ui_spectrum.h (originally guarded by UHSDR_LVGL_UI), line 255
+    // uint8_t  waterfall[WATERFALL_MAX_LINES*SPECTRUM_WIDTH];
+    uint8_t  waterfall[(WATERFALL_HEIGHT+10)*256];    // 用于存储瀑布图数据的环形缓冲区；扩展瀑布图时记得增大此值
+    uint32_t waterfall_frequencies[(WATERFALL_HEIGHT+10)]; // 预留的频率存储空间；每行存储其中心频率

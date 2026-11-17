@@ -1,0 +1,6 @@
+// 归档: drivers/ui/lcd/ui_lcd_hy28.c 第 985 行(原受常量开关保护的分支)
+static inline void UiLcdHy28_WriteDataOnlyRA8875( unsigned short data)
+{
+	LCD_RAM_RA8875 = data;
+	__DMB();
+}

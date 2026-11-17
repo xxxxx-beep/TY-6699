@@ -1,0 +1,2 @@
+// 归档: drivers/ui/ui_startup.c 第 400 行(原受常量开关保护的旧分支)
+		startUpScreen_nextLineY = UiLcdHy28_PrintTextCentered(ts.Layout->StartUpScreen_START.x,startUpScreen_nextLineY + 10,320,txp,White,Black,0);

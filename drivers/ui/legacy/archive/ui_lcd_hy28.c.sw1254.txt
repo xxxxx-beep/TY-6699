@@ -1,0 +1,7 @@
+// 归档: drivers/ui/lcd/ui_lcd_hy28.c 第 1254 行(原受常量开关保护的分支)
+	if(mchf_display.DeviceCode==0x8875)
+	{
+		uint16_t MAX_X=mchf_display.MAX_X; uint16_t MAX_Y=mchf_display.MAX_Y;
+		UiLcdHy28_SetActiveWindow(0, MAX_X - 1, 0, MAX_Y - 1);
+		UiLcdHy28_WriteReg(0x40, 0);
+	}

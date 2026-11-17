@@ -1,0 +1,2 @@
+// 归档: drivers/audio/audio_driver.c 第 2800 行(原受常量开关保护的分支)
+        AudioDriver_RxProcessorConvolution(iq, audio, blockSize, muted);

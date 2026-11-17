@@ -1,0 +1,3 @@
+// 归档: drivers/ui/model/ui_model.c 第 460 行(原受常量开关保护的旧分支)
+    (void)index;
+    out[0] = '\0';

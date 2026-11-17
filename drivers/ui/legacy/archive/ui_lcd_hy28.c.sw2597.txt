@@ -1,0 +1,17 @@
+// 归档: drivers/ui/lcd/ui_lcd_hy28.c 第 2597 行(原受常量开关保护的分支)
+		//currently RA8875 parallel interface supported only
+/*        {
+                DISPLAY_RA8875_SPI, "RA8875 SPI",
+                .SetActiveWindow = UiLcdHy28_SetActiveWindow_RA8875,
+                .SetCursorA = UiLcdHy28_SetCursorA_RA8875,
+                .WriteRAM_Prepare = UiLcdHy28_WriteRAM_Prepare_RA8875,
+                .WriteDataSpiStart_Prepare = UiLcdHy28_WriteDataSpiStart_Prepare_RA8875,
+                .WriteIndexSpi_Prepare = UiLcdHy28_WriteIndexSpi_Prepare_RA8875,
+  				.WriteReg = UiLcdHy28_WriteRegRA8875,
+				.ReadReg = UiLcdHy28_ReadRegRA8875,
+				.DrawStraightLine = UiLcdHy28_DrawStraightLine_RA8875,
+				.DrawFullRect = UiLcdHy28_DrawFullRect_RA8875,
+				.DrawColorPoint = UiLcdHy28_DrawColorPoint_RA8875,
+                .spi_cs_port = LCD_CSA_PIO,
+                .spi_cs_pin = LCD_CSA,
+                true, false },*/

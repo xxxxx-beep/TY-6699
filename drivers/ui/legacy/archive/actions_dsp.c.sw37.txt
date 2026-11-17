@@ -1,0 +1,12 @@
+// 归档: drivers/control/actions_dsp.c 第 37 行(原受常量开关保护的旧分支)
+		if (filter_path_change == true)
+		{
+			filter_path_change = false;
+		}
+		else
+		{
+			AudioFilter_NextApplicableFilterPath(PATH_USE_RULES,AudioFilter_GetFilterModeFromDemodMode(ts.dmod_mode),ts.filter_path);
+			// 我们将新滤波器存入当前活动滤波器位置
+			AudioDriver_SetProcessingChain(ts.dmod_mode, false);
+			// 我们激活它（实际上是最后使用的、即新选中的那个）；
+		}

@@ -1,0 +1,22 @@
+// 归档: drivers/ui/lcd/ui_lcd_hy28.c 第 1072 行(原受常量开关保护的分支)
+
+void UiLcdHy28_WriteRegRA8875(unsigned short LCD_Reg, unsigned short LCD_RegValue)
+{
+	UiLcdHy28_RA8875_WaitReady();
+	LCD_REG_RA8875 = LCD_Reg;
+	__DMB();
+	LCD_RAM_RA8875 = LCD_RegValue;
+	__DMB();
+}
+
+uint16_t UiLcdHy28_ReadRegRA8875(uint16_t LCD_Reg)
+{
+	uint16_t retval;
+    // Write 16-bit Index (then Read Reg)
+	LCD_REG_RA8875 = LCD_Reg;
+    // Read 16-bit Reg
+    __DMB();
+    retval = LCD_RAM_RA8875;
+
+    return retval;
+}

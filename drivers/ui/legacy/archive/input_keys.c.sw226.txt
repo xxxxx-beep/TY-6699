@@ -1,0 +1,2 @@
+// 归档: drivers/input/input_keys.c 第 226 行(原受常量开关保护的旧分支)
+#define E4_MENU_LONG_PRESS  KEYACTION_NOP

@@ -1,0 +1,2 @@
+// 归档: drivers/input/input_keys.c 第 242 行(原受常量开关保护的旧分支)
+		{ BUTTON_F1_PRESSED, 	UiAction_PlayKeyerBtn1, 		UiAction_RecordKeyerBtn1 },

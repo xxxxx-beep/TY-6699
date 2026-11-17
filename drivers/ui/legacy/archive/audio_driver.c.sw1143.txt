@@ -1,0 +1,11 @@
+// 归档: drivers/audio/audio_driver.c 第 1143 行(原受常量开关保护的分支)
+    // Convolution Filter
+    // calculate coeffs
+    // for first trial, use hard-coded USB filter from 250Hz to 2700Hz
+    // hardcoded sample rate and Blackman-Harris 4th term
+    cbs.size = 128; // 128 samples processed at one time, this defines the latency:
+    // latency = cbs.size / sample rate = 128/48000 = 2.7ms
+    cbs.nc = 1024; // use 1024 coefficients
+    cbs.nfor = cbs.nc / cbs.size; // number of blocks used for the uniformly partitioned convolution
+    cbs.buffidx = 0; // needs to be reset to zero each time new coeffs are being calculated
+    AudioDriver_CalcConvolutionFilterCoeffs (cbs.nc, 250.0, 2700.0, IQ_SAMPLE_RATE_F, 0, 1, 1.0);

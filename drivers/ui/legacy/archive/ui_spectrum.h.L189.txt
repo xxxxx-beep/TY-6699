@@ -1,0 +1,20 @@
+// Archived legacy branch from drivers\ui\lcd\ui_spectrum.h (originally guarded by UHSDR_LVGL_UI), line 189
+    /*
+     * 下面这几块是整个固件里最大的一坨静态 RAM(合计约 34 KB,链接时被
+     * __MCHF_SPECIALMEM 放进 CCM 段):FFT 环形缓冲 4 KB、IQ 样本 4 KB、
+     * 幅值与平均各 2 KB、瀑布图环形缓冲 20 KB。
+     *
+     * UHSDR_LVGL_UI 打开时频谱引擎整体不参与编译(ui_spectrum.c 被移出构建,
+     * 由 ui_spectrum_parked.c 顶上),这些数组随之消失 —— 这就是"释放老界面
+     * 占用的 RAM"里最主要的那一笔。结构体里剩下的标量仍然保留,因为菜单和
+     * ui_driver.c 还要读 sd.magnify / sd.Slayout 之类的字段。
+     *
+     * P4 用 LVGL 重做频谱时,这几块缓冲会以画布的形式重新出现。
+     */
+    // 采样缓冲区
+    float32_t   FFT_RingBuffer[FFT_IQ_BUFF_LEN];
+    float32_t   FFT_Samples[FFT_IQ_BUFF_LEN];
+    float32_t   FFT_MagData[SPEC_BUFF_LEN];
+    float32_t   FFT_AVGData[SPEC_BUFF_LEN];     // IIR 低通滤波后的 FFT 缓冲区数据
+    // 频谱像素数据
+    uint16_t    Old_PosData[SPECTRUM_WIDTH_MAX];

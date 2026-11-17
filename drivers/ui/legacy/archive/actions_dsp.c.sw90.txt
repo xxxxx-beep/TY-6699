@@ -1,0 +1,13 @@
+// 归档: drivers/control/actions_dsp.c 第 90 行(原受常量开关保护的旧分支)
+	if((!ts.tune) && (ts.txrx_mode == TRX_MODE_RX))	  // only allow in receive mode and when NOT in FM
+	{
+		filter_path_change = true;
+	}
+	else if((ts.txrx_mode == TRX_MODE_TX) && (ts.dmod_mode == DEMOD_FM))
+	{
+		if(ts.fm_tone_burst_mode != FM_TONE_BURST_OFF)	 	// 音频脉冲模式是否已启用？
+		{
+			ads.fm_conf.tone_burst_active = 1;					// 激活音频脉冲
+			ts.fm_tone_burst_timing = ts.sysclock + FM_TONE_BURST_DURATION;	// 设置音频脉冲的持续时间/时序
+		}
+	}

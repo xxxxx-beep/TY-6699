@@ -1,0 +1,16 @@
+// Archived legacy branch from drivers\ui\view\widget_watch.c (originally guarded by UHSDR_LVGL_UI), line 31
+
+void UiWatch_Create(lv_obj_t* parent)
+{
+    (void)parent;
+}
+
+void UiWatch_Update(const ui_model_t* model)
+{
+    (void)model;
+}
+
+void UiWatch_Forget(void)
+{
+}
+

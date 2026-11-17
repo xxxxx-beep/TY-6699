@@ -1,0 +1,16 @@
+// Archived legacy branch from drivers\ui\view\widget_spectrum.c (originally guarded by UHSDR_LVGL_UI), line 32
+
+void UiSpectrum_View_Create(lv_obj_t* parent)
+{
+    (void)parent;
+}
+
+void UiSpectrum_View_Update(const ui_model_t* model)
+{
+    (void)model;
+}
+
+void UiSpectrum_View_Forget(void)
+{
+}
+
