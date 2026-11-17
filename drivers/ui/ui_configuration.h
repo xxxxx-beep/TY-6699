@@ -47,6 +47,8 @@ const ConfigEntryDescriptor* UiConfiguration_GetEntry(uint16_t id);
 
 void        UiConfiguration_LoadEepromValues(bool load_freq_mode_defaults, bool load_eeprom_defaults);
 uint16_t    UiConfiguration_SaveEepromValues(void);
+/** 只把 CB 分区恢复为默认值(内存中,下次保存写入);SDR 配置与当前模式选择不动。 */
+void        UiConfiguration_ResetCbToDefaults(void);
 
 // 以下为配置值定义
 //
@@ -612,7 +614,29 @@ uint16_t    UiConfiguration_SaveEepromValues(void);
 #define EEPROM_XVERTER_OFFSET_TX_LOW                429     // 收发转换器显示偏移所用的次级频率，低字
 #define EEPROM_CW_DECODER_FLAGS                     430     // 控制 CW 解码器运行的各种标志
 #define EEPROM_BAND_REGION                          431     // 存储收发机使用的区域
-#define EEPROM_FIRST_UNUSED                         432		// 引入新值 ID 时修改此项，必须始终保持正确
+
+// ---- 两种模式的配置分区 --------------------------------------------------------------------
+// SDR 配置 = 1..431(上面全部,地址不变,升级固件不丢设置)。
+// CB  配置 = 433..448(下面,独立结构 `cb`,见 drivers/control/cb_state.h)。
+// 432 是共用的"当前模式"选择(开机进入 SDR 还是 CB),不属于任何一边。
+// 两个分区各有一张描述表(ConfigEntryInfo / CbConfigEntryInfo),可单独加载默认值。
+#define EEPROM_APP_MODE                             432     // 0 = SDR,1 = CB
+#define EEPROM_CB_REGION                            433     // cb_region_t
+#define EEPROM_CB_REG_B                             434     // 当前寄存器 0 = A,1 = B
+#define EEPROM_CB_CH_A                              435     // 寄存器 A 的信道
+#define EEPROM_CB_CH_B                              436     // 寄存器 B 的信道
+#define EEPROM_CB_MODE_A                            437     // 寄存器 A 的解调模式 DEMOD_*
+#define EEPROM_CB_MODE_B                            438     // 寄存器 B 的解调模式 DEMOD_*
+#define EEPROM_CB_SQUELCH                           439     // 静噪门限,0 = 关
+#define EEPROM_CB_POWER                             440     // 0 低 / 1 高
+#define EEPROM_CB_AUDIO_GAIN                        441
+#define EEPROM_CB_FLAGS                             442     // CB_FLAG_*
+#define EEPROM_CB_CLARIFIER                         443     // 微调,Hz,有符号
+#define EEPROM_CB_FAV0                              444     // 收藏位图,5 个字,连续 444..448
+#define EEPROM_CB_FIRST                             EEPROM_CB_REGION
+// 449 起又回到"共用"(两种模式都生效,不属于 SDR / CB 任一分区)
+#define EEPROM_UI_THEME                             449     // 界面主题 0 = 暗色,1 = 浅色
+#define EEPROM_FIRST_UNUSED                         450		// 引入新值 ID 时修改此项，必须始终保持正确
 
 #define MAX_VAR_ADDR (EEPROM_FIRST_UNUSED - 1)
 

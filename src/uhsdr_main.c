@@ -14,6 +14,7 @@
 
 // 公共部分
 #include "uhsdr_board.h"
+#include "uhsdr_display.h"
 #include <stdio.h>
 //#include "uhsdr_rtc.h"
 //#include "ui_spectrum.h"
@@ -28,6 +29,8 @@
 
 // 音频驱动
 #include "drivers/audio/audio_driver.h"
+#include "drivers/audio/audio_isr_hooks.h"
+#include "drivers/input/input_isr.h"
 //#include "drivers/audio/audio_management.h"
 #include "drivers/audio/cw/cw_gen.h"
 //#include "drivers/audio/audio_nr.h"
@@ -37,11 +40,10 @@
 
 // 用户界面驱动
 #include "drivers/ui/ui_driver.h"
-#include "drivers/ui/lcd/ui_lcd_hy28.h"
-#include "drivers/ui/lvgl_port/ui_boot.h"
+#include "drivers/ui/ui_frontend.h"
 #include "drivers/ui/lvgl_port/lv_port.h"
 #include "stack_watermark.h"
-#include "drivers/ui/model/ui_spectrum_src.h"
+#include "drivers/spectrum/spectrum_src.h"
 //#include "drivers/ui/menu/ui_menu.h"
 //#include "drivers/ui/oscillator/osc_interface.h"
 //#include "drivers/ui/oscillator/osc_si5351a.h"
@@ -57,7 +59,8 @@
 //#include "drivers/audio/softdds/softdds.h"
 
 #include "uhsdr_flash.h" // 仅用于 EEPROM_START_ADDRESS
-#include "drivers/ui/radio_management.h"
+#include "drivers/control/radio_management.h"
+#include "drivers/control/cb_control.h"
 
 
 
@@ -244,6 +247,7 @@ void TransceiverStateInit(void)
     ts.last_tuning		= 0;					// 当使用 SPI LCD 显示接口时,该计时器用于暂停频谱示波器更新
     ts.lcd_blanking_time = 0;					// 保存到达该时间后 LCD 熄屏(如果启用了熄屏功能)的系统时间
     ts.lcd_blanking_flag = 0;					// 为 TRUE 时,LCD 完全熄屏(例如背光关闭)
+    ts.lcd_activity = false;					// 核心层置位,界面层消费后清零
     ts.xvtr_adjust_flag = 0;					// 正在调整变频偏移量时置为 TRUE
     //配置已加载:ts.vfo_mem_mode = 0;						// 用于记录 VFO/存储模式(0 = VFO "A" = 向后兼容)
     //配置已加载:ts.voltmeter_calibrate	= POWER_VOLTMETER_CALIBRATE_DEFAULT;	// 电压表校准常数
@@ -297,6 +301,7 @@ void TransceiverStateInit(void)
 
     ts.s_meter = 1;                         // S 表配置,0 = 传统方式,1 = 基于 dBm,2 = 基于 dBm/Hz
     //配置已加载:ts.display_dbm = 0;                     // dBm 显示样式,0=关闭,1= dBm,2= dBm/Hz
+    ts.ui_theme = 0;                        // 暗色;随后由配置覆盖(EEPROM_UI_THEME)。ts 在 CCM 不清零,必须先给值
     //    ts.dBm_count = 0;                     // 计时器启动
     //配置已加载:ts.tx_filter = 0;                       // 用户选择的发射滤波器
     //配置已加载: ts.iq_auto_correction = 1;              // 禁用/启用 IQ 自动校正
@@ -330,25 +335,6 @@ void TransceiverStateInit(void)
 }
 
 // #include "Trace.h"
-#if 0
-void timeTest1()
-{
-    static uint32_t time = 0;
-    if (time != RTC->TR)
-    {
-        Board_RedLed(LED_STATE_TOGGLE);
-        time = RTC->TR;
-    }
-}
-void timeTest()
-{
-    MchfRtc_Start();
-    while (1)
-    {
-        timeTest1();
-    }
-}
-#endif
 // 开机
 
 /**
@@ -374,10 +360,10 @@ int mchfMain(void)
 
     // 硬件初始化
     Board_InitMinimal();
-    // 显示 Logo 和硬件信息(UHSDR_LVGL_BOOT 下这一步会建立 LVGL 启动画面)
-    UiDriver_StartUpScreenInit();
+    // 显示 Logo 和硬件信息(这一步会建立 LVGL 启动画面)
+    UiFrontend_StartupBegin();
 
-    if (ts.display != DISPLAY_NONE)
+    if (ts.display->display_type != DISPLAY_NONE)
     {
         // TODO: 对未检测到的显示屏给出更好的提示
         Board_GreenLed(LED_STATE_ON);
@@ -386,11 +372,11 @@ int mchfMain(void)
     Board_InitFull();
 
     ConfigStorage_Init();
-    UiBoot_LogConfig();
+    UiFrontend_LogConfig();
 
     Main_DetectSpecialBootloader();
 
-    UiDriver_Init();
+    UiFrontend_Init();
 
 
 #ifdef STM32F4
@@ -407,20 +393,24 @@ int mchfMain(void)
     hmc1023_init();
 #endif
 
+    // 音频 ISR 钩子:输入节拍必须先于界面回调,保证去抖时序与迁移前一致
+    AudioIsrHooks_Register(Input_IsrTick);
+    AudioIsrHooks_Register(UiDriver_Callback_AudioISR);
+
     // 音频软件初始化
     AudioDriver_Init();
 
     // 音频驱动硬件初始化
     ts.codec_present = Codec_Reset(ts.samp_rate) == HAL_OK;
-    UiBoot_LogCodec();
+    UiFrontend_LogCodec();
 
-    UiDriver_StartupScreen_LogIfProblem(ts.codec_present == false,
+    UiFrontend_LogProblem(ts.codec_present == false,
             "Audiocodec WM8731 NOT detected!");
 
     const char* bl_version = Board_BootloaderVersion();
-    UiBoot_LogBootloader(bl_version);
+    UiFrontend_LogBootloader(bl_version);
 
-    UiDriver_StartupScreen_LogIfProblem(
+    UiFrontend_LogProblem(
             (bl_version[0] == '1' || bl_version[0] == '2' || bl_version[0] == '3' || bl_version[0] == '4')  && bl_version[1] == '.',
 
                 "Upgrade bootloader to 5.0.1 or newer");
@@ -431,7 +421,10 @@ int mchfMain(void)
     ts.rx_gain[RX_AUDIO_SPKR].value_old = 0;		// 强制更新音量控制
 
 
-    UiDriver_StartUpScreenFinish();
+    // 上次关机在 CB 模式:在界面第一帧之前就切到 CB 的信道与模式
+    CbControl_BootRestore();
+
+    UiFrontend_StartupEnd();
 
     // 初始化所请求的解调模式
     // 并相应地更新屏幕显示
@@ -474,7 +467,7 @@ int mchfMain(void)
             if ((uint32_t)(now - sp_last_ms) >= 120u)
             {
                 sp_last_ms = now;
-                UiSpectrumSrc_Tick();
+                SpectrumSrc_Tick();
             }
         }
     }

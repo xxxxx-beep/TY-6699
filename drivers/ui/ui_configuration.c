@@ -16,6 +16,8 @@
 #include "config_storage.h"
 
 #include "ui_driver.h"
+#include "cb_state.h"
+#include "cb_control.h"
 
 #include "audio_driver.h"
 #include "audio_agc.h"
@@ -278,21 +280,61 @@ const ConfigEntryDescriptor ConfigEntryInfo[] =
     }
 };
 
+// ---- 两种模式分开的配置分区 -------------------------------------------------------------
+// ConfigEntryInfo 是 SDR 分区(地址 1..431,保持原样)。下面两张表是新增的:
+//   AppConfigEntryInfo —— 两种模式共用:"当前处于 SDR 还是 CB"、界面主题;
+//   CbConfigEntryInfo  —— CB 分区,数据在独立结构 `cb`(drivers/control/cb_state.h)。
+// 三者地址互不重叠,可以分别载入默认值。
+
+static const ConfigEntryDescriptor AppConfigEntryInfo[] =
+{
+    { ConfigEntry_UInt8, EEPROM_APP_MODE, &g_app_mode, APP_MODE_SDR, 0, APP_MODE_COUNT - 1 },
+    { ConfigEntry_UInt8, EEPROM_UI_THEME, &ts.ui_theme, 0, 0, 1 },     // 0 = 暗色,1 = 浅色(UI_THEME_*)
+    { ConfigEntry_Stop }
+};
+
+static const ConfigEntryDescriptor CbConfigEntryInfo[] =
+{
+    { ConfigEntry_UInt8,  EEPROM_CB_REGION,     &cb.region,                CB_REGION_CEPT,        0, CB_REGION_COUNT - 1 },
+    { ConfigEntry_UInt8,  EEPROM_CB_REG_B,      &cb.reg_b,                 CB_REG_A,              0, 1 },
+    { ConfigEntry_UInt8,  EEPROM_CB_CH_A,       &cb.channel[CB_REG_A],     CB_CH_DEFAULT_A,       1, CB_MAX_CHANNELS },
+    { ConfigEntry_UInt8,  EEPROM_CB_CH_B,       &cb.channel[CB_REG_B],     CB_CH_DEFAULT_B,       1, CB_MAX_CHANNELS },
+    { ConfigEntry_UInt8,  EEPROM_CB_MODE_A,     &cb.dmod_mode[CB_REG_A],   DEMOD_AM,              0, DEMOD_MAX_MODE },
+    { ConfigEntry_UInt8,  EEPROM_CB_MODE_B,     &cb.dmod_mode[CB_REG_B],   DEMOD_AM,              0, DEMOD_MAX_MODE },
+    { ConfigEntry_UInt8,  EEPROM_CB_SQUELCH,    &cb.squelch,               CB_SQUELCH_DEFAULT,    0, CB_SQUELCH_MAX },
+    { ConfigEntry_UInt8,  EEPROM_CB_POWER,      &cb.power_high,            0,                     0, 1 },
+    { ConfigEntry_UInt8,  EEPROM_CB_AUDIO_GAIN, &cb.audio_gain,            CB_AUDIO_GAIN_DEFAULT, 0, CB_AUDIO_GAIN_MAX },
+    { ConfigEntry_UInt16, EEPROM_CB_FLAGS,      &cb.flags,                 0,                     0, CB_FLAGS_MASK },
+    { ConfigEntry_Int16,  EEPROM_CB_CLARIFIER,  &cb.clarifier_hz,          0, -CB_CLARIFIER_MAX_HZ, CB_CLARIFIER_MAX_HZ },
+    { ConfigEntry_UInt16, EEPROM_CB_FAV0 + 0,   &cb.fav[0],                0,                     0, 0xffff },
+    { ConfigEntry_UInt16, EEPROM_CB_FAV0 + 1,   &cb.fav[1],                0,                     0, 0xffff },
+    { ConfigEntry_UInt16, EEPROM_CB_FAV0 + 2,   &cb.fav[2],                0,                     0, 0xffff },
+    { ConfigEntry_UInt16, EEPROM_CB_FAV0 + 3,   &cb.fav[3],                0,                     0, 0xffff },
+    { ConfigEntry_UInt16, EEPROM_CB_FAV0 + 4,   &cb.fav[4],                0,                     0, 0xffff },
+    { ConfigEntry_Stop }
+};
+
+// 收藏位图要和 EEPROM_CB_FAV0.. 的连续 5 个地址对得上,改了信道数上限必须同步。
+_Static_assert(CB_FAV_WORDS == 5, "CbConfigEntryInfo 的收藏项数量必须等于 CB_FAV_WORDS");
+_Static_assert(EEPROM_CB_FAV0 + CB_FAV_WORDS == EEPROM_UI_THEME, "CB 分区之后紧跟共用的 EEPROM_UI_THEME");
+_Static_assert(EEPROM_UI_THEME + 1 == EEPROM_FIRST_UNUSED, "EEPROM_FIRST_UNUSED 必须紧跟最后一项");
+
 // TODO: LINEAR SEARCH IS VERY BAD FOR LARGER SETS, replace with more clever strategy.
 // for use case in menu this acceptable, however
 const ConfigEntryDescriptor* UiConfiguration_GetEntry(uint16_t id)
 {
-    int idx;
-    const ConfigEntryDescriptor* retval = NULL;
-    for (idx = 0; ConfigEntryInfo[idx].typeId != ConfigEntry_Stop; idx++)
+    const ConfigEntryDescriptor* const tables[] = { ConfigEntryInfo, AppConfigEntryInfo, CbConfigEntryInfo };
+    for (unsigned t = 0; t < sizeof(tables) / sizeof(tables[0]); t++)
     {
-        if (ConfigEntryInfo[idx].id == id)
+        for (const ConfigEntryDescriptor* e = tables[t]; e->typeId != ConfigEntry_Stop; e++)
         {
-            retval = &ConfigEntryInfo[idx];
-            break;
+            if (e->id == id)
+            {
+                return e;
+            }
         }
     }
-    return retval;
+    return NULL;
 }
 
 
@@ -806,6 +848,43 @@ static void __attribute__ ((noinline)) UiConfiguration_ReadConfigEntries(bool lo
 }
 
 /**
+ * 读 / 写 / 默认化 一张分区表。与 SDR 分区的区别:新分区的地址等于"存档项数"时也要视为
+ * 不存在(`>=`),因为存档项数 N 表示只有 id < N 的项存在过。
+ */
+static void UiConfiguration_ReadSection(const ConfigEntryDescriptor* table, bool load_default, int32_t force_default_from)
+{
+    for (const ConfigEntryDescriptor* e = table; e->typeId != ConfigEntry_Stop; e++)
+    {
+        UiConfiguration_ReadConfigEntryData(e, load_default || (int32_t)e->id >= force_default_from);
+    }
+}
+
+static uint16_t UiConfiguration_WriteSection(const ConfigEntryDescriptor* table)
+{
+    uint16_t retval = HAL_OK;
+    for (const ConfigEntryDescriptor* e = table; retval == HAL_OK && e->typeId != ConfigEntry_Stop; e++)
+    {
+        retval = UiConfiguration_WriteConfigEntryData(e);
+    }
+    return retval;
+}
+
+/** 载入共用的模式选择和 CB 分区。force_default_from:存档里不存在的第一个 id(INT32_MAX = 都存在)。 */
+static void UiConfiguration_LoadModeSections(bool load_default, int32_t force_default_from)
+{
+    UiConfiguration_ReadSection(AppConfigEntryInfo, load_default, force_default_from);
+    UiConfiguration_ReadSection(CbConfigEntryInfo, load_default, force_default_from);
+    CbState_Sanitize();
+}
+
+/** 只把 CB 分区恢复为默认值(内存中);SDR 分区与模式选择不动。下次保存时写入存档。 */
+void UiConfiguration_ResetCbToDefaults(void)
+{
+    CbState_SetDefaults();
+    CbState_Sanitize();
+}
+
+/**
  * Calculate based on current firmware version and stored configuration values, which parameters were not present in the stored configuration and
  * do need to be initialized / reset to the default value.
  * Code uses the stored parameter count (EEPROM_NUMBER_OF_ENTRIES and the version identifiers) to calculate a safe choice but useful value.
@@ -891,7 +970,11 @@ void UiConfiguration_LoadEepromValues(bool load_freq_mode_defaults, bool load_ee
 
 
 
-    UiConfiguration_ReadConfigEntries(load_eeprom_defaults, UiConfiguration_NeedsDefaultIndex());
+    const int32_t force_default_above = UiConfiguration_NeedsDefaultIndex();
+    UiConfiguration_ReadConfigEntries(load_eeprom_defaults, force_default_above);
+    // 共用的模式选择 + CB 分区(与上面的 SDR 分区地址分开)。
+    // 注意 NeedsDefaultIndex 要在读 SDR 表之前算,读表会覆盖"存档项数"。
+    UiConfiguration_LoadModeSections(load_eeprom_defaults, force_default_above < 0 ? 0 : force_default_above);
 
     // ------------------------------------------------------------------------------------
     // Try to read Band and Mode saved values, but read freq-limit-settings before
@@ -1026,6 +1109,9 @@ uint16_t UiConfiguration_SaveEepromValues(void)
     }
     else
     {
+        // CB 模式下 df/ts 里是 CB 的频率与模式;保存期间临时换回 SDR 的,结束后换回
+        CbControl_SdrStateSwapIn();
+
         const uint8_t dmod_mode = ts.dmod_mode;
 
         // TODO: THIS IS UGLY: We are switching to RAM based storage in order to gain speed
@@ -1101,6 +1187,16 @@ uint16_t UiConfiguration_SaveEepromValues(void)
             retval = UiWriteSettingEEPROM_Filter();
         }
 
+        // 共用的模式选择 + CB 分区,独立于上面的 SDR 数据
+        if (retval == HAL_OK)
+        {
+            retval = UiConfiguration_WriteSection(AppConfigEntryInfo);
+        }
+        if (retval == HAL_OK)
+        {
+            retval = UiConfiguration_WriteSection(CbConfigEntryInfo);
+        }
+
         if(retval == HAL_OK && ts.configstore_in_use == CONFIGSTORE_IN_USE_RAMCACHE)
         {
             retval = ConfigStorage_CopyRAMCache2Serial();
@@ -1108,6 +1204,8 @@ uint16_t UiConfiguration_SaveEepromValues(void)
         }
 
         retval = ConfigStorage_CopyArray2Serial(EEPROM_KEYER_MEMORY_ADDRESS, (uint8_t *)ts.keyer_mode.macro, sizeof(ts.keyer_mode.macro));
+
+        CbControl_SdrStateSwapOut();
 
     }
     return retval;

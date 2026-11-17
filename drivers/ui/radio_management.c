@@ -15,6 +15,8 @@
 // 公共头文件
 #include <assert.h>
 #include "radio_management.h"
+#include "cb_state.h"
+#include "cb_control.h"
 #include "profiling.h"
 #include "adc.h"
 
@@ -441,6 +443,25 @@ static bool RadioManagement_SetBandPowerFactor(const BandInfo* band, int32_t pow
 }
 
 /**
+ * CB 的功率系数:以该调制 FULL 时的实测输出(CbPower_FullMw)为基准,按 sqrt(目标/实测) 缩小。
+ * 不走 SDR 的"5 W 基准点"换算:各调制(FM 恒包络 / SSB 峰值)在同一系数下输出不同,以 FULL 实测为准最直接。
+ * @param target_mw 目标功率(mW,峰值表基准);0 或不低于实测 FULL = 直接发 FULL
+ * @return 系数是否变化
+ */
+static bool RadioManagement_SetCbPowerFactor(const BandInfo* band, uint32_t target_mw)
+{
+    const float32_t old_pf = ts.tx_power_factor;
+    const uint32_t full_mw = CbPower_FullMw();
+
+    (void)RadioManagement_SetBandPowerFactor(band, 0);     /* FULL 的系数(含封顶) */
+    if (target_mw != 0 && target_mw < full_mw)
+    {
+        ts.tx_power_factor *= sqrtf((float32_t)target_mw / (float32_t)full_mw);
+    }
+    return ts.tx_power_factor != old_pf;
+}
+
+/**
  * 判断当前活动的调制/收发模式在发射期间是否能产生侧音。
  * RX 和 TX 期间均可调用。
  *
@@ -463,6 +484,28 @@ bool RadioManagement_SetPowerLevel(const BandInfo* band, power_level_t power_lev
 {
     bool retval = false;
     bool power_modified = false;
+
+    if (g_app_mode == APP_MODE_CB && band != NULL)
+    {
+        // CB 模式:功率由制式/信道/模式的法规上限和 H/L 档决定(CbPower_TargetMw),
+        // 与 SDR 的功率档无关。因此:
+        //  - 不套用 SDR 的 AM 2 W 软封顶,也不走"带外发射"的 5 mW 分支
+        //    (27 MHz 不在业余波段内,但 CB 信道本身就是许可的发射频率);
+        //  - 不写 ts.power_level,它属于 SDR 的存档配置,CB 不得改动。
+        const int32_t power = (int32_t)CbPower_TargetMw();     // 0 = FULL
+        const bool pf_change = RadioManagement_SetCbPowerFactor(band, (uint32_t)power);
+        if (pf_change || power != ts.power || ts.power_modified)
+        {
+            retval = true;
+            ts.power = power;
+            ts.power_modified = false;
+            if (RadioManagement_UsesTxSidetone())
+            {
+                Codec_TxSidetoneSetgain(ts.txrx_mode);
+            }
+        }
+        return retval;
+    }
 
     int32_t power = power_level < mchf_power_levelsInfo.count ? mchf_power_levelsInfo.levels[power_level].mW : -1;
 
@@ -997,6 +1040,12 @@ void RadioManagement_SwitchTxRx(uint8_t txrx_mode, bool tune_mode)
                 // 其他任何情况下，ts.tx_disable == true 时都不允许发射
                 tx_ok = false;
             }
+        }
+
+        // CB 模式:只有信道频率上、该制式/信道许可的调制才能发射(不是靠全局的带外发射开关)
+        if (CbControl_TxAllowed() == false)
+        {
+            tx_ok = false;
         }
 
         if (is_demod_psk())
@@ -1579,9 +1628,9 @@ void RadioManagement_HandlePttOnOff()
             // ptt 请求已处理完毕
             ts.ptt_req = false;
         }
-        else if (CatDriver_CatPttActive() == false)
+        else if (CatDriver_CatPttActive() == false && CbControl_SoftPttActive() == false)
         {
-            // 当 CAT 驱动"按下"了 PTT 时，跳过自动返回 RX
+            // 当 CAT 驱动或 CB 的 F5 软件 PTT "按下"了 PTT 时，跳过自动返回 RX
         	if (ts.tx_stop_req == true && is_demod_psk() && Psk_Modulator_GetState() == PSK_MOD_ACTIVE)
         	{
         		Psk_Modulator_SetState(PSK_MOD_POSTAMBLE);
@@ -1633,6 +1682,13 @@ void RadioManagement_HandlePttOnOff()
  */
 bool RadioManagement_IsApplicableDemodMode(uint32_t demod_mode)
 {
+    if (g_app_mode == APP_MODE_CB)
+    {
+        // CB 模式只认制式/信道表里许可的 AM、FM、USB、LSB;SDR 的禁用/自动边带选项不适用
+        const uint8_t reg = cb.reg_b ? CB_REG_B : CB_REG_A;
+        return CbBand_DemodAllowed((cb_region_t)cb.region, cb.channel[reg], (uint8_t)demod_mode);
+    }
+
     bool retval = false;
     switch(demod_mode)
     {
@@ -2140,15 +2196,6 @@ void RadioManagement_FmDevSet5khz(bool is5khz)
     {
         ts.flags2 &= ~FLAGS2_FM_MODE_DEVIATION_5KHZ;
     }
-}
-
-/**
- * @brief 判断当前是否允许发射
- * @return 若解调模式不为 SAM 且发射禁用条件满足则返回 true
- */
-bool RadioManagement_TxPermitted()
-{
-    return ts.dmod_mode != DEMOD_SAM && RadioManagement_IsTxDisabled();
 }
 
 /**

@@ -16,18 +16,8 @@
 #define __UI_DRIVER_H
 
 #include "uhsdr_board.h"
-
-
-// 供 UpdateFrequency* 系列函数使用
-enum UpdateFrequencyMode_t
-{
-    UFM_AUTOMATIC = 0,
-    UFM_LARGE,
-    UFM_SMALL_RX,
-    UFM_SMALL_TX,
-    UFM_SECONDARY
-
-};
+#include "control_band.h"
+#include "control_mode.h"
 
 
 // SI570 启动值(接收频率 * 4)
@@ -72,37 +62,8 @@ enum
 #define		BUTTON_PRESS_DEBOUNCE			75		// 普通按键按下的去抖时间
 #define 	BUTTON_HOLD_TIME				1000	// 按住(长按)的时间
 #define 	AUTO_BLINK_TIME					200000
-#define		DEBOUNCE_TIME_MAX				50000	// 去抖计数器的上限时间,防止溢出
 
-typedef struct KeypadState
-{
-    // 按键实际被按下的时间
-    ulong	debounce_time;
 
-    // 按键的 GPIO 位 ID
-    ulong	button_id;
-
-    // 指示单击事件的标志
-    bool	button_pressed;
-
-    // 指示释放事件的标志
-    bool	button_released;
-
-    // 指示正在处理中的标志
-    bool	button_processed;
-
-    // 指示在去抖期间按键持续被按下的标志
-    bool	button_just_pressed;
-
-    // 指示去抖检查已完成的标志
-    bool	debounce_check_complete;
-
-    // 指示"按住(长按)"状态的标志
-    bool	press_hold;
-
-    uchar	dummy;
-
-} KeypadState;
 
 #define	PRESS_HOLD_RELEASE_DELAY_TIME	10		// 按键释放后重置"按住"标志前等待的时间
 
@@ -156,19 +117,6 @@ typedef struct PowerMeter
     bool        undervoltage_detected;
 } PowerMeter;
 
-typedef enum
-{
-    SPECTRUM_BLANK = 0,
-    SPECTRUM_WATERFALL = 1,
-    SPECTRUM_SCOPE = 2,
-    SPECTRUM_DUAL = 3
-} SpectrumMode_t;
-
-typedef struct
-{
-	uint8_t dmod_mode;
-	uint8_t digital_mode;
-} ui_driver_mode_t;
 //
 // --------------------------------------------------------------------------
 // 导出函数
@@ -182,10 +130,6 @@ void 	UiDriver_Init(void);
 void 	UiDriver_TaskHandler_MainTasks(void);
 
 /**
- * @brief 创建(重绘)温度显示区域
- */
-void 	UiDriver_CreateTemperatureDisplay(void);
-/**
  * @brief 更新频率显示
  * @param force_update 为 true 时强制刷新显示
  * @param mode 更新模式(大显示/小显示等)
@@ -196,25 +140,6 @@ void 	UiDriver_UpdateFrequency(bool force_update, enum UpdateFrequencyMode_t mod
  * @param full_update 为 true 时执行完整更新
  */
 void    UiDriver_FrequencyUpdateLOandDisplay(bool full_update);
-/**
- * @brief 刷新编码器显示
- */
-void    UiDriver_RefreshEncoderDisplay(void);
-/**
- * @brief 绘制 F 按键的标签
- * @param button_num 按键编号
- * @param label 标签文本
- * @param label_color 标签颜色
- */
-void    UiDriver_DrawFButtonLabel(uint8_t button_num, const char* label, uint32_t label_color) ;
-/**
- * @brief 显示调谐步进大小
- */
-void 	UiDriver_DisplayFreqStepSize(void);
-/**
- * @brief 显示解调模式
- */
-void 	UiDriver_DisplayDemodMode(void);
 
 /**
  * @brief E4 选项条当前是否应该显示高亮(菜单、调谐、带宽模式时为 false)。
@@ -231,6 +156,8 @@ uint8_t UiDriver_E4CursorGet(void);
  * UiDriver_E4NextApplicable() 的转动顺序一致,否则列表里会出现转不到的格子。
  */
 uint32_t UiDriver_E4UsableMask(void);
+/** @brief 光标停在不可用项上时,移到下一个可用项(SDR ↔ CB 切换后用)。 */
+void UiDriver_E4EnsureSelection(void);
 /** @brief E4 当前是否处于 SET(调值)状态,而不是 NAV(浏览)状态。 */
 bool UiDriver_E4IsAdjusting(void);
 /** @brief 是否处于 BW 键长按进入的带宽调节模式(E4 只调带宽)。 */
@@ -249,50 +176,19 @@ uint16_t UiDriver_SpectrumSpanPm(void);
 /** 守听界面(Spectrum Type = WFALL,新界面整屏 3D 瀑布)正在显示 */
 bool UiDriver_IsWatchScreen(void);
 
-/**
- * @brief 把某个 E4 项目的当前值格式化成短串。
- * @param index 平表下标
- * @param out  输出缓冲
- * @param out_len 缓冲长度(含结尾 0)
- */
-void UiDriver_E4FormatValue(uint8_t index, char* out, size_t out_len);
 
-/**
- * @brief 取发射表的读数(底部电平条 / 红色阈值 / 正向功率),单位都是 0..32 点。
- *
- * 换算沿用旧界面 UiDriver_HandleTXMeters() 里的那几行,这里只是把结果存一份
- * 给 LVGL 视图取样。任一参数可为 NULL。
- */
-void UiDriver_TxMeterGet(uint8_t* val, uint8_t* red, uint8_t* power);
 
 /**
  * @brief 启动 LCD 空白(熄屏)定时器
  */
 void	UiDriver_LcdBlankingStartTimer(void);
-/**
- * @brief 应用频谱布局参数变更
- */
-void    UiDriver_SpectrumChangeLayoutParameters(void);
 
-/**
- * @brief 启用或禁用调试信息显示
- * @param enable 为 true 时启用显示
- */
-void UiDriver_DebugInfo_DisplayEnable(bool enable);
 
 /**
  * @brief 向上或向下切换调谐步进
  * @param is_up 非零表示增大步进
  */
 void UiDriver_ChangeTuningStep(uchar is_up);
-/**
- * @brief 参数变更后更新显示
- */
-void UiDriver_UpdateDisplayAfterParamChange(void);
-/**
- * @brief 参数变更后更新与解调相关的显示
- */
-void UiDriver_UpdateDemodSpecificDisplayAfterParamChange(void);
 /**
  * @brief 设置解调模式
  * @param new_mode 新的解调模式
@@ -308,11 +204,6 @@ void UiDriver_StartUpScreenInit(void);
  */
 void UiDriver_StartUpScreenFinish(void);
 
-/**
- * @brief 对触摸屏坐标进行交叉校验
- * @param cross 交叉校验结果数组
- */
-void UiDriver_DoCrossCheck(int16_t cross[]);
 /**
  * @brief 切换 VFO A/B
  */
@@ -335,31 +226,6 @@ void UiDriver_StartupScreen_LogIfProblem(bool isError, const char* txt);
  * @brief 背光调光处理
  */
 void UiDriver_BacklightDimHandler(void);
-
-/**
- * @brief 向文本消息区输出一个字符
- * @param ch 要输出的字符
- */
-void UiDriver_TextMsgPutChar(char ch);
-/**
- * @brief 向文本消息区输出字符串
- * @param s 要输出的字符串
- */
-void UiDriver_TextMsgPutSign(const char *s);
-/**
- * @brief 显示文本消息区内容
- */
-void UiDriver_TextMsgDisplay(void);
-/**
- * @brief 清除文本消息区
- */
-void UiDriver_TextMsgClear(void);
-/** @brief 文本消息行当前内容(只读);清空后为空串 */
-const char* UiDriver_TextMsgGet(void);
-/**
- * @brief 显示 F1 按键的"菜单/退出"标签
- */
-void UiDriver_DisplayFButton_F1MenuExit(void);
 
 /**
  * @brief 设置频谱显示模式
@@ -433,14 +299,6 @@ void UiAction_ChangeDynamicTuning(void);
  */
 void UiAction_ChangeDebugInfoDisplay(void);
 /**
- * @brief 切换 RF 功放模块存在标志
- */
-void UiAction_ChangeRfModPresence(void);
-/**
- * @brief 切换 VHF/UHF 模块存在标志
- */
-void UiAction_ChangeVhfUhfModPresence(void);
-/**
  * @brief 通过触摸修改频率
  */
 /**
@@ -457,17 +315,6 @@ uint32_t UiDriver_GetActiveDSPFunctions(void);
  * @param new_dsp_mode 新的 DSP 模式
  */
 void UiDriver_UpdateDSPmode(uint8_t new_dsp_mode);
-/**
- * @brief 检查触摸点是否位于指定区域内
- * @param tr_p 指向待检查区域的指针
- * @return 触摸点在区域内返回 true
- */
-bool UiDriver_CheckTouchRegion(const UiArea_t* tr_p);
-/**
- * @brief 获取噪声消隐(NB)指示颜色
- * @return NB 显示颜色
- */
-uint32_t UiDriver_GetNBColor(void);
 
 /**
  * @brief 初始化频段集合
@@ -520,7 +367,6 @@ enum
     STATE_TASK_CHECK,
     STATE_UPDATE_FREQUENCY,
     STATE_PROCESS_KEYBOARD,
-    STATE_DISPLAY_SAM_CARRIER,
     STATE_MAX
 };
 
@@ -535,7 +381,6 @@ enum
 
 // ------------------------------------------------
 // 键盘状态
-extern __IO KeypadState				ks;
 
 // ------------------------------------------------
 // 电源表
