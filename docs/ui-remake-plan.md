@@ -14,10 +14,16 @@ LVGL 全量重制 mcHF/RS-918 的界面。本文记录分阶段计划、每阶�
 | P0 | LVGL 静态库接入与体积测量 | 完成 |
 | P1 | 显示端口(绘制缓冲 + 零拷贝 flush) | 完成 |
 | P1.5 | 启动画面(品牌区 + 自检日志 + 进度条) | 完成 |
-| P2 | 桌面主界面重建 | P2.0 / P2.1 / P2.2 完成 |
-| P3 | 菜单、对话框、编码器导航 | P3.1 菜单完成(实机待验证),对话框未开始 |
-| P4 | 频谱 / 瀑布 | 未开始 |
+| P2 | 桌面主界面重建 | P2.0 / P2.1 / P2.2 / P2.2b 完成(P2.2b 实机待验证);主屏各区域已铺齐 |
+| P3 | 菜单、对话框、编码器导航 | P3.1 菜单、P3.2 解码条完成(均实机待验证);P3.3 对话框 / 编码器接 LVGL 输入未开始 |
+| P4 | 频谱 / 瀑布 | 代码已实现(FFT 数据源 + 自绘频谱/瀑布 + SNAP),**实机待验证**;预算数据见 P4 一节 |
 | P5 | 引导程序换皮 + Flash 分区调整 | 未开始 |
+| 分层整理 | 核心层与界面层解耦 | 阶段 A–F 部分完成;`layer_check.py` 43 处(R1=18,R2=25,R3=0),见文末"分层整理" |
+
+**实机验证欠账**:P2.2b、P3.1、P3.2、P4 均只通过编译与宿主机预览,尚未上板
+(背光/色彩、SPI 刷新节奏、菜单与解码条交互)。调试器在线时一并补。
+
+*状态更新于 2026-11-11;构建以 GCC 15.3.1(`build-gcc15`)验证通过。P4 依据代码核查(spectrum_src / widget_spectrum 已存在并编入),非实机结论。*
 
 ---
 
@@ -197,7 +203,10 @@ E4 的两张选项表从此住在 `ui_model.c`。
 验收:两个构建配置都编译通过,UI 配置零告警;预览 8 个场景无残留像素。
 **实机未验证**(背光、实际色彩、SPI 带宽下的刷新节奏都要上板看)。
 
-### P2.3 起:主界面其余部分(未开始)
+### P2.3 起:主界面其余部分(已并入 P2.2b / P4)
+
+状态徽章、副行、F 键栏在 P2.2b 铺齐,频谱区在 P4 实现,解码条在 P3.2。`screen_main.c` 现已
+挂齐全部控件;这一节不再有独立待办。
 
 ---
 
@@ -216,7 +225,7 @@ E4 的两张选项表从此住在 `ui_model.c`。
 
 - 导航接口和旧渲染器**同名**(`UiMenu_RenderChangeItem` / `UiMenu_RenderNextScreen` …),
   `ui_driver.c` 的十几个调用点不用分两套;新增的只有 `UiMenu_Back()` 和 `UiMenu_FillView()`;
-- 旧的槽位渲染器(`ui_menu_internal.c` 的后半段)在 `UHSDR_LVGL_UI` 下整段不编译;
+- 旧的槽位渲染器(`ui_menu_internal.c` 的后半段)已移入 `drivers/ui/legacy/ui_menu_internal_legacy.c`,不进构建;
   `ui_menu.c` 的取值大 switch 一行没动;
 - 行的值只在导航/改值后,或者每 250 ms 重取一次(本页可能有电压、温度这类活读数);
 - 菜单打开时主屏对象全部删掉、关闭时重建:两屏同时在时宿主机预览池子 88%,分开后 52%;
@@ -229,7 +238,7 @@ E4 的两张选项表从此住在 `ui_model.c`。
   枚举 `MENU_MEN2TOUCH`。之后的组全部错一位 —— System Info 打开的是 Debug 表,
   Hall of Fame 越界读 `groups[10]`。旧界面同样受影响。已删掉枚举项;
 - **CW 解码器在 LVGL 界面下仍往面板上写 WPM**:停笔宏判断的是从没定义过的
-  `UHSDR_LVGL_DESKTOP`,改成 `UHSDR_LVGL_UI`。
+  `UHSDR_LVGL_DESKTOP`。该编译开关后来整体删除,界面恒为 LVGL。
 
 ### P3.2 解码文本条(已完成,实机验证待补)
 
@@ -238,13 +247,12 @@ CW 解码的 WPM 与解出的字符、RTTY / BPSK 的文本,由 `view/widget_dec
 旧的落笔早在 P2.0 就停了,缓冲一直在照常更新)。缓冲在音频中断里写,模型每帧整段拷一次。
 
 **调谐指示(旧界面的绿色 SNAP 框)**:并进解码条,见规范第 8 节。载波估计来自
-`ui_spectrum.c` 的 `UiSpectrum_CalculateSnap()`(在频谱 FFT 上找峰),它现在把结果写进
-`sc.delta_hz` / `sc.update_ms`,模型层读这两个字段。
+`drivers/spectrum/spectrum_src.c` 的 `sp_snap_update()`(从旧 `UiSpectrum_CalculateSnap()` 移植,
+在 FFT 上找峰),结果写进 `sc.delta_hz` / `sc.update_ms`,模型层读这两个字段。
 
-**注意:LVGL 构建里这条数据链是断的。** P2.0 把频谱引擎整个移出了构建,FFT 不算了,
-于是 `UiSpectrum_CalculateSnap()` 从不运行 —— 调谐指示永远显示 `--`,**F2 SNAP 键也失效**
-(`sc.snap` 被置位后没人消费;等 FFT 恢复时还会执行一次过期的跳频)。P4 恢复 FFT 后自动接通;
-如果 P4 之前就要用,得先单独把 FFT 这一段恢复回来。
+**数据链已接通**(阶段 C / P4):FFT 与 SNAP 由 `SpectrumSrc_Tick()` 在主循环里约 8 Hz 运行,
+F2 SNAP 置 `sc.snap` 后攒满 6 次估计跳频;当前模式不支持 SNAP 时会丢掉挂着的 `sc.snap`。
+只在峰值高出底噪 10 dB 以上才算检测到载波,否则读数显示 `--`。**实机待验证。**
 
 ### P3.3 起
 
@@ -257,7 +265,8 @@ CW 解码的 WPM 与解出的字符、RTTY / BPSK 的文本,由 `view/widget_dec
 
 ### RAM 与栈预算(2026-11 实测,动 P4 前先看这段)
 
-`arm-none-eabi-size -A` 加链接脚本符号,LVGL 构建(UHSDR_LVGL_UI)当前占用:
+`arm-none-eabi-size -A` 加链接脚本符号。下表为 P4 之前的实测(旧数据,仅作对照);
+2026-11-11 GCC 15.3.1 构建的最新值见表后。
 
 | 区域 | 容量 | 已用 | 剩余 |
 |------|------|------|------|
@@ -268,7 +277,18 @@ CW 解码的 WPM 与解出的字符、RTTY / BPSK 的文本,由 `view/widget_dec
 主 SRAM 里的 80.4 KB 已经含 LVGL 的 32 KB 池子与 12.8 KB 绘制缓冲;剩下 47.6 KB
 （`_end` = 0x20014180 到 `_estack` = 0x2001FFF8）全部是栈 + newlib 堆。
 
-**栈高水位实测**(`src/stack_watermark.c`:上电填 0xA5,1 Hz 扫描;从 `_end` 往上
+**2026-11-11 最新(含 P4 频谱与瀑布,GCC 15.3.1)**:
+
+| 区域 | 容量 | 已用 | 剩余 |
+|------|------|------|------|
+| 主 SRAM | 128 KB | 88.8 KB(data 2,676 + bss 86,116) | 约 42 KB(栈 + 堆) |
+| CCM | 64 KB | 52.0 KB(`.ccm` 53,236) | 约 12 KB |
+| Flash 应用区 | 960 KB | 约 575 KB(`fw-mchf.bin` 588,420 B) | 约 385 KB |
+
+CCM 余量已很紧(瀑布历史 11 KB + FFT/平均等若干 1 KB 级数组都在里面);下面的栈水位是 P4 之前测的,
+**P4 上板后需重读一次** `StackWatermark_PeakUsed`。
+
+**栈高水位实测**(P4 之前;`src/stack_watermark.c`:上电填 0xA5,1 Hz 扫描;从 `_end` 往上
 留 8 KB 给堆、不填):
 
 - 空闲态:峰值 4,528 B;
@@ -283,12 +303,20 @@ CW 解码的 WPM 与解出的字符、RTTY / BPSK 的文本,由 `view/widget_dec
   12.8 KB 的条带缓冲,主 SRAM 一个字节都不用多要;
 - 水位测量留在固件里(`StackWatermark_PeakUsed`),P4 上板后再读一次即可。
 
-### 计划
+### 实际实现(与原计划不同)
 
-- 现状:`ui_spectrum.c` 逐点写 SPI,占主循环时间,刷新率受限;
-- 方案:LVGL canvas(I8 索引色省 RAM)在内存里绘制,flush 时转 RGB565;
-- 面板不支持索引色,所以转换必须发生在 flush 之前,不能指望硬件调色板;
-- 验收:瀑布滚动无撕裂、帧率与当前持平或更好、CPU 占用下降。
+原计划是 LVGL canvas(I8 索引色)。实际没有用 canvas:
+
+- **数据源** `drivers/spectrum/spectrum_src.{c,h}`(核心层,不碰 LVGL):音频中断收 IQ,主循环约 8 Hz
+  做 256 点 FFT,每频点 dB 指数平均,以底噪均值为基准过软膝曲线输出电平;瀑布历史 44 行 × 256
+  频点(uint8 电平,不存像素),缓冲全部在 CCM;
+- **画法** `view/widget_spectrum.c`:单个对象在 `DRAW_MAIN` 里自绘,按当前 20 px 条带裁剪,
+  相邻列相同的段合并成一个矩形,避免每帧几千个绘制任务;瀑布直接写缓冲;
+  只用 VFO 青一个色相,亮度表达强弱;解码条出现时频谱让出底部 20 px;
+- 因此主 SRAM 没有为频谱多要字节,复用 12.8 KB 条带缓冲。
+
+验收(未完成,需上板):瀑布滚动无撕裂、帧率与旧引擎持平或更好、CPU 占用下降、
+栈水位与 CCM 余量复测。
 
 ---
 
@@ -317,7 +345,7 @@ python3 build-ui/layer_check.py # WSL/Linux
 新增的中立模块:
 
 - `drivers/decode/decode_text.{c,h}`:CW/RTTY/PSK 与键盘文字行,ISR 写、界面读;
-- `drivers/spectrum/spectrum_src.{c,h}`:IQ 采集 + 256 点 FFT + 瀑布历史;
+- `drivers/spectrum/spectrum_src.{c,h}`:IQ 采集 + 256 点 FFT + 瀑布历史 + SNAP 载波估计;
 - `hardware/uhsdr_display.h`:显示屏硬件属性(`mchf_display_t`);
 - `hardware/oscillator/`:从 `drivers/ui/oscillator/` 迁出;
 - `drivers/control/radio_state.h`:拨盘频率 `df` 与数字模式枚举;

@@ -65,12 +65,12 @@ SET 状态整块换成 `UI_C_ADJ` 实底 + 深字。
 | Token | 字体 | 用途 |
 |---|---|---|
 | `UI_FONT_TINY` | Montserrat 12 | 刻度、单位、徽章、小标题 |
-| `UI_FONT_SMALL` | Montserrat 14 | 正文、E4 格子数值、F 键、副行 |
+| `UI_FONT_SMALL` | Montserrat 14 | 正文、F 键、副行 |
 | `UI_FONT_MID` | Montserrat 20 | E4 当前项的数值 |
 | `UI_FONT_LARGE` | Montserrat 28 | 开机画面型号 |
 | `UI_FONT_FREQ` | `ui_font_freq36`:Barlow Bold Italic 36 px 子集 | 主频率 |
 | `UI_FONT_E4CHIP` | `ui_font_e4chip12`:Iosevka Term Medium 12 px,ASCII 0x20-0x7E | E4 右侧未选中格子的数值(字宽 6 px,44 px 放 7 个字符) |
-| `UI_FONT_E4NUM` | `ui_font_e4num14`:Iosevka Term Medium 14 px,只有 0-9 . + - 空格 | E4 右侧格子里的纯数字值(含正负号;字宽 7 px,数字高 11 px) |
+| `UI_FONT_E4NUM` | `ui_font_e4num14`:Iosevka Term Medium 14 px,收 0-9 . + - 空格和大写 A-Z | E4 右侧格子里的短值:纯数字(含正负号)或 3 字以内的短词(字宽 7 px,字高 11 px) |
 
 **字符集限制**:内置 Montserrat(12/14/20/28)只收了 ASCII `0x20-0x7F`、`°`(0xB0)和 `•`(0x2022),外加几个 `LV_SYMBOL_*`。徽章和标签里不要写 `±`、`×`、`—`、`›` 等其它字符:`LV_USE_FONT_PLACEHOLDER` 打开着,缺字会画成一个方框(AM 的 FIL 徽章曾经因为 `±` 出现过)。需要这类符号用 ASCII 写法(`+/-`)或 `LV_SYMBOL_*`。
 
@@ -85,8 +85,12 @@ SET 状态整块换成 `UI_C_ADJ` 实底 + 深字。
     npx -y lv_font_conv@1.5.3 --font IosevkaTerm-Medium.ttf -r 0x20-0x7E --size 12 \
         --bpp 4 --format lvgl --no-compress --no-kerning --lv-font-name ui_font_e4chip12 -o raw.c
 
-数字版:`-r 0x20,0x2B,0x2D,0x2E,0x30-0x39 --size 14 --lv-font-name ui_font_e4num14`,其余参数相同。
-右侧格子里值只含 `0-9 . + -` 且至少一位数字时用数字版(`e4_is_numeric()`),其余(`MIC 5`、`5 WPM`、`ON`、滤波器名)仍用 12 px 版;两者按基线 y=28 对齐,缩写标签顶到 y=1。
+短值版(数字和 3 字短词):`-r 0x20,0x2B,0x2D,0x2E,0x30-0x39,0x41-0x5A --size 14 --lv-font-name ui_font_e4num14`,其余参数相同
+(`0x41-0x5A` 是大写 A-Z,`ON`/`OFF`/`EXT`/`CUS`/`NR`/`MIC`/`DIG` 这些短词要用;只截数字时它们是缺字方框)。
+`Q` 的尾巴伸到基线下面,所以这个字体的 `line_height` 是 15、`base_line` 是 4,基线仍在 y+11 = 28。
+右侧格子里值只含 `0-9 . + -` 且至少一位数字,或者是 3 字以内、字符都在上述字库里的短词,用大字版(`e4_use_big_font()`),
+其余(`MIC 5`、`5 WPM`、`IAMB-B`、`LINE-L`、带小写的滤波器名)用 12 px 版;两者按基线 y=28 对齐,缩写标签顶到 y=1。
+判断只看值的形态、不看是哪一项,所以同一个开关项在 `ON`/`OFF` 之间切时字体不变。
 
 来源 https://github.com/be5invis/Iosevka,约 25 KB 源文件。
 
