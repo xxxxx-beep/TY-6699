@@ -5,7 +5,7 @@
  *
  * 固件里这份数据来自 ui_spectrum_src.c(音频中断收 IQ + 256 点 FFT),
  * 那需要 CMSIS DSP 和板级头文件,宿主机编不了。这里按固件同一套电平刻度
- * (底噪 + 余量以下 = 0,往上每 10 dB = SP_LEVEL_PER_10DB)造一帧"像样的" 20 m 频谱:
+ * (高出底噪的 dB 数过 SpectrumSrc_DbToLevel 软膝曲线)造一帧"像样的" 20 m 频谱:
  *   - 底噪整块贴基线(0);
  *   - USB 通带里一路 SSB 话音(宽、起伏);
  *   - 负频率一侧几路 FT8 那种 50 Hz 窄峰;
@@ -17,7 +17,7 @@
 #include <stdint.h>
 #include <stdlib.h>
 
-#include "ui_spectrum_src.h"
+#include "spectrum_src.h"
 
 #define RATE_HZ 12000   /* 窄滤波器下采集点就是抽取后的 12 kHz */
 
@@ -41,13 +41,8 @@ static int hz_bin(int hz)
 static void put_db(int hz, double db)
 {
     const int k = hz_bin(hz);
-    /* db 是"高出底噪多少",先扣掉显示门槛(与固件同一套刻度) */
-    double rel = db - SP_NOISE_GUARD_DB;
-    double v = (rel > 0.0) ? rel * SP_LEVEL_PER_10DB / 10.0 : 0.0;
-    if (v > 255.0)
-    {
-        v = 255.0;
-    }
+    /* db 是"高出底噪多少",过与固件同一条软膝曲线 */
+    const double v = SpectrumSrc_DbToLevel((float)db);
     if (v > bins[k])
     {
         bins[k] = (uint8_t)v;
@@ -91,13 +86,13 @@ static void fill_once(void)
     seq = 1;
 }
 
-const uint8_t* UiSpectrumSrc_Bins(void)
+const uint8_t* SpectrumSrc_Bins(void)
 {
     fill_once();
     return bins;
 }
 
-uint32_t UiSpectrumSrc_Seq(void)
+uint32_t SpectrumSrc_Seq(void)
 {
     fill_once();
     return seq;
@@ -182,18 +177,18 @@ static void wf_fill_once(void)
     }
 }
 
-const uint8_t* UiSpectrumSrc_WfRow(uint32_t age)
+const uint8_t* SpectrumSrc_WfRow(uint32_t age)
 {
     wf_fill_once();
     return (age < SP_WF_ROWS) ? wf[age] : NULL;
 }
 
-uint32_t UiSpectrumSrc_RateHz(void)
+uint32_t SpectrumSrc_RateHz(void)
 {
     return RATE_HZ;
 }
 
-void UiSpectrumSrc_CaptureIq(const float* i_buf, const float* q_buf, uint32_t n, uint32_t rate_hz)
+void SpectrumSrc_CaptureIq(const float* i_buf, const float* q_buf, uint32_t n, uint32_t rate_hz)
 {
     (void)i_buf;
     (void)q_buf;
@@ -201,7 +196,7 @@ void UiSpectrumSrc_CaptureIq(const float* i_buf, const float* q_buf, uint32_t n,
     (void)rate_hz;
 }
 
-void UiSpectrumSrc_Tick(void)
+void SpectrumSrc_Tick(void)
 {
     fill_once();
 }

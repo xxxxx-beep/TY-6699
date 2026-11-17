@@ -28,6 +28,7 @@
 
 extern ui_model_t preview_model;
 void Preview_SetE4Value(uint8_t index, const char* value);
+void PreviewCb_Run(void (*shot)(const char*), void (*enter_sdr)(void));
 
 static uint16_t fb[H][W];
 static uint16_t fb_inc[H][W];
@@ -213,6 +214,14 @@ static void main_task(void)
     UiScreenMain_Task();
 }
 
+/** CB 原型切回 SDR 时调用:建 SDR 主屏并切过去(和后面主屏场景的起点一致)。 */
+static void preview_enter_sdr(void)
+{
+    model_rx_defaults();
+    UiScreenMain_Create();
+    main_task();
+}
+
 /* ------------------------------------------------------------ 菜单场景 */
 
 typedef struct
@@ -338,6 +347,13 @@ int main(int argc, char** argv)
     UiBoot_Log("Firmware", "version changed", UI_BOOT_ST_INFO);
     UiBoot_Finish(false, "boot delay: errors found", 0);
     shot("02_boot_done");
+
+    /*
+     * ---------------- CB 模式原型(support/ui-preview/cb/)
+     * 放在 SDR 主屏建立之前跑:固件方案里两屏不会同时存在,主屏和 CB 屏一起
+     * 留在池子里会把池子吃满。场景末尾"切回 SDR"时先删 CB 屏再建主屏。
+     */
+    PreviewCb_Run(shot, preview_enter_sdr);
 
     /* ---------------- 主屏 */
     model_rx_defaults();

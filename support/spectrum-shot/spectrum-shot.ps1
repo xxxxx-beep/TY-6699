@@ -42,7 +42,16 @@ $TOP_Y  = 2             # 电平 255 所在行
 $BASE_FULL    = $SP_H - 2      # 没有解码条时的基线
 $BASE_COMPACT = 53             # (UI_Y_DECODE 198) - (SP_Y 142) - 3
 
-$LEVEL_PER_10DB = [math]::Floor(255 * 10 / 36)   # SP_RANGE_DB = 36(门槛以上的满高)
+$KNEE_DB = 8            # SP_KNEE_DB
+$TOP_DB  = 44           # SP_TOP_DB
+
+# 与 SpectrumSrc_DbToLevel 同一条软膝曲线:f(x) = x - K + K²/(x+K),f(TOP) → 255
+function DbToLevel([double]$x) {
+    $top = $TOP_DB - $KNEE_DB + ($KNEE_DB * $KNEE_DB) / ($TOP_DB + $KNEE_DB)
+    if ($x -le 0) { return 0 }
+    $v = ($x - $KNEE_DB + ($KNEE_DB * $KNEE_DB) / ($x + $KNEE_DB)) * 255 / $top
+    return [math]::Min(255, $v)
+}
 $HALO_H = 3             # SP_HALO_H
 
 function C([int]$r, [int]$g, [int]$b) { [System.Drawing.Color]::FromArgb($r, $g, $b) }
@@ -161,8 +170,9 @@ function Draw-Frame($f) {
     } else { $pb1 = 1; $pb2 = 0 }
 
     # 横向 dB 网格
-    for ($lvl = $LEVEL_PER_10DB; $lvl -le 255; $lvl += $LEVEL_PER_10DB) {
-        $y = [int]($base - ($usable * $lvl) / 255)
+    for ($db = 10; $db -le $TOP_DB; $db += 10) {
+        $lvl = DbToLevel $db
+        $y =[int]($base - ($usable * $lvl) / 255)
         $g.FillRectangle([System.Drawing.SolidBrush]::new($C_GRID), 0, $y * $Scale, $w, $Scale)
         if ($has_pb) {
             $g.FillRectangle([System.Drawing.SolidBrush]::new($C_PASS_GRID), $pb1 * $Scale, $y * $Scale, ($pb2 - $pb1 + 1) * $Scale, $Scale)

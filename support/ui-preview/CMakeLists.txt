@@ -27,18 +27,19 @@ add_executable(ui_preview
     preview_main.c
     preview_model.c
     preview_spectrum.c
+    cb/preview_cb.c
     ${VIEW_SRC}
     ${FONT_SRC}
     "${ROOT}/drivers/ui/model/ui_model_e4.c"
     "${ROOT}/drivers/ui/lvgl_port/ui_boot.c")
 target_include_directories(ui_preview PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/stubs"     # 必须在最前:遮住依赖硬件的头文件
+    "${CMAKE_CURRENT_SOURCE_DIR}/cb"
     "${ROOT}/drivers/ui/lvgl_port"
     "${ROOT}/drivers/ui/view"
     "${ROOT}/drivers/ui/view/fonts"
     "${ROOT}/drivers/ui/model"
+    "${ROOT}/drivers/spectrum"
     "${ROOT}/src")
-target_compile_definitions(ui_preview PRIVATE
-    UHSDR_LVGL_P1=1 UHSDR_LVGL_BOOT=1 UHSDR_LVGL_UI=1)
 target_compile_options(ui_preview PRIVATE -O0 -g -Wall -Wextra -Wno-unused-parameter)
 target_link_libraries(ui_preview PRIVATE lvgl_host m)

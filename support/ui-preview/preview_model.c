@@ -9,8 +9,17 @@
 #include <string.h>
 
 #include "ui_model.h"
+#include "cb_view.h"
 
 ui_model_t preview_model;
+
+/** 预览里 screen_main 只在 SDR 布局下运行,CB 快照用不到;给个全零的占位即可链接。 */
+static ui_cb_view_t preview_cb_view;
+
+const ui_cb_view_t* UiModel_CbCurrent(void)
+{
+    return &preview_cb_view;
+}
 
 /** 每一项的示例值,下标与 ui_model_e4.c 的按族重排平表一致。 */
 static const char* preview_e4_values[UI_E4_ITEM_COUNT] =
@@ -19,9 +28,9 @@ static const char* preview_e4_values[UI_E4_ITEM_COUNT] =
     "12", "5", "4", "-2", "+3", "8", "MIC",
     /* DSP 与滤波 7..14 */
     "35", "3", "5", "800", "750", "ON", "NR", "2.4k",
-    /* 调谐 / VFO 15..16 */
-    "+000", "OFF",
-    /* 模式与键控 17..23 */
+    /* 调谐 / VFO 15..17 */
+    "+000", "OFF", "CEPT 40",
+    /* 模式与键控 18..24 */
     "20", "45", "170", "31", "OFF", "IAMB", "FT8",
 };
 
