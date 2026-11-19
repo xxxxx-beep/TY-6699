@@ -83,9 +83,6 @@
 /* 私有宏 -------------------------------------------------------------*/
 /* 私有变量 ---------------------------------------------------------*/
 
-/* 用于在读取序列中存储变量值的全局变量 */
-static uint16_t DataVar = 0;
-
 /* 用户定义的虚拟地址:禁止使用 0xFFFF 值 */
 
 /* 私有函数原型 -----------------------------------------------*/
@@ -93,30 +90,28 @@ static uint16_t DataVar = 0;
 static HAL_StatusTypeDef Flash_Format();
 static uint16_t Flash_FindPage(uint8_t Operation);
 static uint16_t Flash_WriteVariableToPage(uint16_t VirtAddress, uint16_t Data, uint8_t pageType);
-static uint16_t Flash_PageTransfer(uint16_t VirtAddress);
 
 
 /**
- * @brief 擦除指定的闪存扇区
- * @param sector 要擦除的扇区编号
+ * @brief 擦除指定的 EEPROM 仿真页
+ * @param page 页编号(PAGE0 或 PAGE1)
  * @return 成功返回 HAL_OK,否则返回错误码
  */
-HAL_StatusTypeDef Flash_Erase(uint32_t sector)
+static HAL_StatusTypeDef Flash_ErasePage(uint8_t page)
 {
-FLASH_EraseInitTypeDef flashEraseOp;
-uint32_t sectorError = 0;
+    FLASH_EraseInitTypeDef flashEraseOp;
+    uint32_t sectorError = 0;
 
-flashEraseOp.Sector = sector;
-flashEraseOp.NbSectors = 1;
-flashEraseOp.VoltageRange = VOLTAGE_RANGE;
-flashEraseOp.TypeErase = FLASH_TYPEERASE_SECTORS;
+    flashEraseOp.Sector = page == PAGE0 ? PAGE0_ID : PAGE1_ID;
+    flashEraseOp.NbSectors = 1;
+    flashEraseOp.VoltageRange = VOLTAGE_RANGE;
+    flashEraseOp.TypeErase = FLASH_TYPEERASE_SECTORS;
 
 #if defined(STM32H7)
-flashEraseOp.Banks = FLASH_BANK_1;
+    flashEraseOp.Banks = FLASH_BANK_1;
 #endif
 
-return HAL_FLASHEx_Erase(&flashEraseOp, &sectorError);
-
+    return HAL_FLASHEx_Erase(&flashEraseOp, &sectorError);
 }
 /**
  * @brief 获取变量 ID 对应的虚拟地址
@@ -197,64 +192,72 @@ static bool Flash_PageIsErased(uint8_t page)
  * @param page 页编号(PAGE0 或 PAGE1)
  * @return 成功返回 HAL_OK,否则返回错误码
  */
-HAL_StatusTypeDef Flash_Check_And_EraseIfNeeded(uint8_t page)
+static HAL_StatusTypeDef Flash_Check_And_EraseIfNeeded(uint8_t page)
 {
     HAL_StatusTypeDef retval = HAL_OK;
     if (Flash_PageIsErased(page) == false)
     {
-        retval =Flash_Erase(page == PAGE0? PAGE0_ID : PAGE1_ID);
+        retval = Flash_ErasePage(page);
     }
     return retval;
 }
 
 
 /**
- * @brief 将整页数据从源页传输到目标页
- * @param fromPage 源页编号
- * @param toPage 目标页编号
- * @param skip 是否跳过指定地址的变量
- * @param skipAddress 要跳过的虚拟地址(skip 为 true 时有效)
+ * @brief 将有效页中各变量的最新值迁移到另一页
  * @return 成功返回 HAL_OK,否则返回闪存错误码
  */
-static uint16_t Flash_TransferFullPage(uint8_t fromPage, uint8_t toPage, bool skip, uint16_t skipAddress)
+static uint16_t Flash_PageTransfer(void)
 {
-    uint32_t toPageBaseAddress = toPage==PAGE0?PAGE0_BASE_ADDRESS:PAGE1_BASE_ADDRESS;
-    // uint32_t fromPageBaseAddress = fromPage==PAGE0?PAGE0_BASE_ADDRESS:PAGE1_BASE_ADDRESS;
-
-    uint16_t retval = HAL_OK;
-
-    /* 将数据从 Page0 传输到 Page1 */
-    for (uint16_t VarIdx = 0; retval == HAL_OK && VarIdx < NB_OF_VAR; VarIdx++)
+    uint16_t fromPage = Flash_FindPage(READ_FROM_VALID_PAGE);
+    if (fromPage == NO_VALID_PAGE)
     {
-        uint16_t virtAddress = Flash_GetVirtAddrForId(VarIdx);
+        return NO_VALID_PAGE;
+    }
 
-        if ((*(__IO uint16_t*)(toPageBaseAddress + 6)) != virtAddress && (!skip || virtAddress != skipAddress))
+    uint8_t toPage = fromPage == PAGE0 ? PAGE1 : PAGE0;
+    uint32_t toPageBaseAddress = toPage == PAGE0 ? PAGE0_BASE_ADDRESS : PAGE1_BASE_ADDRESS;
+
+    /* 源页仍有效，可以清除上次中断时留下的接收页并重新复制。 */
+    uint16_t status = Flash_Check_And_EraseIfNeeded(toPage);
+    if (status != HAL_OK)
+    {
+        return status;
+    }
+
+    status = Flash_Program(toPageBaseAddress, RECEIVE_DATA, 0xFFFF);
+    if (status != HAL_OK)
+    {
+        return status;
+    }
+
+    for (uint16_t id = 0; id < NB_OF_VAR; id++)
+    {
+        uint16_t data;
+        status = Flash_ReadVariable(id, &data);
+        if (status == 1) /* 未找到该变量 */
         {
-            /* 读取变量的最新更新值 */
-            uint16_t ReadStatus = Flash_ReadVariable(virtAddress, &DataVar);
-            /* 如果找到了对应该虚拟地址的变量 */
-            if (ReadStatus != 0x1)
-            {
-                /* 将变量传输到 Page1 */
-                retval = Flash_WriteVariableToPage(virtAddress, DataVar, RECEIVE_WRITE_PAGE);
-                /* 如果编程操作失败,返回闪存错误码 */
-                if (retval != HAL_OK)
-                {
-                    break;
-                }
-            }
+            continue;
+        }
+        if (status != HAL_OK)
+        {
+            return status;
+        }
+
+        status = Flash_WriteVariableToPage(Flash_GetVirtAddrForId(id), data, RECEIVE_WRITE_PAGE);
+        if (status != HAL_OK)
+        {
+            return status;
         }
     }
-    /* 将 toPage 标记为有效页 */
-    retval = Flash_Program(toPageBaseAddress, VALID_PAGE, 0xFFFF);
-    /* 如果编程操作失败,返回闪存错误码 */
-    if (retval == HAL_OK)
+
+    /* 先擦除源页，再提交接收页，避免同时出现两个有效页。 */
+    status = Flash_ErasePage(fromPage);
+    if (status != HAL_OK)
     {
-        /* 擦除 Page0 */
-        retval = Flash_Erase(fromPage);
-        /* 如果擦除操作失败,返回闪存错误码 */
+        return status;
     }
-    return retval;
+    return Flash_Program(toPageBaseAddress, VALID_PAGE, 0xFFFF);
 }
 
 
@@ -327,13 +330,12 @@ uint16_t Flash_InitA(void)
     case RECEIVE_DATA:
         if (PageStatus1 == VALID_PAGE) /* Page0 处于接收状态,Page1 有效 */
         {
-            retval = Flash_TransferFullPage(PAGE1_ID, PAGE0_ID, false, 0);
-            /* 将数据从 Page1 传输到 Page0 */
+            return Flash_PageTransfer();
         }
         else if (PageStatus1 == ERASED) /* Page0 处于接收状态,Page1 已擦除 */
         {
             /* 擦除 Page1 */
-            retval = Flash_Check_And_EraseIfNeeded(PAGE0);
+            retval = Flash_Check_And_EraseIfNeeded(PAGE1);
             /* 如果擦除操作失败,返回闪存错误码 */
             if (retval == HAL_OK)
             {
@@ -358,7 +360,7 @@ uint16_t Flash_InitA(void)
         }
         else if (PageStatus1 == RECEIVE_DATA)/* Page0 有效,Page1 处于接收状态 */
         {
-            retval = Flash_TransferFullPage(PAGE0_ID, PAGE1_ID, false, 0);
+            return Flash_PageTransfer();
         }
         else
         {
@@ -377,7 +379,7 @@ uint16_t Flash_InitA(void)
 
     if (retval == 0x80)
     {
-        /* 如果确实出现故障,我们尝试通过擦除整个闪存来恢复 */
+        /* 页状态无法恢复时，重新格式化 EEPROM 仿真区。 */
         retval = Flash_Format();
     }
     return retval;
@@ -401,8 +403,8 @@ uint16_t Flash_Init(void)
 }
 
 /**
-  * @brief  返回与所传入虚拟地址对应的最后一次存储的变量数据(如果找到)
-  * @param  addr: 变量虚拟地址(内部转换为 VirtAddress)
+  * @brief  返回与所传入变量 ID 对应的最后一次存储的变量数据(如果找到)
+  * @param  addr: 变量 ID(内部转换为 VirtAddress)
   * @param  value: 存放读取到的变量值的指针
   * @retval 成功或错误状态:
   *           - 0: 找到了变量
@@ -461,7 +463,7 @@ uint16_t Flash_ReadVariable(uint16_t addr, uint16_t* value)
 
 /**
   * @brief  在必要时向 EEPROM 中写入/更新变量数据。
-  * @param  addr: 变量虚拟地址(内部转换为 VirtAddress)
+  * @param  addr: 变量 ID(内部转换为 VirtAddress)
   * @param  value: 要写入的 16 位数据
   * @retval 成功或错误状态:
   *           - HAL_OK: 成功时
@@ -489,7 +491,7 @@ uint16_t Flash_UpdateVariable(uint16_t addr, uint16_t value)
 
 /**
   * @brief  向 EEPROM 中写入/更新变量数据。
-  * @param  addr: 变量虚拟地址(内部转换为 VirtAddress)
+  * @param  addr: 变量 ID(内部转换为 VirtAddress)
   * @param  value: 要写入的 16 位数据
   * @retval 成功或错误状态:
   *           - HAL_OK: 成功时
@@ -511,7 +513,7 @@ uint16_t Flash_WriteVariable(uint16_t addr, uint16_t value)
     if (retval == PAGE_FULL)
     {
         /* 执行页传输并重试写入 */
-        retval = Flash_PageTransfer(VirtAddress);
+        retval = Flash_PageTransfer();
         if (retval == HAL_OK)
         {
             retval = Flash_WriteVariableToPage(VirtAddress, value,WRITE_TO_VALID_PAGE);
@@ -535,7 +537,7 @@ static HAL_StatusTypeDef Flash_Format(void)
     HAL_StatusTypeDef FlashStatus;
 
     /* 擦除 Page0 */
-    FlashStatus = Flash_Erase(PAGE0_ID);
+    FlashStatus = Flash_ErasePage(PAGE0);
 
     /* 如果擦除操作失败,返回闪存错误码 */
     if (FlashStatus != HAL_OK)
@@ -553,7 +555,7 @@ static HAL_StatusTypeDef Flash_Format(void)
     }
 
     /* 擦除 Page1 */
-    FlashStatus = Flash_Erase(PAGE1_ID);
+    FlashStatus = Flash_ErasePage(PAGE1);
 
     /* 返回 Page1 擦除操作的状态 */
     return FlashStatus;
@@ -672,58 +674,6 @@ static uint16_t Flash_WriteVariableToPage(uint16_t VirtAddress, uint16_t Data, u
         }
     }
 
-    return retval;
-}
-
-/**
-  * @brief  将最后更新的变量数据从已满的页传输到
-  *   一个空页。
-  * @param  VirtAddress: 当前正在写入的变量的 16 位虚拟地址
-  *         (传输时跳过该变量,因为它即将被写入新页)
-  * @retval 成功或错误状态:
-  *           - HAL_OK: 成功时
-  *           - PAGE_FULL: 有效页已满时
-  *           - NO_VALID_PAGE: 未找到有效页时
-  *           - 闪存错误码: 写闪存出错时
-  */
-static uint16_t Flash_PageTransfer(uint16_t VirtAddress)
-{
-    uint32_t NewPageAddress;
-    uint16_t ValidPage;
-    uint16_t NewPage;
-    uint16_t retval = HAL_OK;
-
-    /* 获取用于读操作的活动页 */
-    ValidPage = Flash_FindPage(READ_FROM_VALID_PAGE);
-
-    if (ValidPage == PAGE1)       /* Page1 有效 */
-    {
-        /* 变量将被移入的新页地址 */
-        NewPageAddress = PAGE0_BASE_ADDRESS;
-        NewPage = PAGE0;
-    }
-    else if (ValidPage == PAGE0)  /* Page0 有效 */
-    {
-        /* 变量将被移入的新页地址 */
-        NewPageAddress = PAGE1_BASE_ADDRESS;
-        NewPage = PAGE1;
-    }
-    else
-    {
-        retval = NO_VALID_PAGE;       /* 没有有效页 */
-    }
-
-    if (retval == HAL_OK )
-    {
-        /* 将新页的状态设置为 RECEIVE_DATA 状态 */
-        retval = Flash_Program(NewPageAddress, RECEIVE_DATA, 0xFFFF);
-        /* 如果编程操作失败,返回闪存错误码 */
-        if (retval == HAL_OK)
-        {
-            retval = Flash_TransferFullPage(ValidPage,NewPage,true,VirtAddress);
-        }
-    }
-    /* 返回最后一次操作的闪存状态 */
     return retval;
 }
 

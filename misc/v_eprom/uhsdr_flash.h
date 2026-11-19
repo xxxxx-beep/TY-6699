@@ -55,21 +55,21 @@
 uint16_t Flash_Init();
 /**
  * @brief 从闪存中读取变量
- * @param addr 变量的虚拟地址
+ * @param addr 变量 ID
  * @param value 指向用于存放读取值的指针
  * @return 成功返回 HAL_OK,否则返回错误码
  */
 uint16_t Flash_ReadVariable(uint16_t addr, uint16_t* value);
 /**
  * @brief 向闪存中写入变量
- * @param addr 变量的虚拟地址
+ * @param addr 变量 ID
  * @param value 要写入的 16 位值
  * @return 成功返回 HAL_OK,否则返回错误码
  */
 uint16_t Flash_WriteVariable(uint16_t addr, uint16_t value);
 /**
  * @brief 仅在新值与已存储值不同时才更新变量
- * @param addr 变量的虚拟地址
+ * @param addr 变量 ID
  * @param value 要写入的 16 位值
  * @return 成功返回 HAL_OK,否则返回错误码
  */
