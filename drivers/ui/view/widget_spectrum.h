@@ -3,8 +3,8 @@
  * @file widget_spectrum.h
  * @brief 主屏频谱区:一条 256 点 FFT 的实时频谱。
  *
- * 数据来自模型层的 ui_spectrum_src(音频中断收 IQ、主循环做 FFT),这里只负责
- * 把 256 个电平画成填充轮廓,叠上滤波器通带、kHz/10 dB 网格和调谐线。瀑布图是下一步。
+ * 数据来自 spectrum_src(音频中断收 IQ、主循环做 FFT)。绘制频谱和可选的 2D 瀑布,
+ * 并叠上滤波器通带、kHz/10 dB 网格和调谐线。
  */
 
 #ifndef __WIDGET_SPECTRUM_H

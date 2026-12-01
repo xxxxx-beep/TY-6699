@@ -42,6 +42,7 @@
 #include "drivers/ui/ui_driver.h"
 #include "drivers/ui/ui_frontend.h"
 #include "drivers/ui/lvgl_port/lv_port.h"
+#include "drivers/ui/model/ui_model.h"
 #include "stack_watermark.h"
 #include "drivers/spectrum/spectrum_src.h"
 //#include "drivers/ui/menu/ui_menu.h"
@@ -302,6 +303,13 @@ void TransceiverStateInit(void)
     ts.s_meter = 1;                         // S 表配置,0 = 传统方式,1 = 基于 dBm,2 = 基于 dBm/Hz
     //配置已加载:ts.display_dbm = 0;                     // dBm 显示样式,0=关闭,1= dBm,2= dBm/Hz
     ts.ui_theme = 0;                        // 暗色;随后由配置覆盖(EEPROM_UI_THEME)。ts 在 CCM 不清零,必须先给值
+    ts.spectrum_style = UI_SP_STYLE_DEFAULT;
+    ts.spectrum_palette = UI_SP_PALETTE_DEFAULT;
+    ts.waterfall_palette = UI_WF_PALETTE_FOLLOW;
+    ts.spectrum_heatmap = 0;
+    ts.waterfall_heatmap = 0;
+    ts.heatmap_cold = UI_HEATMAP_COLD_DEFAULT;
+    ts.heatmap_hot = UI_HEATMAP_HOT_DEFAULT;
     //    ts.dBm_count = 0;                     // 计时器启动
     //配置已加载:ts.tx_filter = 0;                       // 用户选择的发射滤波器
     //配置已加载: ts.iq_auto_correction = 1;              // 禁用/启用 IQ 自动校正

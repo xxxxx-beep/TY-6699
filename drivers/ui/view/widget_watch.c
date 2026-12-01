@@ -23,7 +23,7 @@
  * 数据用 ui_spectrum_src 的瀑布历史(每帧一行,256 个频点),和主屏瀑布同一份;
  * 列 → 频点按当前显示宽度现场换算,所以 E4 调宽度时整座"山"一起缩放。
  *
- * 配色:只用 VFO 青一个色相,近亮远暗(docs/ui-visual-spec.md 的频谱规矩)。
+ * 地形随 Waterfall Palette 切换,近亮远暗。最前沿用频谱配色。
  */
 
 #include "widget_watch.h"
@@ -113,6 +113,12 @@ typedef struct
     uint32_t rate_hz;
     uint16_t span_pm;
     bool     zoom_adj;
+    uint8_t  palette;
+    uint8_t  wf_palette;
+    bool     sp_heatmap;
+    bool     wf_heatmap;
+    uint8_t  heatmap_cold;
+    uint8_t  heatmap_hot;
 } WtView;
 
 static lv_obj_t* wt_obj;
@@ -155,6 +161,8 @@ static int32_t   wt_hf_pm  = -1;
 
 /* 亮度 0..255 → RGB565(未交换字节);[0] 通带外,[1] 通带内(整体提亮一档) */
 static uint16_t  wt_lut[2][256];
+static uint8_t   wt_lut_palette = UINT8_MAX;
+static uint8_t   wt_lut_wf_palette;
 
 /* 最前沿描边:[通带][0] 亮线,[1..GLOW] 线下光晕(渐暗到地形颜色) */
 static uint16_t  wt_edge[2][WT_EDGE_GLOW + 1];
@@ -225,37 +233,66 @@ static void wt_build_geo(void)
         }
     }
 
-    /* 色阶:只用 VFO 青一个色相,亮度表达高低(同主屏频谱的规矩) */
-    static const uint32_t stop_rgb[2][5] = {
-        { 0x060A0F, 0x0A2F3E, 0x11657C, 0x10B6D6, 0x7BE3FF },
-        { 0x081822, 0x0D4152, 0x1A8FAA, 0x7BE3FF, 0xF0FCFF },
-    };
-    static const int32_t stop_at[5] = { 0, 80, 150, 215, 255 };
+    wt_geo_ok = true;
+}
 
-    for (int32_t pb = 0; pb < 2; pb++)
+static void wt_build_colors(uint8_t palette, uint8_t wf_palette)
+{
+    if (wt_lut_palette == palette && wt_lut_wf_palette == wf_palette)
     {
+        return;
+    }
+
+    const ui_spectrum_colors_t* colors = UiTheme_SpectrumColors(palette, UI_THEME_DARK);
+    const bool use_theme = palette == UI_SP_PALETTE_THEME;
+    const uint32_t edge_rgb[2] = {
+        use_theme ? WT_C_EDGE : lerp_rgb(colors->waterfall[4], colors->waterfall[5], 1, 2),
+        use_theme ? WT_C_EDGE_PB : colors->waterfall[5],
+    };
+
+    if (wf_palette == UI_WF_PALETTE_FOLLOW)
+    {
+        /* 跟随时沿用守听界面的地形色阶。 */
+        static const int32_t stop_at[5] = { 0, 80, 150, 215, 255 };
+        const uint32_t pass_bg = use_theme ? 0x081822 : colors->pass;
+        const uint32_t stop_rgb[2][5] = {
+            { WT_C_BG, colors->fill[0], colors->halo[0], colors->trace[0], colors->waterfall[4] },
+            { pass_bg, colors->fill[1], colors->halo[1], colors->trace[1], colors->waterfall[5] },
+        };
+        for (int32_t pb = 0; pb < 2; pb++)
+        {
+            for (int32_t i = 0; i < 256; i++)
+            {
+                int32_t s = 0;
+                while (s < 3 && i > stop_at[s + 1])
+                {
+                    s++;
+                }
+                wt_lut[pb][i] = rgb565(lerp_rgb(stop_rgb[pb][s], stop_rgb[pb][s + 1], i - stop_at[s],
+                                                stop_at[s + 1] - stop_at[s]));
+            }
+        }
+    }
+    else
+    {
+        const uint32_t* wf_colors = UiTheme_WaterfallColors(wf_palette, palette, UI_THEME_DARK);
+        UiTheme_BuildWaterfallLut(wt_lut[0], wf_colors);
         for (int32_t i = 0; i < 256; i++)
         {
-            int32_t s = 0;
-            while (s < 3 && i > stop_at[s + 1])
-            {
-                s++;
-            }
-            wt_lut[pb][i] = rgb565(lerp_rgb(stop_rgb[pb][s], stop_rgb[pb][s + 1], i - stop_at[s],
-                                            stop_at[s + 1] - stop_at[s]));
+            wt_lut[1][i] = wt_lut[0][i + (255 - i) * 24 / 255];  /* 通带内提亮 */
         }
     }
-    /* 描边光晕:从亮线色渐变到地形中等亮度(色阶 150 处) */
+    /* 当前频谱的描边和光晕。 */
     for (int32_t pb = 0; pb < 2; pb++)
     {
-        const uint32_t hi = pb ? WT_C_EDGE_PB : WT_C_EDGE;
-        const uint32_t lo = pb ? 0x1A8FAA : 0x11657C;
         for (int32_t g = 0; g <= WT_EDGE_GLOW; g++)
         {
-            wt_edge[pb][g] = rgb565(lerp_rgb(hi, lo, (g == 0) ? 0 : g + 1, WT_EDGE_GLOW + 2));
+            wt_edge[pb][g] = rgb565(lerp_rgb(edge_rgb[pb], colors->halo[pb], (g == 0) ? 0 : g + 1,
+                                             WT_EDGE_GLOW + 2));
         }
     }
-    wt_geo_ok = true;
+    wt_lut_palette = palette;
+    wt_lut_wf_palette = wf_palette;
 }
 
 static void wt_build_map(void)
@@ -315,6 +352,11 @@ static void wt_fill(lv_layer_t* layer, int32_t x1, int32_t y1, int32_t x2, int32
     lv_draw_rect(layer, &d, &a);
 }
 
+static inline int32_t wt_sample_row(const uint8_t* row, uint32_t bin, uint32_t frac)
+{
+    return (row == NULL) ? 0 : (int32_t)((row[bin] * (256u - frac) + row[(bin + 1u) % SP_BINS] * frac) >> 8);
+}
+
 /**
  * 每帧一次:把历史行换算成"高度场" wt_hf[行][列](0..255,已扣掉平地门槛),
  * 横向做一次 [1 2 1] 平滑,山坡才圆润;纵向(时间)在采样时线性插值。
@@ -340,7 +382,7 @@ static void wt_build_field(void)
             {
                 const uint32_t k = (uint32_t)wt_off[j];
                 const uint32_t f = wt_frac[j];
-                const int32_t  v = (int32_t)((row[k] * (256u - f) + row[(k + 1u) % SP_BINS] * f) >> 8);
+                const int32_t  v = wt_sample_row(row, k, f);
                 raw[j] = (uint8_t)((v > WT_FLOOR) ? ((v - WT_FLOOR) * 255) / (255 - WT_FLOOR) : 0);
             }
         }
@@ -383,6 +425,34 @@ static inline int32_t wt_height(int32_t r0, int32_t af, int32_t jq8)
     return a0 + (((a1 - a0) * af) >> 8);
 }
 
+/** 热图取原始瀑布电平，地形的平滑和门槛只影响形状。 */
+static uint8_t wt_heat_level(const uint8_t* const rows[WT_ROWS], int32_t r0, int32_t af, int32_t jq8)
+{
+    const int32_t j = jq8 >> 8;
+    if (j < wt_j_lo || j >= wt_j_hi)
+    {
+        return 0;
+    }
+    const uint32_t start = (uint32_t)wt_off[j] * 256u + wt_frac[j];
+    const uint32_t end = (uint32_t)wt_off[j + 1] * 256u + wt_frac[j + 1];
+    const uint32_t span = (end + SP_BINS * 256u - start) % (SP_BINS * 256u);
+    const uint32_t pos = start + (span * (uint32_t)(jq8 & 0xFF) >> 8);
+    const uint32_t bin = (pos >> 8) % SP_BINS;
+    const uint32_t frac = pos & 0xFFu;
+    const int32_t v0 = wt_sample_row(rows[r0], bin, frac);
+    const int32_t v1 = wt_sample_row(rows[LV_MIN(r0 + 1, WT_ROWS - 1)], bin, frac);
+    return (uint8_t)(v0 + (((v1 - v0) * af) >> 8));
+}
+
+/** 保留强弱色相，只减小亮度。scale 为 0..256。 */
+static uint16_t wt_dim_heat_color(uint16_t color, uint32_t scale)
+{
+    const uint32_t r = ((color >> 11) * scale + 128) >> 8;
+    const uint32_t g = (((color >> 5) & 0x3F) * scale + 128) >> 8;
+    const uint32_t b = ((color & 0x1F) * scale + 128) >> 8;
+    return (uint16_t)((r << 11) | (g << 5) | b);
+}
+
 /**
  * 地形本体("voxel space" 式的逐列光线步进):
  * 每一列从近往远走 WT_STEPS 步,每步在深度上连续前进(不是一行一行跳),
@@ -390,7 +460,8 @@ static inline int32_t wt_height(int32_t r0, int32_t af, int32_t jq8)
  * 地面是一整张连续曲面,前后山峰平滑过渡,不是几条叠起来的线。
  * 像素直接写缓冲(前提见文件头)。
  */
-static void wt_draw_mountains(lv_layer_t* layer, int32_t x0, int32_t y0, int32_t pb_c1, int32_t pb_c2)
+static void wt_draw_mountains(lv_layer_t* layer, int32_t x0, int32_t y0, int32_t pb_c1, int32_t pb_c2,
+                              const uint16_t* terrain_heatmap, const uint16_t* edge_heatmap)
 {
     lv_draw_buf_t* db = layer->draw_buf;
     const lv_color_format_t cf = (lv_color_format_t)layer->color_format;
@@ -419,6 +490,15 @@ static void wt_draw_mountains(lv_layer_t* layer, int32_t x0, int32_t y0, int32_t
     }
 
     wt_build_field();
+
+    const uint8_t* rows[WT_ROWS];
+    if (terrain_heatmap != NULL || edge_heatmap != NULL)
+    {
+        for (uint32_t age = 0; age < WT_ROWS; age++)
+        {
+            rows[age] = SpectrumSrc_WfRow(age);
+        }
+    }
 
     const uint32_t stride = db->header.stride;
 
@@ -449,30 +529,36 @@ static void wt_draw_mountains(lv_layer_t* layer, int32_t x0, int32_t y0, int32_t
                 continue;                   /* 被近处的山挡住 */
             }
 
-            /*
-             * 明暗:高度 + 朝向。
-             *   纵向坡:往远处是上坡(后一行比前一行高)→ 正对观察者,亮;
-             *   横向坡:左边低右边高 → 迎着左上方的光,亮。
-             */
-            const int32_t dz  = wt_height(r0, 255, jq8) - wt_height(r0, 0, jq8);
-            const int32_t dx  = h - wt_height(r0, af, jq8 - 128);   /* 左边 1 列(半个样点) */
-            int32_t lit = WT_SHADE_BASE + (h * WT_SHADE_H) / 256 + (dz * WT_SHADE_S) / 256 +
-                          (dx * WT_SHADE_X) / 16;
-            lit = (lit * wt_s_depth[i]) >> 8;
-            lit = LV_CLAMP(0, lit, 255);
-
-            /* 本步露出来的一段:top .. horizon-1,亮度从本步渐变到 horizon 那一点 */
-            const int32_t lit_lo = (hz_lit >= 0) ? hz_lit : (lit * WT_SKIRT_DIM) >> 8;
-            const int32_t span   = horizon - top;
-            const int32_t step   = ((lit_lo - lit) * 256) / span;
             const uint16_t* lut  = wt_lut[(sc >= pb_c1 && sc <= pb_c2) ? 1 : 0];
+            int32_t lit = 0;
+            int32_t step = 0;
+            uint16_t heat_color = 0;
+            if (terrain_heatmap != NULL)
+            {
+                const uint32_t shade = 64 + (uint32_t)wt_s_depth[i] * 3 / 4;
+                heat_color = wt_dim_heat_color(terrain_heatmap[wt_heat_level(rows, r0, af, jq8)], shade);
+            }
+            else
+            {
+                /* 高度、朝向和距离共同决定光照。 */
+                const int32_t dz = wt_height(r0, 255, jq8) - wt_height(r0, 0, jq8);
+                const int32_t dx = h - wt_height(r0, af, jq8 - 128);
+                lit = WT_SHADE_BASE + (h * WT_SHADE_H) / 256 + (dz * WT_SHADE_S) / 256 +
+                      (dx * WT_SHADE_X) / 16;
+                lit = (lit * wt_s_depth[i]) >> 8;
+                lit = LV_CLAMP(0, lit, 255);
+
+                /* 本步露出的 top..horizon-1 像素渐变到相邻表面的亮度。 */
+                const int32_t lit_lo = (hz_lit >= 0) ? hz_lit : (lit * WT_SKIRT_DIM) >> 8;
+                step = ((lit_lo - lit) * 256) / (horizon - top);
+            }
 
             const int32_t ya = LV_MAX(top, cy1);
             const int32_t yz = LV_MIN(horizon - 1, cy2);
             for (int32_t y = ya; y <= yz; y++)
             {
                 const int32_t b = lit + (((y - top) * step) >> 8);
-                const uint16_t pcol = lut[LV_CLAMP(0, b, 255)];
+                const uint16_t pcol = (terrain_heatmap != NULL) ? heat_color : lut[LV_CLAMP(0, b, 255)];
                 uint16_t* px = (uint16_t*)(col + (uint32_t)(y0 + y - layer->buf_area.y1) * stride);
                 *px = swap ? (uint16_t)((pcol >> 8) | (pcol << 8)) : pcol;
             }
@@ -488,7 +574,8 @@ static void wt_draw_mountains(lv_layer_t* layer, int32_t x0, int32_t y0, int32_t
          * 最前沿永远不会被挡住,所以只看这一列和左邻列,与条带怎么切无关。
          */
         /* 最前一行的 u 就是 x 本身(0..W-1),始终在高度场的中间一半里 */
-        const int32_t top0 = wt_s_yb[0] - (wt_height(0, 0, wt_u_to_j(x * 256)) * wt_s_amp[0]) / 255;
+        const int32_t edge_j = wt_u_to_j(x * 256);
+        const int32_t top0 = wt_s_yb[0] - (wt_height(0, 0, edge_j) * wt_s_amp[0]) / 255;
         const int32_t topl = (x > 0)
             ? wt_s_yb[0] - (wt_height(0, 0, wt_u_to_j((x - 1) * 256)) * wt_s_amp[0]) / 255
             : top0;
@@ -511,17 +598,14 @@ static void wt_draw_mountains(lv_layer_t* layer, int32_t x0, int32_t y0, int32_t
         const int32_t gy2 = LV_MIN(e2 + WT_EDGE_GLOW, WT_BASE);
         const int32_t ya = LV_MAX(e1, cy1);
         const int32_t yz = LV_MIN(gy2, cy2);
+        const uint16_t edge_color = (edge_heatmap != NULL && ya <= yz)
+            ? edge_heatmap[wt_heat_level(rows, 0, 0, edge_j)] : 0;
         for (int32_t y = ya; y <= yz; y++)
         {
-            uint16_t pcol;
-            if (y <= e2)
-            {
-                pcol = wt_edge[pb][0];
-            }
-            else
-            {
-                pcol = wt_edge[pb][y - e2];     /* 1..WT_EDGE_GLOW,越往下越暗 */
-            }
+            const int32_t glow = LV_MAX(0, y - e2);
+            const uint16_t pcol = (edge_heatmap != NULL)
+                ? wt_dim_heat_color(edge_color, (uint32_t)(256 - glow * 30))
+                : wt_edge[pb][glow];
             uint16_t* px = (uint16_t*)(col + (uint32_t)(y0 + y - layer->buf_area.y1) * stride);
             *px = swap ? (uint16_t)((pcol >> 8) | (pcol << 8)) : pcol;
         }
@@ -598,6 +682,7 @@ static void wt_draw(lv_event_t* e)
     wt_pm = (v->span_pm != 0u) ? v->span_pm : WT_SPAN_DEF_PM;
 
     wt_build_geo();
+    wt_build_colors(v->palette, v->wf_palette);
     wt_build_map();
 
     /* 通带(最前一行的列号;后面的行按同一组"频谱列"判断,通带像一条车道伸向远处) */
@@ -609,7 +694,10 @@ static void wt_draw(lv_event_t* e)
         pb_c2 = wt_hz_to_col(v->pass_hi_hz, rate);
     }
 
-    wt_draw_mountains(layer, x0, y0, pb_c1, pb_c2);
+    const uint16_t* heatmap = (v->sp_heatmap || v->wf_heatmap)
+        ? UiTheme_HeatmapLut(UI_THEME_DARK, v->heatmap_cold, v->heatmap_hot) : NULL;
+    wt_draw_mountains(layer, x0, y0, pb_c1, pb_c2, v->wf_heatmap ? heatmap : NULL,
+                      v->sp_heatmap ? heatmap : NULL);
     wt_draw_scale(layer, x0, y0, rate);
 
     /* 调谐点:最前一行基线下面一个向上的小三角 */
@@ -758,6 +846,12 @@ void UiWatch_Update(const ui_model_t* model)
     nv.rate_hz    = SpectrumSrc_RateHz();
     nv.span_pm    = model->sp_span_pm;
     nv.zoom_adj   = model->sp_zoom_adjusting;
+    nv.palette    = model->sp_palette < UI_SP_PALETTE_COUNT ? model->sp_palette : UI_SP_PALETTE_THEME;
+    nv.wf_palette = model->wf_palette < UI_WF_PALETTE_COUNT ? model->wf_palette : UI_WF_PALETTE_FOLLOW;
+    nv.sp_heatmap = model->sp_heatmap;
+    nv.wf_heatmap = model->wf_heatmap;
+    nv.heatmap_cold = model->heatmap_cold;
+    nv.heatmap_hot = model->heatmap_hot;
 
     const uint32_t seq = SpectrumSrc_Seq();
     if (seq != wt_drawn_seq || memcmp(&nv, &wt_view, sizeof(nv)) != 0)

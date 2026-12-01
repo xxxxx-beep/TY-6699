@@ -612,6 +612,13 @@ typedef struct TransceiverState
 //    uint32_t	dBm_count;				// timer for calculating RX dBm
     uint8_t 	display_dbm;			// display dbm or dbm/Hz or OFF
     uint8_t 	ui_theme;				// 界面主题 0 = 暗色,1 = 浅色(UI_THEME_*,ui_theme.h);存于 EEPROM_UI_THEME
+    uint8_t     spectrum_style;         // 主屏频谱画法(UI_SP_STYLE_*)
+    uint8_t     spectrum_palette;       // 频谱配色(UI_SP_PALETTE_*)
+    uint8_t     waterfall_palette;      // 瀑布配色(UI_WF_PALETTE_*)
+    uint8_t     spectrum_heatmap;       // 频谱按电平着色
+    uint8_t     waterfall_heatmap;      // 瀑布按电平着色
+    uint8_t     heatmap_cold;            // 热图低电平颜色(UI_SP_PALETTE_*)
+    uint8_t     heatmap_hot;             // 热图高电平颜色(UI_SP_PALETTE_*)
     uint8_t	s_meter;				// defines S-Meter style/configuration
 	uint8_t	meter_colour_up;
 	uint8_t	meter_colour_down;

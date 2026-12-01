@@ -16,6 +16,7 @@
 #include "config_storage.h"
 
 #include "ui_driver.h"
+#include "ui_model.h"
 #include "cb_state.h"
 #include "cb_control.h"
 
@@ -282,7 +283,7 @@ const ConfigEntryDescriptor ConfigEntryInfo[] =
 
 // ---- 两种模式分开的配置分区 -------------------------------------------------------------
 // ConfigEntryInfo 是 SDR 分区(地址 1..431,保持原样)。下面两张表是新增的:
-//   AppConfigEntryInfo —— 两种模式共用:"当前处于 SDR 还是 CB"、界面主题;
+//   AppConfigEntryInfo —— 应用模式与显示偏好;
 //   CbConfigEntryInfo  —— CB 分区,数据在独立结构 `cb`(drivers/control/cb_state.h)。
 // 三者地址互不重叠,可以分别载入默认值。
 
@@ -290,6 +291,16 @@ static const ConfigEntryDescriptor AppConfigEntryInfo[] =
 {
     { ConfigEntry_UInt8, EEPROM_APP_MODE, &g_app_mode, APP_MODE_SDR, 0, APP_MODE_COUNT - 1 },
     { ConfigEntry_UInt8, EEPROM_UI_THEME, &ts.ui_theme, 0, 0, 1 },     // 0 = 暗色,1 = 浅色(UI_THEME_*)
+    { ConfigEntry_UInt8, EEPROM_SPECTRUM_STYLE, &ts.spectrum_style, UI_SP_STYLE_DEFAULT,
+      UI_SP_STYLE_FILL, UI_SP_STYLE_COUNT - 1 },
+    { ConfigEntry_UInt8, EEPROM_SPECTRUM_PALETTE, &ts.spectrum_palette, UI_SP_PALETTE_DEFAULT,
+      UI_SP_PALETTE_THEME, UI_SP_PALETTE_COUNT - 1 },
+    { ConfigEntry_UInt8, EEPROM_WATERFALL_PALETTE, &ts.waterfall_palette, UI_WF_PALETTE_FOLLOW,
+      UI_WF_PALETTE_FOLLOW, UI_WF_PALETTE_COUNT - 1 },
+    { ConfigEntry_UInt8, EEPROM_SPECTRUM_HEATMAP, &ts.spectrum_heatmap, 0, 0, 1 },
+    { ConfigEntry_UInt8, EEPROM_WATERFALL_HEATMAP, &ts.waterfall_heatmap, 0, 0, 1 },
+    { ConfigEntry_UInt8, EEPROM_HEATMAP_COLD, &ts.heatmap_cold, UI_HEATMAP_COLD_DEFAULT, 0, UI_SP_PALETTE_COUNT - 1 },
+    { ConfigEntry_UInt8, EEPROM_HEATMAP_HOT, &ts.heatmap_hot, UI_HEATMAP_HOT_DEFAULT, 0, UI_SP_PALETTE_COUNT - 1 },
     { ConfigEntry_Stop }
 };
 
@@ -317,7 +328,7 @@ static const ConfigEntryDescriptor CbConfigEntryInfo[] =
 // 收藏位图要和 EEPROM_CB_FAV0.. 的连续 5 个地址对得上,改了信道数上限必须同步。
 _Static_assert(CB_FAV_WORDS == 5, "CbConfigEntryInfo 的收藏项数量必须等于 CB_FAV_WORDS");
 _Static_assert(EEPROM_CB_FAV0 + CB_FAV_WORDS == EEPROM_UI_THEME, "CB 分区之后紧跟共用的 EEPROM_UI_THEME");
-_Static_assert(EEPROM_UI_THEME + 1 == EEPROM_FIRST_UNUSED, "EEPROM_FIRST_UNUSED 必须紧跟最后一项");
+_Static_assert(EEPROM_HEATMAP_HOT + 1 == EEPROM_FIRST_UNUSED, "EEPROM_FIRST_UNUSED 必须紧跟最后一项");
 
 // TODO: LINEAR SEARCH IS VERY BAD FOR LARGER SETS, replace with more clever strategy.
 // for use case in menu this acceptable, however

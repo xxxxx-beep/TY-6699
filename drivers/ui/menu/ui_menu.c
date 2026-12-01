@@ -104,11 +104,41 @@ void float2fixedstr(char* buf, int maxchar, float32_t f, uint16_t digitsBefore, 
 #include "audio_management.h"
 #include "ui_driver.h"
 #include "ui_model.h"
+#include "ui_theme.h"
 #include "cat_driver.h"
 
 // CW generation
 #include "cw_gen.h"
 
+static const char* const spectrum_palette_names[UI_SP_PALETTE_COUNT] = {
+    [UI_SP_PALETTE_THEME]    = "THEME",
+    [UI_SP_PALETTE_PHOSPHOR] = "PHOSPHOR",
+    [UI_SP_PALETTE_VIOLET]   = "VIOLET",
+    [UI_SP_PALETTE_RED]      = "RED",
+    [UI_SP_PALETTE_AMBER]    = "AMBER",
+    [UI_SP_PALETTE_BLUE]     = "BLUE",
+    [UI_SP_PALETTE_THERMAL]  = "THERMAL",
+    [UI_SP_PALETTE_GRAY]     = "GRAY",
+    [UI_SP_PALETTE_ORANGE]   = "ORANGE",
+    [UI_SP_PALETTE_GOLD]     = "GOLD",
+    [UI_SP_PALETTE_LIME]     = "LIME",
+    [UI_SP_PALETTE_TEAL]     = "TEAL",
+    [UI_SP_PALETTE_SKY]      = "SKY",
+    [UI_SP_PALETTE_INDIGO]   = "INDIGO",
+    [UI_SP_PALETTE_MAGENTA]  = "MAGENTA",
+    [UI_SP_PALETTE_PINK]     = "PINK",
+};
+
+static const char* heatmap_color_name(uint8_t palette)
+{
+    switch (palette)
+    {
+        case UI_SP_PALETTE_THEME:    return "CYAN";
+        case UI_SP_PALETTE_PHOSPHOR: return "GREEN";
+        case UI_SP_PALETTE_THERMAL:  return "CORAL";
+        default:                    return spectrum_palette_names[palette];
+    }
+}
 
 // returns true if the value was changed in its value!
 bool __attribute__ ((noinline)) UiDriverMenuItemChangeUInt8(int var, MenuProcessingMode_t mode, volatile uint8_t* val_ptr,uint8_t val_min,uint8_t val_max, uint8_t val_default, uint8_t increment)
@@ -2237,6 +2267,46 @@ void UiMenu_UpdateItem(uint16_t select, MenuProcessingMode_t mode, int pos, int 
             break;
         }
         UiDriver_SetSpectrumMode(temp_var_u8);
+        break;
+    case MENU_SPECTRUM_STYLE:
+    {
+        static const char* const styles[UI_SP_STYLE_COUNT] = {
+            [UI_SP_STYLE_FILL] = "FILL",
+            [UI_SP_STYLE_LINE] = "LINE",
+            [UI_SP_STYLE_BARS] = "BARS",
+            [UI_SP_STYLE_SOLID_BARS] = "SOLID BARS",
+        };
+        UiDriverMenuItemChangeUInt8(var, mode, &ts.spectrum_style, UI_SP_STYLE_FILL,
+                                    UI_SP_STYLE_COUNT - 1, UI_SP_STYLE_DEFAULT, 1);
+        txt_ptr = styles[ts.spectrum_style];
+        break;
+    }
+    case MENU_SPECTRUM_PALETTE:
+        UiDriverMenuItemChangeUInt8(var, mode, &ts.spectrum_palette, UI_SP_PALETTE_THEME,
+                                    UI_SP_PALETTE_COUNT - 1, UI_SP_PALETTE_DEFAULT, 1);
+        txt_ptr = spectrum_palette_names[ts.spectrum_palette];
+        break;
+    case MENU_WATERFALL_PALETTE:
+        UiDriverMenuItemChangeUInt8(var, mode, &ts.waterfall_palette, UI_WF_PALETTE_FOLLOW,
+                                    UI_WF_PALETTE_COUNT - 1, UI_WF_PALETTE_FOLLOW, 1);
+        txt_ptr = (ts.waterfall_palette == UI_WF_PALETTE_FOLLOW) ? "FOLLOW"
+            : spectrum_palette_names[UiTheme_WaterfallSpectrumPalette(ts.waterfall_palette, UI_SP_PALETTE_THEME)];
+        break;
+    case MENU_SPECTRUM_HEATMAP:
+        UiDriverMenuItemChangeUInt8(var, mode, &ts.spectrum_heatmap, 0, 1, 0, 1);
+        txt_ptr = ts.spectrum_heatmap ? "ON" : "OFF";
+        break;
+    case MENU_WATERFALL_HEATMAP:
+        UiDriverMenuItemChangeUInt8(var, mode, &ts.waterfall_heatmap, 0, 1, 0, 1);
+        txt_ptr = ts.waterfall_heatmap ? "ON" : "OFF";
+        break;
+    case MENU_HEATMAP_COLD:
+        UiDriverMenuItemChangeUInt8(var, mode, &ts.heatmap_cold, 0, UI_SP_PALETTE_COUNT - 1, UI_HEATMAP_COLD_DEFAULT, 1);
+        txt_ptr = heatmap_color_name(ts.heatmap_cold);
+        break;
+    case MENU_HEATMAP_HOT:
+        UiDriverMenuItemChangeUInt8(var, mode, &ts.heatmap_hot, 0, UI_SP_PALETTE_COUNT - 1, UI_HEATMAP_HOT_DEFAULT, 1);
+        txt_ptr = heatmap_color_name(ts.heatmap_hot);
         break;
     case MENU_WFALL_COLOR_SCHEME:   // Adjustment of dB/division of spectrum scope
         UiDriverMenuItemChangeUInt8(var, mode, &ts.waterfall.color_scheme,

@@ -38,6 +38,66 @@ extern "C" {
 /** 解码文本条的缓冲长度(含结尾 0),与旧界面的文本消息行同长。 */
 #define UI_MODEL_DECODE_LEN     52
 
+/* 编号存入 EEPROM,新增选项时保留已有值。 */
+enum
+{
+    UI_SP_STYLE_FILL = 0,
+    UI_SP_STYLE_LINE = 1,
+    UI_SP_STYLE_BARS = 2,
+    UI_SP_STYLE_SOLID_BARS = 3,
+    UI_SP_STYLE_COUNT
+};
+
+enum
+{
+    UI_SP_PALETTE_THEME = 0,
+    UI_SP_PALETTE_PHOSPHOR = 1,
+    UI_SP_PALETTE_VIOLET = 2,
+    UI_SP_PALETTE_RED = 3,
+    UI_SP_PALETTE_AMBER = 4,
+    UI_SP_PALETTE_BLUE = 5,
+    UI_SP_PALETTE_THERMAL = 6,
+    UI_SP_PALETTE_GRAY = 7,
+    UI_SP_PALETTE_ORANGE = 8,
+    UI_SP_PALETTE_GOLD = 9,
+    UI_SP_PALETTE_LIME = 10,
+    UI_SP_PALETTE_TEAL = 11,
+    UI_SP_PALETTE_SKY = 12,
+    UI_SP_PALETTE_INDIGO = 13,
+    UI_SP_PALETTE_MAGENTA = 14,
+    UI_SP_PALETTE_PINK = 15,
+    UI_SP_PALETTE_COUNT
+};
+
+#define UI_SP_STYLE_DEFAULT   UI_SP_STYLE_SOLID_BARS
+#define UI_SP_PALETTE_DEFAULT UI_SP_PALETTE_RED
+
+enum
+{
+    UI_WF_PALETTE_FOLLOW = 0,
+    UI_WF_PALETTE_THEME = 1,
+    UI_WF_PALETTE_PHOSPHOR = 2,
+    UI_WF_PALETTE_VIOLET = 3,
+    UI_WF_PALETTE_THERMAL = 4,
+    UI_WF_PALETTE_GRAY = 5,
+    UI_WF_PALETTE_RED = 6,
+    UI_WF_PALETTE_AMBER = 7,
+    UI_WF_PALETTE_BLUE = 8,
+    UI_WF_PALETTE_ORANGE = 9,
+    UI_WF_PALETTE_GOLD = 10,
+    UI_WF_PALETTE_LIME = 11,
+    UI_WF_PALETTE_TEAL = 12,
+    UI_WF_PALETTE_SKY = 13,
+    UI_WF_PALETTE_INDIGO = 14,
+    UI_WF_PALETTE_MAGENTA = 15,
+    UI_WF_PALETTE_PINK = 16,
+    UI_WF_PALETTE_COUNT
+};
+
+/* 热图端点取频谱配色的主色。 */
+#define UI_HEATMAP_COLD_DEFAULT UI_SP_PALETTE_BLUE
+#define UI_HEATMAP_HOT_DEFAULT  UI_SP_PALETTE_RED
+
 /**
  * @brief 界面元素的类别。视图按类别取色(色相 = 类别,见 docs/ui-visual-spec.md),
  *        模型只说"这是什么",不说"画成什么颜色"。
@@ -327,6 +387,13 @@ typedef struct
     bool     sp_zoom_adjusting; /**< 正在调宽度:视图显示"SPAN"提示 */
     bool     sp_waterfall;      /**< 主屏频谱下面带瀑布(菜单 Spectrum Type = DUAL) */
     bool     watch_screen;      /**< 整屏 3D 瀑布守听界面(Spectrum Type = WFALL);只有频率、瀑布、频谱 */
+    uint8_t  sp_style;          /**< 主屏频谱画法(UI_SP_STYLE_*) */
+    uint8_t  sp_palette;        /**< 频谱配色(UI_SP_PALETTE_*) */
+    uint8_t  wf_palette;        /**< 瀑布配色(UI_WF_PALETTE_*) */
+    bool     sp_heatmap;        /**< 频谱按电平着色 */
+    bool     wf_heatmap;        /**< 瀑布按电平着色 */
+    uint8_t  heatmap_cold;      /**< 热图低电平颜色(UI_SP_PALETTE_*) */
+    uint8_t  heatmap_hot;       /**< 热图高电平颜色(UI_SP_PALETTE_*) */
 
     /* ---------------------------------------------------------- 底栏 */
     char     fbtn_text[UI_MODEL_FBUTTON_COUNT][8];   /**< 已拷贝,不引用宏缓冲 */

@@ -525,6 +525,13 @@ void UiModel_Refresh(ui_model_t* model)
     model->filter_adjusting = UiDriver_E4IsBwMode();
     model->sp_span_pm = UiDriver_SpectrumSpanPm();
     model->sp_zoom_adjusting = UiDriver_E4IsZoomMode();
+    model->sp_style = ts.spectrum_style;
+    model->sp_palette = ts.spectrum_palette;
+    model->wf_palette = ts.waterfall_palette;
+    model->sp_heatmap = ts.spectrum_heatmap != 0;
+    model->wf_heatmap = ts.waterfall_heatmap != 0;
+    model->heatmap_cold = ts.heatmap_cold;
+    model->heatmap_hot = ts.heatmap_hot;
     {
         /* DUAL:主屏频谱下带瀑布;WFALL:整屏 3D 守听界面;SCOPE / OFF:只有频谱 */
         const SpectrumMode_t sm = UiDriver_GetSpectrumMode();

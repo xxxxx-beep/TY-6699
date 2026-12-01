@@ -234,9 +234,16 @@ const MenuDescriptor confGroup[] =
  */
 const MenuDescriptor displayGroup[] =
 {
-    { MENU_DISPLAY, MENU_ITEM, MENU_UI_THEME, NULL, "Theme", UiMenuDesc("DARK: dark background, best indoors. LIGHT: dark text on light background, easier to read in bright sunlight. The spectrum and waterfall stay dark in both.") },
+    { MENU_DISPLAY, MENU_ITEM, MENU_UI_THEME, NULL, "Theme", UiMenuDesc("DARK: dark background, best indoors. LIGHT: dark text on light background, easier to read in bright sunlight.") },
     { MENU_DISPLAY, MENU_ITEM, CONFIG_LCD_AUTO_OFF_MODE, NULL, "LCD Auto Blank", UiMenuDesc("After x seconds LCD turns dark and LCD data sections stop. So power consumption is decreased and RX hum is decreased, too. LCD operation starts when using any button or the touchscreen.") },
     { MENU_DISPLAY, MENU_ITEM, MENU_SPECTRUM_MODE, NULL, "Spectrum Type", UiMenuDesc("SCOPE: spectrum only. DUAL: spectrum with waterfall below. 3D WF: full-screen 3D waterfall watch view (frequency, waterfall, spectrum only).") },
+    { MENU_DISPLAY, MENU_ITEM, MENU_SPECTRUM_STYLE, NULL, "Spectrum Style", UiMenuDesc("Draw the spectrum in SCOPE and DUAL as a filled area, a thin line, bars with highlighted tops, or solid bars.") },
+    { MENU_DISPLAY, MENU_ITEM, MENU_SPECTRUM_PALETTE, NULL, "Spectrum Palette", UiMenuDesc("Set the colors of the spectrum trace, fill and passband. THEME follows the display theme.") },
+    { MENU_DISPLAY, MENU_ITEM, MENU_WATERFALL_PALETTE, NULL, "Waterfall Palette", UiMenuDesc("Set the colors for 2D and 3D waterfalls. FOLLOW uses the Spectrum Palette. THERMAL uses a heat map, and GRAY uses shades of gray.") },
+    { MENU_DISPLAY, MENU_ITEM, MENU_SPECTRUM_HEATMAP, NULL, "Spectrum Heatmap", UiMenuDesc("Color the spectrum by signal strength.") },
+    { MENU_DISPLAY, MENU_ITEM, MENU_WATERFALL_HEATMAP, NULL, "Waterfall Heatmap", UiMenuDesc("Color the 2D and 3D waterfalls by signal strength.") },
+    { MENU_DISPLAY, MENU_ITEM, MENU_HEATMAP_COLD, NULL, "Heatmap Cold Color", UiMenuDesc("Set the weak-signal color for both heatmaps.") },
+    { MENU_DISPLAY, MENU_ITEM, MENU_HEATMAP_HOT, NULL, "Heatmap Hot Color", UiMenuDesc("Set the strong-signal color for both heatmaps.") },
     { MENU_DISPLAY, MENU_ITEM, MENU_DBM_CALIBRATE, NULL, "dBm calibrate", UiMenuDesc("dBm display calibration. Just an offset (in dB) that is added to the internally calculated dBm or dBm/Hz value.")},
     { MENU_DISPLAY, MENU_ITEM, CONFIG_SMETER_ATTACK, NULL, "S-Meter Attack", UiMenuDesc("Attack controls how quickly the S-Meter reacts to rising signal levels, higher values represent quicker reaction") },
     { MENU_DISPLAY, MENU_ITEM, CONFIG_SMETER_DECAY, NULL, "S-Meter Decay", UiMenuDesc("Decay controls how quickly the S-Meter reacts to falling signal levels, higher values represent quicker reaction") },

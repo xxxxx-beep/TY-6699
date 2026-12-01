@@ -636,7 +636,14 @@ void        UiConfiguration_ResetCbToDefaults(void);
 #define EEPROM_CB_FIRST                             EEPROM_CB_REGION
 // 449 起又回到"共用"(两种模式都生效,不属于 SDR / CB 任一分区)
 #define EEPROM_UI_THEME                             449     // 界面主题 0 = 暗色,1 = 浅色
-#define EEPROM_FIRST_UNUSED                         450		// 引入新值 ID 时修改此项，必须始终保持正确
+#define EEPROM_SPECTRUM_STYLE                       450     // UI_SP_STYLE_*
+#define EEPROM_SPECTRUM_PALETTE                     451     // UI_SP_PALETTE_*
+#define EEPROM_WATERFALL_PALETTE                    452     // UI_WF_PALETTE_*
+#define EEPROM_SPECTRUM_HEATMAP                     453     // 0 = 关,1 = 开
+#define EEPROM_WATERFALL_HEATMAP                    454     // 0 = 关,1 = 开
+#define EEPROM_HEATMAP_COLD                         455     // UI_SP_PALETTE_*
+#define EEPROM_HEATMAP_HOT                          456     // UI_SP_PALETTE_*
+#define EEPROM_FIRST_UNUSED                         457     // 引入新值 ID 时修改此项，必须始终保持正确
 
 #define MAX_VAR_ADDR (EEPROM_FIRST_UNUSED - 1)
 

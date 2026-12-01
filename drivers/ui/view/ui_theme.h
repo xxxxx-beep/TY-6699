@@ -38,8 +38,7 @@ extern "C" {
  *   - 不能用在 case 标签和 #if 里;
  *   - 静态表要存颜色就存地址(&UI_C_xxx),用的时候再取值。
  *
- * 频谱 / 瀑布画布(widget_spectrum.c、widget_watch.c)是仪表窗口,两套主题都是暗底,
- * 用的是各自文件里的固定颜色,不跟主题走。
+ * 主屏频谱的底色与主题一致,3D 瀑布使用暗底。
  */
 
 /** 主题编号;数值存进配置(EEPROM_UI_THEME),不要改。 */
@@ -90,17 +89,9 @@ typedef struct
     uint32_t seg_on_vfo;    /**< 7 段数码管亮段:接收(VFO 色,浅色主题要压暗才读得清) */
     uint32_t seg_on_tx;     /**< 7 段数码管亮段:发射 */
 
-    /* 频谱 / 瀑布画布。两套主题各一组;瀑布色阶表在 widget_spectrum.c 里按主题选 */
+    /* 频谱画布的中性色,随主题切换。 */
     uint32_t sp_bg;         /**< 频谱区底色 */
     uint32_t sp_grid;       /**< 横向 dB 网格 */
-    uint32_t sp_pass;       /**< 通带底色 */
-    uint32_t sp_pass_grid;  /**< 通带里的网格 */
-    uint32_t sp_fill;       /**< 曲线下面的填充 */
-    uint32_t sp_halo;       /**< 曲线边缘过渡色 */
-    uint32_t sp_trace;      /**< 曲线 */
-    uint32_t sp_fill_pb;    /**< 通带内填充 */
-    uint32_t sp_halo_pb;    /**< 通带内过渡色 */
-    uint32_t sp_trace_pb;   /**< 通带内曲线 */
     uint32_t sp_div;        /**< 频谱与瀑布之间的分隔线 */
     uint32_t sp_mark;       /**< 调谐线 */
     uint32_t sp_label;      /**< 频率刻度字 */
@@ -117,6 +108,27 @@ bool UiTheme_Select(uint8_t theme);
 
 /** @brief 当前调色板是哪一套。 */
 uint8_t UiTheme_Active(void);
+
+#define UI_SP_WF_STOPS 6
+
+typedef struct
+{
+    uint32_t pass;
+    uint32_t pass_grid;
+    /* [0] 通带外,[1] 通带内。 */
+    uint32_t fill[2];
+    uint32_t halo[2];
+    uint32_t trace[2];
+    uint32_t waterfall[UI_SP_WF_STOPS];  /**< 从底色到最强信号 */
+} ui_spectrum_colors_t;
+
+const ui_spectrum_colors_t* UiTheme_SpectrumColors(uint8_t palette, uint8_t theme);
+/** 瀑布菜单编号转为配色编号，FOLLOW 使用当前频谱配色。 */
+uint8_t UiTheme_WaterfallSpectrumPalette(uint8_t palette, uint8_t spectrum_palette);
+const uint32_t* UiTheme_WaterfallColors(uint8_t palette, uint8_t spectrum_palette, uint8_t theme);
+void UiTheme_BuildWaterfallLut(uint16_t lut[256], const uint32_t colors[UI_SP_WF_STOPS]);
+/** 电平 0..255 → RGB565。主题或端点配色改变时刷新返回的表。 */
+const uint16_t* UiTheme_HeatmapLut(uint8_t theme, uint8_t cold, uint8_t hot);
 
 /* ------------------------------------------------------ 配色:中性色阶 */
 

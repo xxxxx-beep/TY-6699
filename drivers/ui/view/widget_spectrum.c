@@ -1,7 +1,7 @@
 /*  -*-  mode: c; tab-width: 4; indent-tabs-mode: t; c-basic-offset: 4; coding: utf-8  -*-  */
 /**
  * @file widget_spectrum.c
- * @brief 主屏频谱区:填充轮廓(panadapter)。见 widget_spectrum.h。
+ * @brief 主屏频谱与瀑布。见 widget_spectrum.h。
  *
  *   142 ┌────────────────────────────────────────────────┐
  *       │-3k      -2k      -1k   ▼  +1k      +2k     +3k │  kHz 刻度(顶部小字)
@@ -11,8 +11,7 @@
  *       │~~~~~▓▓▓▓▓▓~~~~~~~~~~~~~│▓▓▓▓▓▓▓▓▓~~~~~~~~~~~~~~│  ▓ 暗填充,描线下 3 px 是过渡色
  *   218 └────────────────────────────────────────────────┘  │ 调谐线(白,CW 时在侧音处)
  *
- * 规矩(docs/ui-visual-spec.md):整条频谱只用 VFO 青一个色相,亮度表达强弱;
- * 红/琥珀不出现在这里 —— 它们分别留给发射告警和"正在调值"。
+ * 图示为默认填充画法。频谱和瀑布可以分别设定配色。
  *
  * 电平刻度(见 spectrum_src.h):以底噪为 0 dB,反比例软膝曲线把底噪压平、
  * 把信号拉开;横向网格仍是高出底噪每 10 dB 一条,位置按同一条曲线算。
@@ -68,25 +67,14 @@
 #define SP_SPAN_DEF_PM  500     /* 默认显示一半带宽(±64 频点),可由 E4 双击调 */
 
 #define SP_HALO_H       3       /* 描线下面的过渡色厚度 */
+#define SP_BAR_STEP     4       /* 每组 3 px 宽,间隔 1 px */
 #define SP_CHIP_X1      (SP_W - 74)     /* 调宽度时的 SPAN 小块,相对频谱区左边 */
 #define SP_CHIP_X2      (SP_W - 3)
 
 /* ---------------------------------------------------------------- 配色 */
 
-/* 颜色全部取自调色板(随主题变),暗色值与原来的常量一致 */
 #define SP_C_BG         (ui_pal.sp_bg)
 #define SP_C_GRID       (ui_pal.sp_grid)
-#define SP_C_PASS       (ui_pal.sp_pass)
-#define SP_C_PASS_GRID  (ui_pal.sp_pass_grid)
-
-#define SP_C_FILL       (ui_pal.sp_fill)
-#define SP_C_HALO       (ui_pal.sp_halo)
-#define SP_C_TRACE      (ui_pal.sp_trace)
-
-#define SP_C_FILL_PB    (ui_pal.sp_fill_pb)
-#define SP_C_HALO_PB    (ui_pal.sp_halo_pb)
-#define SP_C_TRACE_PB   (ui_pal.sp_trace_pb)
-
 #define SP_C_DIV        (ui_pal.sp_div)
 
 #define SP_C_MARK       (ui_pal.sp_mark)
@@ -106,6 +94,13 @@ typedef struct
     uint16_t span_pm;       /* 显示宽度,千分比 */
     bool     zoom_adj;
     bool     waterfall;
+    uint8_t  style;
+    uint8_t  palette;
+    uint8_t  wf_palette;
+    bool     heatmap;
+    bool     wf_heatmap;
+    uint8_t  heatmap_cold;
+    uint8_t  heatmap_hot;
 } SpView;
 
 static lv_obj_t* sp_obj;
@@ -224,7 +219,7 @@ static uint8_t col_level(const uint8_t* bins, int32_t x)
 /*
  * 浮雕光照:每个像素和左边、上面(更新的一行)比较,朝左上的坡加亮、背光的坡压暗,
  * 信号看起来是从底面隆起的脊;再按"年龄"压暗,越旧越像退到远处。
- * 色阶只用 VFO 青一个色相(和频谱同一条规矩),亮度表达强弱。
+ * 常规模式使用瀑布配色；热图模式则按历史电平直接着色。
  *
  * 像素太多(312 × 41),不拆成矩形任务:直接写本条带的绘制缓冲。
  * 这个工程的 LVGL 是无 OS、单个软件绘制单元,lv_draw_* 一提交就同步画完,
@@ -235,74 +230,12 @@ static uint8_t col_level(const uint8_t* bins, int32_t x)
 #define WF_AGE_FADE     115    /* 最旧一行压暗到 (256 - 115) / 256 */
 
 static uint16_t wf_lut[256];            /* 色阶 → RGB565(未交换字节) */
-static bool     wf_lut_ok;
+static const uint32_t* wf_lut_colors;
 static int16_t  wf_off[SP_W];           /* 列 → 频点(未搬移顺序)与 8 位小数 */
 static uint8_t  wf_frac[SP_W];
 static int32_t  wf_map_pm = -1;
 static uint8_t  wf_line_a[SP_W];
 static uint8_t  wf_line_b[SP_W];
-
-static void wf_build_lut(void)
-{
-    /*
-     * 色阶:0 = 底色(无信号),255 = 最强。暗色主题从黑底走向亮青白;
-     * 浅色主题从浅底走向深青,信号越强越深,和浅底上的曲线同一套逻辑。
-     */
-    static const struct
-    {
-        uint16_t at;
-        uint32_t rgb;
-    } stop_dark[] = {
-        {   0, 0x060A0F },
-        {  70, 0x0A2A38 },
-        { 130, 0x11657C },
-        { 185, 0x10B6D6 },
-        { 225, 0x7BE3FF },
-        { 255, 0xF0FCFF },
-    };
-    static const struct
-    {
-        uint16_t at;
-        uint32_t rgb;
-    } stop_light[] = {
-        {   0, 0xF7F9FC },
-        {  70, 0xCFE3EE },
-        { 130, 0x6FA9C0 },
-        { 185, 0x1B6F88 },
-        { 225, 0x0A4357 },
-        { 255, 0x021A26 },
-    };
-
-    const bool light = (UiTheme_Active() == UI_THEME_LIGHT);
-    const uint32_t n = light ? (uint32_t)(sizeof(stop_light) / sizeof(stop_light[0]))
-                             : (uint32_t)(sizeof(stop_dark) / sizeof(stop_dark[0]));
-
-    for (uint32_t i = 0; i < 256; i++)
-    {
-        uint32_t s = 0;
-        while (s + 2 < n && i > (light ? stop_light[s + 1].at : stop_dark[s + 1].at))
-        {
-            s++;
-        }
-        const uint16_t at_a = light ? stop_light[s].at     : stop_dark[s].at;
-        const uint16_t at_b = light ? stop_light[s + 1].at : stop_dark[s + 1].at;
-        const uint32_t rgb_a = light ? stop_light[s].rgb     : stop_dark[s].rgb;
-        const uint32_t rgb_b = light ? stop_light[s + 1].rgb : stop_dark[s + 1].rgb;
-
-        const int32_t  span = at_b - at_a;
-        const int32_t  t    = (int32_t)i - at_a;
-        int32_t ch[3];
-        for (int k = 0; k < 3; k++)
-        {
-            const int32_t ca = (int32_t)((rgb_a >> (16 - 8 * k)) & 0xFF);
-            const int32_t cb = (int32_t)((rgb_b >> (16 - 8 * k)) & 0xFF);
-            ch[k] = ca + ((cb - ca) * t) / span;
-        }
-        wf_lut[i] = (uint16_t)(((ch[0] >> 3) << 11) | ((ch[1] >> 2) << 5) | (ch[2] >> 3));
-    }
-    wf_lut_ok = true;
-}
-
 
 /** 列 → 频点映射只随显示宽度变,缓存起来(和 col_level 同一个换算)。 */
 static void wf_build_map(void)
@@ -339,7 +272,8 @@ static void wf_line(uint32_t age, uint8_t* out)
     }
 }
 
-static void wf_draw(lv_layer_t* layer, int32_t x0, int32_t y0, int32_t top, int32_t bot)
+static void wf_draw(lv_layer_t* layer, int32_t x0, int32_t y0, int32_t top, int32_t bot,
+                    const uint32_t* colors, const uint16_t* heatmap)
 {
     lv_draw_buf_t* db = layer->draw_buf;
     const lv_color_format_t cf = (lv_color_format_t)layer->color_format;
@@ -365,18 +299,35 @@ static void wf_draw(lv_layer_t* layer, int32_t x0, int32_t y0, int32_t top, int3
 #error "wf_draw 直接写绘制缓冲,依赖无 OS + 单绘制单元的同步执行;换配置要改成图片任务"
 #endif
 
-    if (wf_lut_ok == false)
-    {
-        wf_build_lut();
-    }
     wf_build_map();
-
-    const int32_t  rows   = bot - top + 1;
     const uint32_t stride = db->header.stride;
+    uint32_t age = (uint32_t)(ay1 - (y0 + top));
+    if (heatmap != NULL)
+    {
+        /* 每个历史电平直接查色，信号颜色不受行龄或光照影响。 */
+        for (int32_t ay = ay1; ay <= ay2; ay++, age++)
+        {
+            wf_line(age, wf_line_a);
+            uint16_t* px = (uint16_t*)((uint8_t*)db->data + (uint32_t)(ay - layer->buf_area.y1) * stride) +
+                           (ax1 - layer->buf_area.x1);
+            for (int32_t ax = ax1; ax <= ax2; ax++)
+            {
+                const uint16_t p = heatmap[wf_line_a[ax - x0]];
+                *px++ = swap ? (uint16_t)((p >> 8) | (p << 8)) : p;
+            }
+        }
+        return;
+    }
+
+    if (wf_lut_colors != colors)
+    {
+        UiTheme_BuildWaterfallLut(wf_lut, colors);
+        wf_lut_colors = colors;
+    }
+    const int32_t rows = bot - top + 1;
     uint8_t* up  = wf_line_a;
     uint8_t* cur = wf_line_b;
 
-    uint32_t age = (uint32_t)(ay1 - (y0 + top));
     wf_line(age, cur);
     if (age > 0)
     {
@@ -438,7 +389,7 @@ static void wf_draw(lv_layer_t* layer, int32_t x0, int32_t y0, int32_t top, int3
 /* ---------------------------------------------------------------- 画 */
 
 static void draw_grid(lv_layer_t* layer, int32_t x0, int32_t y0, int32_t base, int32_t pb_x1,
-                      int32_t pb_x2, uint32_t rate, bool zoom_adj)
+                      int32_t pb_x2, uint32_t rate, bool zoom_adj, uint32_t pass_grid)
 {
     const int32_t usable = base - SP_TOP_Y;
 
@@ -452,7 +403,7 @@ static void draw_grid(lv_layer_t* layer, int32_t x0, int32_t y0, int32_t base, i
         sp_fill(layer, x0, y, x0 + SP_W - 1, y, SP_C_GRID);
         if (pb_x2 >= pb_x1)
         {
-            sp_fill(layer, x0 + pb_x1, y, x0 + pb_x2, y, SP_C_PASS_GRID);
+            sp_fill(layer, x0 + pb_x1, y, x0 + pb_x2, y, pass_grid);
         }
     }
 
@@ -490,7 +441,7 @@ static void draw_grid(lv_layer_t* layer, int32_t x0, int32_t y0, int32_t base, i
 
         const bool in_pb = (c >= pb_x1 && c <= pb_x2);
         sp_fill(layer, x0 + c, y0 + SP_TOP_Y, x0 + c, y0 + base,
-                in_pb ? SP_C_PASS_GRID : SP_C_GRID);
+                in_pb ? pass_grid : SP_C_GRID);
 
         char txt[12];
         if (hz % 1000 == 0)
@@ -527,51 +478,68 @@ static void draw_grid(lv_layer_t* layer, int32_t x0, int32_t y0, int32_t base, i
     }
 }
 
-static void sp_draw(lv_event_t* e)
+static uint32_t heatmap_rgb(uint16_t rgb)
 {
-    lv_layer_t* layer = lv_event_get_layer(e);
+    const lv_color16_t color = { .red = rgb >> 11, .green = (rgb >> 5) & 0x3F, .blue = rgb & 0x1F };
+    return lv_color_to_int(lv_color16_to_color(color));
+}
 
-    lv_area_t co;
-    lv_obj_get_coords(lv_event_get_target(e), &co);
+static uint32_t heatmap_tint(uint32_t rgb, uint8_t opacity)
+{
+    return lv_color_to_int(lv_color_mix(lv_color_hex(rgb), lv_color_hex(SP_C_BG), opacity));
+}
 
-    const int32_t x0   = co.x1;
-    const int32_t y0   = co.y1;
-    const SpView* v    = &sp_view;
-    const uint32_t rate = (v->rate_hz != 0u) ? v->rate_hz : 12000u;
-    sp_cur_pm = (v->span_pm != 0u) ? v->span_pm : SP_SPAN_DEF_PM;
-    const int32_t base = v->waterfall ? SP_BASE_DUAL : (v->compact ? SP_BASE_COMPACT : SP_BASE_FULL);
+static void draw_bars(lv_layer_t* layer, int32_t x0, int32_t y0, int32_t base,
+                      int32_t pb_x1, int32_t pb_x2, const ui_spectrum_colors_t* colors,
+                      bool solid, const uint16_t* heatmap)
+{
     const int32_t usable = base - SP_TOP_Y;
+    const int32_t bot = y0 + base;
+    const uint8_t* bins = SpectrumSrc_Bins();
+    SpRun fill = { .layer = layer, .clip = layer->_clip_area };
+    SpRun trace = fill;
 
-    /* --- 瀑布:最先画(直接写缓冲),后面的矩形都不和它重叠 --- */
-    if (v->waterfall)
+    for (int32_t x = 0; x < SP_W; x += SP_BAR_STEP)
     {
-        wf_draw(layer, x0, y0, SP_WF_TOP, v->compact ? SP_WF_BOT_COMPACT : SP_WF_BOT_FULL);
-    }
+        /* 取组内最高值,间隔处的窄峰也能显示在柱上。 */
+        const int32_t end = LV_MIN(x + SP_BAR_STEP, SP_W);
+        uint8_t level = 0;
+        for (int32_t c = x; c < end; c++)
+        {
+            const uint8_t sample = col_level(bins, c);
+            level = LV_MAX(level, sample);
+        }
 
-    /* --- 通带底色 --- */
-    int32_t pb_x1 = hz_to_col(v->pass_lo_hz, rate);
-    int32_t pb_x2 = hz_to_col(v->pass_hi_hz, rate);
-    if (pb_x1 < 0)
-    {
-        pb_x1 = 0;
+        const int32_t h = (usable * level) / 255;
+        if (h == 0)
+        {
+            continue;
+        }
+        const int32_t top = bot - h;
+        const int32_t bar_end = LV_MIN(x + SP_BAR_STEP - 1, end);
+        const uint32_t hue = (heatmap != NULL) ? heatmap_rgb(heatmap[level]) : 0;
+        if (solid)
+        {
+            sp_fill(layer, x0 + x, top, x0 + bar_end - 1, bot, (heatmap != NULL) ? hue : colors->trace[0]);
+            continue;
+        }
+        const uint32_t tint = (heatmap != NULL) ? heatmap_tint(hue, 145) : 0;
+        for (int32_t c = x; c < bar_end; c++)
+        {
+            const bool pb = c >= pb_x1 && c <= pb_x2;
+            run_add(&fill, x0 + c, top + 1, bot, (heatmap != NULL) ? tint : colors->fill[pb]);
+            run_add(&trace, x0 + c, top, top, (heatmap != NULL) ? hue : colors->trace[pb]);
+        }
     }
-    if (pb_x2 > SP_W - 1)
-    {
-        pb_x2 = SP_W - 1;
-    }
-    if (v->pass_hi_hz > v->pass_lo_hz && pb_x2 >= pb_x1)
-    {
-        sp_fill(layer, x0 + pb_x1, y0, x0 + pb_x2, y0 + base, SP_C_PASS);
-    }
-    else
-    {
-        pb_x1 = 1;
-        pb_x2 = 0;      /* 空区间 */
-    }
+    run_flush(&fill);
+    run_flush(&trace);
+}
 
-    draw_grid(layer, x0, y0, base, pb_x1, pb_x2, rate, v->zoom_adj);
-
-    /* --- 填充 + 过渡 + 描线 --- */
+static void draw_trace(lv_layer_t* layer, int32_t x0, int32_t y0, int32_t base,
+                       int32_t pb_x1, int32_t pb_x2, const ui_spectrum_colors_t* colors,
+                       bool filled, const uint16_t* heatmap)
+{
+    const int32_t usable = base - SP_TOP_Y;
     const uint8_t* bins = SpectrumSrc_Bins();
 
     SpRun fill  = { .layer = layer, .clip = layer->_clip_area };
@@ -593,6 +561,7 @@ static void sp_draw(lv_event_t* e)
         const int32_t bot = y0 + base;
         const bool    pb  = (x >= pb_x1 && x <= pb_x2);
         const int32_t ax  = x0 + x;
+        const uint32_t hue = (heatmap != NULL) ? heatmap_rgb(heatmap[lvl]) : colors->trace[pb];
 
         /* 描线:和上一列连起来(上一列的顶到这一列的顶),轮廓才是连续的 */
         int32_t t1 = top;
@@ -614,33 +583,75 @@ static void sp_draw(lv_event_t* e)
         }
         prev_top = top;
 
-        /*
-         * 三段在同一列里必须互不重叠:合并后的矩形什么时候画出去取决于条带怎么切,
-         * 重叠的话谁盖谁就不确定,增量刷新和整屏重画会差几个像素。
-         * 描线往下连(上一列更低)时会伸进本列,过渡色和填充从描线下面接着开始。
-         */
-        int32_t halo_y1 = t2 + 1;
-        if (halo_y1 > bot)
+        if (filled)
         {
-            halo_y1 = bot + 1;
+            /* 描线、过渡和填充互不重叠,结果才不会受条带划分影响。 */
+            const int32_t halo_y1 = t2 + 1;
+            const int32_t halo_y2 = LV_MIN(LV_MAX(top + SP_HALO_H, halo_y1), bot);
+            run_add(&halo, ax, halo_y1, halo_y2, (heatmap != NULL) ? heatmap_tint(hue, 205) : colors->halo[pb]);
+            run_add(&fill, ax, halo_y2 + 1, bot, (heatmap != NULL) ? heatmap_tint(hue, 145) : colors->fill[pb]);
         }
-        int32_t halo_y2 = top + SP_HALO_H;
-        if (halo_y2 < halo_y1)
-        {
-            halo_y2 = halo_y1;      /* 描线伸得比过渡色还深:过渡色只留 1 px */
-        }
-        if (halo_y2 > bot)
-        {
-            halo_y2 = bot;
-        }
-
-        run_add(&halo, ax, halo_y1, halo_y2, pb ? SP_C_HALO_PB : SP_C_HALO);
-        run_add(&fill, ax, halo_y2 + 1, bot, pb ? SP_C_FILL_PB : SP_C_FILL);
-        run_add(&trace, ax, t1, t2, pb ? SP_C_TRACE_PB : SP_C_TRACE);
+        run_add(&trace, ax, t1, t2, hue);
     }
     run_flush(&fill);
     run_flush(&halo);
     run_flush(&trace);
+}
+
+static void sp_draw(lv_event_t* e)
+{
+    lv_layer_t* layer = lv_event_get_layer(e);
+
+    lv_area_t co;
+    lv_obj_get_coords(lv_event_get_target(e), &co);
+
+    const int32_t x0 = co.x1;
+    const int32_t y0 = co.y1;
+    const SpView* v = &sp_view;
+    const uint8_t theme = UiTheme_Active();
+    const ui_spectrum_colors_t* colors = UiTheme_SpectrumColors(v->palette, theme);
+    const uint16_t* heatmap = (v->heatmap || (v->waterfall && v->wf_heatmap))
+        ? UiTheme_HeatmapLut(theme, v->heatmap_cold, v->heatmap_hot) : NULL;
+    const uint32_t rate = (v->rate_hz != 0u) ? v->rate_hz : 12000u;
+    sp_cur_pm = (v->span_pm != 0u) ? v->span_pm : SP_SPAN_DEF_PM;
+    const int32_t base = v->waterfall ? SP_BASE_DUAL : (v->compact ? SP_BASE_COMPACT : SP_BASE_FULL);
+
+    /* 瀑布先画(直接写缓冲),后面的矩形都不和它重叠。 */
+    if (v->waterfall)
+    {
+        const uint32_t* wf_colors = UiTheme_WaterfallColors(v->wf_palette, v->palette, theme);
+        wf_draw(layer, x0, y0, SP_WF_TOP, v->compact ? SP_WF_BOT_COMPACT : SP_WF_BOT_FULL, wf_colors,
+                v->wf_heatmap ? heatmap : NULL);
+    }
+
+    int32_t pb_x1 = hz_to_col(v->pass_lo_hz, rate);
+    int32_t pb_x2 = hz_to_col(v->pass_hi_hz, rate);
+    pb_x1 = LV_MAX(pb_x1, 0);
+    pb_x2 = LV_MIN(pb_x2, SP_W - 1);
+    if (v->pass_hi_hz > v->pass_lo_hz && pb_x2 >= pb_x1)
+    {
+        sp_fill(layer, x0 + pb_x1, y0, x0 + pb_x2, y0 + base, colors->pass);
+    }
+    else
+    {
+        pb_x1 = 1;
+        pb_x2 = 0;      /* 空区间 */
+    }
+
+    if (in_clip(layer, x0, y0, x0 + SP_W - 1, y0 + base))
+    {
+        draw_grid(layer, x0, y0, base, pb_x1, pb_x2, rate, v->zoom_adj, colors->pass_grid);
+        if (v->style == UI_SP_STYLE_BARS || v->style == UI_SP_STYLE_SOLID_BARS)
+        {
+            draw_bars(layer, x0, y0, base, pb_x1, pb_x2, colors, v->style == UI_SP_STYLE_SOLID_BARS,
+                      v->heatmap ? heatmap : NULL);
+        }
+        else
+        {
+            draw_trace(layer, x0, y0, base, pb_x1, pb_x2, colors, v->style != UI_SP_STYLE_LINE,
+                       v->heatmap ? heatmap : NULL);
+        }
+    }
 
     /* --- 调谐线(最上层):CW 在侧音处,其余在中心 --- */
     const int32_t mc = hz_to_col(v->mark_hz, rate);
@@ -652,7 +663,7 @@ static void sp_draw(lv_event_t* e)
         sp_fill(layer, x0, dy, x0 + SP_W - 1, dy, SP_C_DIV);
         if (pb_x2 >= pb_x1)
         {
-            sp_fill(layer, x0 + pb_x1, dy, x0 + pb_x2, dy, SP_C_HALO_PB);
+            sp_fill(layer, x0 + pb_x1, dy, x0 + pb_x2, dy, colors->halo[1]);
         }
         if (mc >= 0 && mc < SP_W)
         {
@@ -713,7 +724,6 @@ void UiSpectrum_View_Create(lv_obj_t* parent)
     lv_obj_add_event_cb(sp_obj, sp_draw, LV_EVENT_DRAW_MAIN, NULL);
 
     sp_drawn_seq = 0xFFFFFFFFu;     /* 第一帧一定要画 */
-    wf_lut_ok    = false;           /* 色阶随主题变,重建屏幕时重算一次 */
     memset(&sp_view, 0, sizeof(sp_view));
 }
 
@@ -734,6 +744,13 @@ void UiSpectrum_View_Update(const ui_model_t* model)
     nv.span_pm    = model->sp_span_pm;
     nv.zoom_adj   = model->sp_zoom_adjusting;
     nv.waterfall  = model->sp_waterfall;
+    nv.style      = model->sp_style;
+    nv.palette    = model->sp_palette;
+    nv.wf_palette = model->wf_palette;
+    nv.heatmap    = model->sp_heatmap;
+    nv.wf_heatmap = model->wf_heatmap;
+    nv.heatmap_cold = model->heatmap_cold;
+    nv.heatmap_hot = model->heatmap_hot;
 
     const uint32_t seq = SpectrumSrc_Seq();
 
