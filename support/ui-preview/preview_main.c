@@ -207,6 +207,10 @@ static void model_rx_defaults(void)
     m->sp_pass_hi_hz = 2550;
     m->sp_mark_hz = 0;
     m->sp_waterfall = true;     /* 固件默认 Spectrum Type = DUAL */
+    m->sp_style = UI_SP_STYLE_DEFAULT;
+    m->sp_palette = UI_SP_PALETTE_DEFAULT;
+    m->heatmap_cold = UI_HEATMAP_COLD_DEFAULT;
+    m->heatmap_hot = UI_HEATMAP_HOT_DEFAULT;
 }
 
 static void main_task(void)
@@ -398,14 +402,168 @@ int main(int argc, char** argv)
     preview_model.sp_waterfall = false;
     main_task();
     shot("03g_main_scope_only");
-    preview_model.sp_waterfall = true;
+
+    /* 预览用固定 FFT 帧,切换选项要主动重画。 */
+    preview_model.sp_style = UI_SP_STYLE_BARS;
     main_task();
+    shot("03g1_scope_bars");
+    preview_model.sp_palette = UI_SP_PALETTE_VIOLET;
+    preview_model.theme = UI_THEME_LIGHT;
+    main_task();
+    shot("03g2_scope_bars_violet_light");
+
+    preview_model.sp_waterfall = true;
+    preview_model.theme = UI_THEME_DARK;
+    preview_model.sp_style = UI_SP_STYLE_LINE;
+    preview_model.sp_palette = UI_SP_PALETTE_PHOSPHOR;
+    main_task();
+    shot("03g3_dual_line_phosphor");
+    preview_model.sp_palette = UI_SP_PALETTE_VIOLET;
+    main_task();
+    shot("03g4_dual_line_violet");
+    preview_model.wf_palette = UI_WF_PALETTE_THERMAL;
+    main_task();
+    shot("03g4a_dual_wf_thermal");
+    preview_model.wf_palette = UI_WF_PALETTE_GRAY;
+    main_task();
+    shot("03g4b_dual_wf_gray");
+    preview_model.sp_palette = UI_SP_PALETTE_PHOSPHOR;
+    main_task();
+    shot("03g4c_dual_wf_gray_green_trace");
+    preview_model.wf_palette = UI_WF_PALETTE_THERMAL;
+    preview_model.theme = UI_THEME_LIGHT;
+    main_task();
+    shot("03g4d_dual_wf_thermal_light");
+    preview_model.sp_style = UI_SP_STYLE_FILL;
+    preview_model.sp_palette = UI_SP_PALETTE_THEME;
+    preview_model.wf_palette = UI_WF_PALETTE_FOLLOW;
+    main_task();
+    shot("03g4e_dual_light");
+    preview_model.theme = UI_THEME_DARK;
+    main_task();
+    shot("03g5_dual_restore");
+
+    static const struct
+    {
+        const char* name;
+        uint8_t spectrum;
+        uint8_t waterfall;
+    } palettes[] = {
+        { "red", UI_SP_PALETTE_RED, UI_WF_PALETTE_RED },
+        { "amber", UI_SP_PALETTE_AMBER, UI_WF_PALETTE_AMBER },
+        { "blue", UI_SP_PALETTE_BLUE, UI_WF_PALETTE_BLUE },
+        { "thermal", UI_SP_PALETTE_THERMAL, UI_WF_PALETTE_THERMAL },
+        { "gray", UI_SP_PALETTE_GRAY, UI_WF_PALETTE_GRAY },
+        { "orange", UI_SP_PALETTE_ORANGE, UI_WF_PALETTE_ORANGE },
+        { "gold", UI_SP_PALETTE_GOLD, UI_WF_PALETTE_GOLD },
+        { "lime", UI_SP_PALETTE_LIME, UI_WF_PALETTE_LIME },
+        { "teal", UI_SP_PALETTE_TEAL, UI_WF_PALETTE_TEAL },
+        { "sky", UI_SP_PALETTE_SKY, UI_WF_PALETTE_SKY },
+        { "indigo", UI_SP_PALETTE_INDIGO, UI_WF_PALETTE_INDIGO },
+        { "magenta", UI_SP_PALETTE_MAGENTA, UI_WF_PALETTE_MAGENTA },
+        { "pink", UI_SP_PALETTE_PINK, UI_WF_PALETTE_PINK },
+    };
+    for (size_t i = 0; i < sizeof(palettes) / sizeof(palettes[0]); i++)
+    {
+        char name[64];
+        preview_model.sp_palette = palettes[i].spectrum;
+        preview_model.wf_palette = palettes[i].waterfall;
+        for (uint8_t theme = 0; theme < UI_THEME_COUNT; theme++)
+        {
+            preview_model.theme = theme;
+            main_task();
+            snprintf(name, sizeof(name), "03g6_dual_%s_%s", palettes[i].name,
+                     theme == UI_THEME_LIGHT ? "light" : "dark");
+            shot(name);
+        }
+    }
+    preview_model.theme = UI_THEME_DARK;
+    preview_model.sp_palette = UI_SP_PALETTE_THEME;
+    preview_model.wf_palette = UI_WF_PALETTE_RED;
+    main_task();
+    shot("03g7_dual_red_waterfall");
+    preview_model.wf_palette = UI_WF_PALETTE_FOLLOW;
+
+    preview_model.sp_heatmap = true;
+    main_task();
+    shot("03g8a_dual_heatmap_spectrum");
+    preview_model.sp_heatmap = false;
+    preview_model.wf_heatmap = true;
+    main_task();
+    shot("03g8b_dual_heatmap_waterfall");
+    preview_model.sp_heatmap = true;
+    main_task();
+    shot("03g8c_dual_heatmap_dark");
+    preview_model.heatmap_cold = UI_SP_PALETTE_INDIGO;
+    main_task();
+    shot("03g8c1_dual_heatmap_cold");
+    preview_model.heatmap_hot = UI_SP_PALETTE_GOLD;
+    main_task();
+    shot("03g8c2_dual_heatmap_custom_dark");
+    preview_model.theme = UI_THEME_LIGHT;
+    main_task();
+    shot("03g8c3_dual_heatmap_custom_light");
+    preview_model.heatmap_cold = UI_HEATMAP_COLD_DEFAULT;
+    preview_model.heatmap_hot = UI_HEATMAP_HOT_DEFAULT;
+    main_task();
+    shot("03g8d_dual_heatmap_light");
+
+    preview_model.sp_waterfall = false;
+    preview_model.sp_style = UI_SP_STYLE_LINE;
+    main_task();
+    shot("03g8e_scope_heatmap_line");
+    preview_model.sp_style = UI_SP_STYLE_BARS;
+    main_task();
+    shot("03g8f_scope_heatmap_bars");
+    preview_model.sp_style = UI_SP_STYLE_SOLID_BARS;
+    main_task();
+    shot("03g8f1_scope_heatmap_solid_bars");
+
+    preview_model.sp_waterfall = true;
+    preview_model.theme = UI_THEME_DARK;
+    preview_model.sp_heatmap = false;
+    preview_model.wf_heatmap = false;
+    main_task();
+    shot("03g8f2_dual_solid_bars");
+    preview_model.sp_style = UI_SP_STYLE_FILL;
+    main_task();
+    shot("03g8g_dual_heatmap_off");
 
     /* Spectrum Type = 3D WF:整屏守听界面;进、调宽度、CW、发射,再退回主屏 */
     preview_model.sp_waterfall = false;
     preview_model.watch_screen = true;
     main_task();
     shot("03h_watch_3d");
+    preview_model.sp_palette = UI_SP_PALETTE_PHOSPHOR;
+    main_task();
+    shot("03h1_watch_3d_phosphor");
+    preview_model.wf_palette = UI_WF_PALETTE_THERMAL;
+    main_task();
+    shot("03h1a_watch_3d_thermal");
+    preview_model.sp_palette = UI_SP_PALETTE_THEME;
+    preview_model.wf_palette = UI_WF_PALETTE_RED;
+    main_task();
+    shot("03h1b_watch_3d_red");
+    preview_model.wf_palette = UI_WF_PALETTE_FOLLOW;
+    main_task();
+    shot("03h2_watch_3d_restore");
+
+    preview_model.wf_heatmap = true;
+    main_task();
+    shot("03h2a_watch_3d_heatmap_waterfall");
+    preview_model.sp_heatmap = true;
+    main_task();
+    shot("03h2b_watch_3d_heatmap");
+    preview_model.heatmap_cold = UI_SP_PALETTE_TEAL;
+    preview_model.heatmap_hot = UI_SP_PALETTE_PINK;
+    main_task();
+    shot("03h2b1_watch_3d_heatmap_custom");
+    preview_model.heatmap_cold = UI_HEATMAP_COLD_DEFAULT;
+    preview_model.heatmap_hot = UI_HEATMAP_HOT_DEFAULT;
+    preview_model.wf_heatmap = false;
+    main_task();
+    shot("03h2c_watch_3d_heatmap_spectrum");
+    preview_model.sp_heatmap = false;
 
     preview_model.sp_span_pm = 1000;
     preview_model.sp_zoom_adjusting = true;
