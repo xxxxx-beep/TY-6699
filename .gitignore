@@ -14,3 +14,13 @@ __pycache__/
 *.pyo
 *:Zone.Identifier
 /build-gcc15/
+
+# Local AI / debug / temp artifacts
+/.tmp/
+/.tmp_ocd/
+/.pi/
+/.claude/
+/support/ui-preview/C*/
+*.err
+.DS_Store
+Thumbs.db
