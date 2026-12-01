@@ -20,6 +20,9 @@ __pycache__/
 /.tmp_ocd/
 /.pi/
 /.claude/
+/docs/
+/build.sh
+/CLAUDE.md
 /support/ui-preview/C*/
 *.err
 .DS_Store

@@ -26,10 +26,7 @@
 ### 编译命令
 
 ```bash
-# 使用默认 preset (f4-gcc15) 构建全部目标
-./build.sh
-
-# 或手动使用 CMake Preset
+# 使用 CMake Preset (f4-gcc15) 构建全部目标
 cmake --preset f4-gcc15
 cmake --build --preset f4-gcc15
 
@@ -52,6 +49,5 @@ cmake --build build --target fw-mchf
 ├── linker/         # ARM GCC 链接脚本（STM32F407VG 1MB Flash）
 ├── cmake/          # CMake 构建模块与工具链配置
 ├── support/        # 宿主机 UI 预览、DFU 打包工具等支持脚本
-├── third_party/    # 第三方库（LVGL 等）
-└── docs/           # 架构、界面重制与规范文档
+└── third_party/    # 第三方库（LVGL 等）
 ```
