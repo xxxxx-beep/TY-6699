@@ -2150,7 +2150,8 @@ static void AudioDriver_RxProcessorNoiseReduction(uint16_t blockSizeDecim, float
  * 旧频谱路径用 FFT 频点求和,带宽的活由频点范围干;这里带宽已经由滤波器限定,
  * 整块 RMS 就够了,不需要 FFT。
  *
- * 换算成 dBm 只用两个量:相对满刻度的 dBFS,加上用户可调的 ts.dbm_constant
+ * 将 PCM RMS 按 16 位满刻度和 codec 增益归一化,再把 dBFS 换算成 dBm,
+ * 并加上用户可调的 ts.dbm_constant
  * (菜单里的校准项,±100 dB),和旧路径共用同一个校准旋钮。
  *
  * AUDIO_DBM_OFFSET 是把 dBFS 对齐到 dBm 的常数。它取决于 ADC 满刻度与射频
@@ -2179,7 +2180,10 @@ static void AudioDriver_MeasureRxLevel(const float32_t* buf, const size_t n)
 
     const float32_t rms = sqrtf(acc / (float32_t)n);
     AudioDriver_RxRmsDebug = rms;
-    float32_t dbm = 20.0f * log10f(rms + 1.0e-9f)
+    const float codec_gain = ads.codec_gain_calc;
+    const float gain = codec_gain > 0.0f ? codec_gain : 1.0f;
+    const float normalized_rms = rms / (32768.0f * gain);
+    float32_t dbm = 20.0f * log10f(normalized_rms + 1.0e-9f)
             - AUDIO_DBM_OFFSET + (float32_t)ts.dbm_constant;
 
     /*
