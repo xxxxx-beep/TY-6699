@@ -2156,10 +2156,11 @@ static void AudioDriver_RxProcessorNoiseReduction(uint16_t blockSizeDecim, float
  *
  * AUDIO_DBM_OFFSET 是把 dBFS 对齐到 dBm 的常数。它取决于 ADC 满刻度与射频
  * 增益链,只能上板拿信号源对一次;对完之后日常用 ts.dbm_constant 微调。
- * 现在的取值是按"底噪约 S0、满刻度约 -60 dBm"反推的初值。
+ * 归一化为 normalized_rms = rms / (32768 * codec_gain_calc) 后,对齐旧频谱
+ * FFT 路径(0 dB codec 增益下 0 dBFS 约 -30 dBm,底噪约 S0～S1)应取 30 dB。
  */
 
-#define AUDIO_DBM_OFFSET    60.0f
+#define AUDIO_DBM_OFFSET    30.0f
 
 /** 标定用:最近一次测到的带内 RMS。用调试器读它,不在界面上显示。 */
 volatile float AudioDriver_RxRmsDebug;

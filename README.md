@@ -20,7 +20,7 @@
 ### 依赖工具
 
 - **Arm GNU Toolchain 15.x**（`arm-none-eabi-gcc`，需位于 `PATH` 中，或通过 `-DARM_TOOLCHAIN_DIR` 指定）
-- **CMake**（>= 3.20）与 **Ninja**
+- **CMake**（>= 3.20）与 **Ninja**（均需位于 `PATH` 中，`Ninja` 也可通过 `-DCMAKE_MAKE_PROGRAM` 指定）
 - **Python 3**（配置阶段会使用随仓库提供的 `support/hex2dfu/intelhex`）
 
 ### 编译命令

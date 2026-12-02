@@ -1,6 +1,6 @@
 {
-    // This workspace is intended to be opened through VS Code Remote - WSL.
-    // All paths below are resolved inside the WSL environment, not on Windows.
+    // Toolchains (arm-none-eabi-gcc, cmake, ninja) are resolved from PATH
+    // and recorded into build/compile_commands.json by CMake.
     "cmake.sourceDirectory": "${workspaceFolder}",
     "cmake.buildDirectory": "${workspaceFolder}/build",
     "cmake.configurePreset": "f4-gcc15",
@@ -16,7 +16,7 @@
         "--clang-tidy",
         "--completion-style=detailed",
         "--header-insertion=iwyu",
-        "--query-driver=${env:HOME}/.local/opt/gcc-arm-none-eabi-10.3-2021.10/bin/arm-none-eabi-gcc,${env:HOME}/.local/bin/arm-none-eabi-gcc,/usr/bin/arm-none-eabi-gcc,/usr/local/bin/arm-none-eabi-gcc"
+        "--query-driver=**/*arm-none-eabi-gcc*"
     ],
 
     // Keep the existing Python setting, but make it independent of the host
