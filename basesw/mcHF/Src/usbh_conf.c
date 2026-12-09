@@ -47,6 +47,29 @@
 HCD_HandleTypeDef hhcd_USB_OTG_HS;
 void Error_Handler(void);
 
+#ifdef BOOTLOADER_BUILD
+#include "usbh_msc.h"
+/* 引导程序单 Type-C 口 (USB_OTG_FS) 分时复用 Host/Device, 由该标志分发 OTG_FS_IRQHandler */
+volatile uint8_t bl_usb_fs_is_host = 0U;
+
+/* 引导程序仅在 MSC 类初始化时申请单个 MSC_HandleTypeDef, 直接使用精确大小的静态存储 */
+static MSC_HandleTypeDef usbh_bl_msc_handle;
+
+void* USBH_BlMalloc(size_t size)
+{
+    if (size > sizeof(usbh_bl_msc_handle))
+    {
+        return NULL;
+    }
+    return &usbh_bl_msc_handle;
+}
+
+void USBH_BlFree(void* ptr)
+{
+    (void)ptr;
+}
+#endif
+
 /*******************************************************************************
                        LL Driver Callbacks (HCD -> USB Host Library)
 *******************************************************************************/
@@ -55,6 +78,27 @@ void Error_Handler(void);
 void HAL_HCD_MspInit(HCD_HandleTypeDef* hcdHandle)
 {
   GPIO_InitTypeDef GPIO_InitStruct;
+#ifdef BOOTLOADER_BUILD
+  if(hcdHandle->Instance==USB_OTG_FS)
+  {
+    /**USB_OTG_FS GPIO Configuration (Type-C 单口复用 Host/DFU)
+    PA11     ------> USB_OTG_FS_DM
+    PA12     ------> USB_OTG_FS_DP
+    */
+    __HAL_RCC_GPIOA_CLK_ENABLE();
+    GPIO_InitStruct.Pin = GPIO_PIN_11|GPIO_PIN_12;
+    GPIO_InitStruct.Mode = GPIO_MODE_AF_PP;
+    GPIO_InitStruct.Pull = GPIO_NOPULL;
+    GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_VERY_HIGH;
+    GPIO_InitStruct.Alternate = GPIO_AF10_OTG_FS;
+    HAL_GPIO_Init(GPIOA, &GPIO_InitStruct);
+
+    __HAL_RCC_USB_OTG_FS_CLK_ENABLE();
+
+    HAL_NVIC_SetPriority(OTG_FS_IRQn, 1, 0);
+    HAL_NVIC_EnableIRQ(OTG_FS_IRQn);
+  }
+#else
   if(hcdHandle->Instance==USB_OTG_HS)
   {
   /* USER CODE BEGIN USB_OTG_HS_MspInit 0 */
@@ -82,10 +126,20 @@ void HAL_HCD_MspInit(HCD_HandleTypeDef* hcdHandle)
 
   /* USER CODE END USB_OTG_HS_MspInit 1 */
   }
+#endif
 }
 
 void HAL_HCD_MspDeInit(HCD_HandleTypeDef* hcdHandle)
 {
+#ifdef BOOTLOADER_BUILD
+  if(hcdHandle->Instance==USB_OTG_FS)
+  {
+    HAL_NVIC_DisableIRQ(OTG_FS_IRQn);
+    bl_usb_fs_is_host = 0U;
+    __HAL_RCC_USB_OTG_FS_CLK_DISABLE();
+    HAL_GPIO_DeInit(GPIOA, GPIO_PIN_11|GPIO_PIN_12);
+  }
+#else
   if(hcdHandle->Instance==USB_OTG_HS)
   {
   /* USER CODE BEGIN USB_OTG_HS_MspDeInit 0 */
@@ -107,6 +161,7 @@ void HAL_HCD_MspDeInit(HCD_HandleTypeDef* hcdHandle)
 
   /* USER CODE END USB_OTG_HS_MspDeInit 1 */
   }
+#endif
 }
 
 /**
@@ -168,8 +223,15 @@ USBH_StatusTypeDef  USBH_LL_Init (USBH_HandleTypeDef *phost)
   hhcd_USB_OTG_HS.pData = phost;
   phost->pData = &hhcd_USB_OTG_HS;
 
+#ifdef BOOTLOADER_BUILD
+  /* Bootloader 统一复用 Type-C 口 (USB_OTG_FS, 8 个 Host 通道) */
+  bl_usb_fs_is_host = 1U;
+  hhcd_USB_OTG_HS.Instance = USB_OTG_FS;
+  hhcd_USB_OTG_HS.Init.Host_channels = 8;
+#else
   hhcd_USB_OTG_HS.Instance = USB_OTG_HS;
   hhcd_USB_OTG_HS.Init.Host_channels = 12;
+#endif
   hhcd_USB_OTG_HS.Init.speed = HCD_SPEED_FULL;
   hhcd_USB_OTG_HS.Init.dma_enable = DISABLE;
   hhcd_USB_OTG_HS.Init.phy_itface = USB_OTG_EMBEDDED_PHY;
@@ -187,6 +249,13 @@ USBH_StatusTypeDef  USBH_LL_Init (USBH_HandleTypeDef *phost)
   return USBH_OK;
 }
 
+static __attribute__((noinline)) USBH_StatusTypeDef usbh_hal_to_status(HAL_StatusTypeDef hal_status)
+{
+  if (hal_status == HAL_OK)   { return USBH_OK; }
+  if (hal_status == HAL_BUSY) { return USBH_BUSY; }
+  return USBH_FAIL;
+}
+
 /**
   * @brief  USBH_LL_DeInit 
   *         De-Initialize the Low Level portion of the Host driver.
@@ -195,29 +264,7 @@ USBH_StatusTypeDef  USBH_LL_Init (USBH_HandleTypeDef *phost)
   */
 USBH_StatusTypeDef  USBH_LL_DeInit (USBH_HandleTypeDef *phost)
 {
-  HAL_StatusTypeDef hal_status = HAL_OK;
-  USBH_StatusTypeDef usb_status = USBH_OK;
- 
-  hal_status = HAL_HCD_DeInit(phost->pData);
-  
-  switch (hal_status) {
-    case HAL_OK :
-      usb_status = USBH_OK;
-    break;
-    case HAL_ERROR :
-      usb_status = USBH_FAIL;
-    break;
-    case HAL_BUSY :
-      usb_status = USBH_BUSY;
-    break;
-    case HAL_TIMEOUT :
-      usb_status = USBH_FAIL;
-    break;
-    default :
-      usb_status = USBH_FAIL;
-    break;
-  }
-  return usb_status; 
+  return usbh_hal_to_status(HAL_HCD_DeInit(phost->pData));
 }
 
 /**
@@ -228,29 +275,7 @@ USBH_StatusTypeDef  USBH_LL_DeInit (USBH_HandleTypeDef *phost)
   */
 USBH_StatusTypeDef  USBH_LL_Start(USBH_HandleTypeDef *phost)
 {
-  HAL_StatusTypeDef hal_status = HAL_OK;
-  USBH_StatusTypeDef usb_status = USBH_OK;
- 
-  hal_status = HAL_HCD_Start(phost->pData);
-  
-  switch (hal_status) {
-    case HAL_OK :
-      usb_status = USBH_OK;
-    break;
-    case HAL_ERROR :
-      usb_status = USBH_FAIL;
-    break;
-    case HAL_BUSY :
-      usb_status = USBH_BUSY;
-    break;
-    case HAL_TIMEOUT :
-      usb_status = USBH_FAIL;
-    break;
-    default :
-      usb_status = USBH_FAIL;
-    break;
-  }
-  return usb_status; 
+  return usbh_hal_to_status(HAL_HCD_Start(phost->pData));
 }
 
 /**
@@ -261,29 +286,7 @@ USBH_StatusTypeDef  USBH_LL_Start(USBH_HandleTypeDef *phost)
   */
 USBH_StatusTypeDef  USBH_LL_Stop (USBH_HandleTypeDef *phost)
 {
-  HAL_StatusTypeDef hal_status = HAL_OK;
-  USBH_StatusTypeDef usb_status = USBH_OK;
- 
-  hal_status = HAL_HCD_Stop(phost->pData);
-  
-  switch (hal_status) {
-    case HAL_OK :
-      usb_status = USBH_OK;
-    break;
-    case HAL_ERROR :
-      usb_status = USBH_FAIL;
-    break;
-    case HAL_BUSY :
-      usb_status = USBH_BUSY;
-    break;
-    case HAL_TIMEOUT :
-      usb_status = USBH_FAIL;
-    break;
-    default :
-      usb_status = USBH_FAIL;
-    break;
-  }
-  return usb_status;  
+  return usbh_hal_to_status(HAL_HCD_Stop(phost->pData));
 }
 
 /**
@@ -325,28 +328,7 @@ USBH_SpeedTypeDef USBH_LL_GetSpeed  (USBH_HandleTypeDef *phost)
   */
 USBH_StatusTypeDef USBH_LL_ResetPort (USBH_HandleTypeDef *phost) 
 {
-  HAL_StatusTypeDef hal_status = HAL_OK;
-  USBH_StatusTypeDef usb_status = USBH_OK;
- 
-  hal_status = HAL_HCD_ResetPort(phost->pData);
-  switch (hal_status) {
-    case HAL_OK :
-      usb_status = USBH_OK;
-    break;
-    case HAL_ERROR :
-      usb_status = USBH_FAIL;
-    break;
-    case HAL_BUSY :
-      usb_status = USBH_BUSY;
-    break;
-    case HAL_TIMEOUT :
-      usb_status = USBH_FAIL;
-    break;
-    default :
-      usb_status = USBH_FAIL;
-    break;
-  }
-  return usb_status;  
+  return usbh_hal_to_status(HAL_HCD_ResetPort(phost->pData));
 }
 
 /**
@@ -381,34 +363,13 @@ USBH_StatusTypeDef   USBH_LL_OpenPipe    (USBH_HandleTypeDef *phost,
                                       uint8_t ep_type,
                                       uint16_t mps)
 {
-  HAL_StatusTypeDef hal_status = HAL_OK;
-  USBH_StatusTypeDef usb_status = USBH_OK;
- 
-  hal_status = HAL_HCD_HC_Init(phost->pData,
-                               pipe_num,
-                               epnum,
-                               dev_address,
-                               speed,
-                               ep_type,
-                              mps);
-  switch (hal_status) {
-    case HAL_OK :
-      usb_status = USBH_OK;
-    break;
-    case HAL_ERROR :
-      usb_status = USBH_FAIL;
-    break;
-    case HAL_BUSY :
-      usb_status = USBH_BUSY;
-    break;
-    case HAL_TIMEOUT :
-      usb_status = USBH_FAIL;
-    break;
-    default :
-      usb_status = USBH_FAIL;
-    break;
-  }
-  return usb_status; 
+  return usbh_hal_to_status(HAL_HCD_HC_Init(phost->pData,
+                                            pipe_num,
+                                            epnum,
+                                            dev_address,
+                                            speed,
+                                            ep_type,
+                                            mps));
 }
 
 /**
@@ -420,28 +381,7 @@ USBH_StatusTypeDef   USBH_LL_OpenPipe    (USBH_HandleTypeDef *phost,
   */
 USBH_StatusTypeDef   USBH_LL_ClosePipe   (USBH_HandleTypeDef *phost, uint8_t pipe)   
 {
-  HAL_StatusTypeDef hal_status = HAL_OK;
-  USBH_StatusTypeDef usb_status = USBH_OK;
- 
-  hal_status = HAL_HCD_HC_Halt(phost->pData, pipe);
-  switch (hal_status) {
-    case HAL_OK :
-      usb_status = USBH_OK;
-    break;
-    case HAL_ERROR :
-      usb_status = USBH_FAIL;
-    break;
-    case HAL_BUSY :
-      usb_status = USBH_BUSY;
-    break;
-    case HAL_TIMEOUT :
-      usb_status = USBH_FAIL;
-    break;
-    default :
-      usb_status = USBH_FAIL;
-    break;
-  }
-  return usb_status;  
+  return usbh_hal_to_status(HAL_HCD_HC_Halt(phost->pData, pipe));
 }
 
 /**

@@ -59,13 +59,18 @@ typedef enum
 
 #define BUTTONn                         3
 
-#define BANDM_BUTTON_PIN                GPIO_PIN_0
+// Band- 在本板上是 PB3(见 UHSDR_UI_mchf_config.h 的 BUTTON_BNDM),
+// 开机时按住它进入 U 盘升级模式,引导程序必须读取同一引脚。
+// 注意:PB3 复位后默认为 JTDO/TRACESWO,配为 GPIO 输入后 SWO 跟踪不可用。
+#define BANDM_BUTTON_PIN                GPIO_PIN_3
 #define BANDM_BUTTON_GPIO_PORT          GPIOB
-#define BANDM_BUTTON_EXTI_IRQn          EXTI0_IRQn
+#define BANDM_BUTTON_EXTI_IRQn          EXTI3_IRQn
 
-#define BANDP_BUTTON_PIN                GPIO_PIN_2
-#define BANDP_BUTTON_GPIO_PORT          GPIOB
-#define BANDP_BUTTON_EXTI_IRQn          EXTI0_IRQn
+// Band+ 在本板上是 PD14(见 UHSDR_UI_mchf_config.h 的 BUTTON_BNDP),
+// 开机时按住它进入板内软件 USB DFU 模式。
+#define BANDP_BUTTON_PIN                GPIO_PIN_14
+#define BANDP_BUTTON_GPIO_PORT          GPIOD
+#define BANDP_BUTTON_EXTI_IRQn          EXTI15_10_IRQn
 
 #if  defined(UI_BRD_MCHF)
 #define POWER_BUTTON_PIN                GPIO_PIN_13

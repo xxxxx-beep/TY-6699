@@ -41,6 +41,10 @@ extern const char* author; */
     /* 最大器件的 Flash 结束地址,实际使用时会根据处理器的真实 Flash 大小动态缩小 */
     #define USER_FLASH_END_ADDRESS     ((uint32_t)0x081FFFFF)
 
+    /* Bootloader 占用 Sector 0-1 (32 KB), Sector 2-3 (32 KB) 为虚拟 EEPROM */
+    #define BOOTLOADER_FLASH_SIZE      ((uint32_t)(32U * 1024U))
+    #define BOOTLOADER_FLASH_END       (USER_FLASH_STARTADDRESS + BOOTLOADER_FLASH_SIZE)
+
     #define MCHF_FLASHRESERVED      (64)
 #else
     /* 定义 Flash 存储器的起始地址 */
@@ -88,13 +92,34 @@ FlagStatus flashIf_ReadOutProtectionStatus(void);
  */
 uint32_t flashIf_EraseSectors(uint32_t Address, uint32_t Length);
 /**
- * @brief 在指定地址处编程一个 256 位字
+ * @brief 按任意字节长度向内部 Flash 应用区编程(供 U 盘与 USB DFU 共用)
  *
- * @param Address 要编程的地址
- * @param Data 要编程的数据(8 个 32 位字)
- * @return FLASH 状态:HAL_OK、FLASH_ERROR_PG、FLASH_ERROR_WRP 或 FLASH_TIMEOUT
+ * 优先按 32 位字写入,未对齐首尾按字节写入。内部强制校验应用区与物理 Flash 末端边界。
+ *
+ * @param Address 目标 Flash 起始地址(必须 >= APPLICATION_ADDRESS)
+ * @param Data 待写入的数据缓冲区(非空)
+ * @param Length 写入字节数
+ * @return HAL_OK 表示成功,其他值表示参数非法或编程失败
  */
-HAL_StatusTypeDef flashIf_Program256Bit(uint32_t Address, uint32_t Data[8]);
+HAL_StatusTypeDef flashIf_ProgramBuffer(uint32_t Address, const uint8_t* Data, uint32_t Length);
+
+/**
+ * @brief 从 SRAM 驻留代码擦写 Bootloader 扇区 (Sector 0-1) 并触发硬件复位
+ *
+ * 注意: 本函数位于 .data.ramfunc (SRAM), 调用前必须已关闭全部中断与 SysTick,
+ * 且 image_buf 位于 SRAM 中、4 字节对齐、length <= BOOTLOADER_FLASH_SIZE。
+ * 执行完成后直接写 SCB->AIRCR 硬件复位, 永不返回。
+ *
+ * @param image_buf 位于 SRAM 中的新 bootloader 镜像(4 字节对齐)
+ * @param length 待烧写字节数 (1 .. 32768)
+ * @param sector_mask 待擦除扇区位掩码 (bit0=Sector0, bit1=Sector1)
+ * @param reset_code 复位前写入 SRAM2_BASE 的启动标记
+ */
+void flashIf_CommitBootloaderFromRam(const uint32_t* image_buf,
+                                     uint32_t length,
+                                     uint8_t sector_mask,
+                                     uint32_t reset_code)
+    __attribute__((section(".ramfunc"), noinline, long_call, noreturn));
 
 
 #ifdef __cplusplus

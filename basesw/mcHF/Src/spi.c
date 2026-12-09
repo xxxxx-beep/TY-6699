@@ -108,6 +108,7 @@ void HAL_SPI_MspInit(SPI_HandleTypeDef* spiHandle)
     GPIO_InitStruct.Alternate = GPIO_AF5_SPI2;
     HAL_GPIO_Init(GPIOB, &GPIO_InitStruct);
 
+#ifndef BOOTLOADER_BUILD
     /* Peripheral DMA init*/
   
     hdma_spi2_tx.Instance = DMA1_Stream4;
@@ -126,6 +127,7 @@ void HAL_SPI_MspInit(SPI_HandleTypeDef* spiHandle)
     }
 
     __HAL_LINKDMA(spiHandle,hdmatx,hdma_spi2_tx);
+#endif
 
   /* USER CODE BEGIN SPI2_MspInit 1 */
 
@@ -153,8 +155,10 @@ void HAL_SPI_MspDeInit(SPI_HandleTypeDef* spiHandle)
 
     HAL_GPIO_DeInit(GPIOB, GPIO_PIN_13);
 
+#ifndef BOOTLOADER_BUILD
     /* Peripheral DMA DeInit*/
     HAL_DMA_DeInit(spiHandle->hdmatx);
+#endif
   }
   /* USER CODE BEGIN SPI2_MspDeInit 1 */
 

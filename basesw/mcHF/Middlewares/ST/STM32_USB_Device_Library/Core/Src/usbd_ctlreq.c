@@ -177,7 +177,7 @@ USBD_StatusTypeDef  USBD_StdItfReq (USBD_HandleTypeDef *pdev , USBD_SetupReqType
     
     if (LOBYTE(req->wIndex) <= USBD_MAX_NUM_INTERFACES) 
     {
-      pdev->pClass->Setup (pdev, req); 
+      ret = (USBD_StatusTypeDef)pdev->pClass->Setup (pdev, req); 
       
       if((req->wLength == 0)&& (ret == USBD_OK))
       {
@@ -206,6 +206,11 @@ USBD_StatusTypeDef  USBD_StdItfReq (USBD_HandleTypeDef *pdev , USBD_SetupReqType
 */
 USBD_StatusTypeDef  USBD_StdEPReq (USBD_HandleTypeDef *pdev , USBD_SetupReqTypedef  *req)
 {
+#ifdef BOOTLOADER_BUILD
+  /* DFU 类仅使用 EP0, 无其他数据端点 */
+  USBD_CtlError(pdev, req);
+  return USBD_OK;
+#else
   
   uint8_t   ep_addr;
   USBD_StatusTypeDef ret = USBD_OK; 
@@ -320,6 +325,7 @@ USBD_StatusTypeDef  USBD_StdEPReq (USBD_HandleTypeDef *pdev , USBD_SetupReqTyped
     break;
   }
   return ret;
+#endif
 }
 /**
 * @brief  USBD_GetDescriptor

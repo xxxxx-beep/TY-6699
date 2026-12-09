@@ -26,7 +26,7 @@
 #define hspiDisplay hspi2
 #define SPI_DISPLAY SPI2
 
-#ifndef STM32H7
+#if !defined(STM32H7) && !defined(BOOTLOADER_BUILD)
   // FIXME: H7 Port, re-enable DMA once SPI display is working
   #define USE_SPI_DMA
 #endif
@@ -36,7 +36,9 @@
 #endif
 
 #define USE_SPI_DISPLAY
+#ifndef BOOTLOADER_BUILD
 #define USE_DISPLAY_PAR
+#endif
 
 
 #if !defined(USE_DISPLAY_PAR) && !defined(USE_SPI_DISPLAY)
@@ -998,6 +1000,7 @@ static void UiLcdHy28_SetCursorA( unsigned short Xpos, unsigned short Ypos )
     mchf_display.SetCursorA(Xpos, Ypos);
 }
 
+#if defined(USE_GFX_ILI932x) || defined(USE_GFX_ILI9486)
 static void UiLcdHy28_WriteRAM_Prepare_Index(uint16_t wr_prep_reg)
 {
 	if(UiLcdHy28_SpiDisplayUsed())
@@ -1013,6 +1016,7 @@ static void UiLcdHy28_WriteRAM_Prepare_Index(uint16_t wr_prep_reg)
 #endif
     }
 }
+#endif
 
 static void UiLcdHy28_WriteRAM_Prepare()
 {
@@ -1931,6 +1935,7 @@ static void UiLcdHy28_SetActiveWindow_ST7789V(uint16_t XLeft, uint16_t XRight, u
     UiLcdHy28_WriteCommandWithData_ST7789V(0x2b, row, 4);
 }
 
+#ifndef BOOTLOADER_BUILD
 static void UiLcdHy28_WriteReg_ST7789V(unsigned short LCD_Reg, unsigned short LCD_RegValue)
 {
     uint8_t data = LCD_RegValue & 0xFF;
@@ -1953,6 +1958,7 @@ static uint16_t UiLcdHy28_ReadReg_ST7789V(uint16_t LCD_Reg)
 
     return retval;
 }
+#endif
 #endif
 
 #ifdef USE_GFX_ILI932x
@@ -2177,11 +2183,13 @@ const uhsdr_display_info_t display_infos[] = {
                 .WriteRAM_Prepare = UiLcdHy28_WriteRAM_Prepare_ST7789V,
                 .WriteDataSpiStart_Prepare = UiLcdHy28_WriteDataSpiStart_Prepare_ST7789V,
                 .WriteIndexSpi_Prepare = UiLcdHy28_WriteIndexSpi_Prepare_ST7789V,
+#ifndef BOOTLOADER_BUILD
                 .WriteReg = UiLcdHy28_WriteReg_ST7789V,
                 .ReadReg = UiLcdHy28_ReadReg_ST7789V,
                 .DrawStraightLine = UiLcdHy28_DrawStraightLine_ILI,
                 .DrawFullRect = UiLcdHy28_DrawFullRect_ILI,
                 .DrawColorPoint = UiLcdHy28_DrawColorPoint_ILI,
+#endif
                 .spi_cs_port = LCD_CSA_PIO,
                 .spi_cs_pin = LCD_CSA,
                 .is_spi = true,

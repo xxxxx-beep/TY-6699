@@ -12,10 +12,7 @@
  **  许可:		GNU GPLv3                                                            **
  ************************************************************************************/
 
-#include <unistd.h>
-#include "dma.h"
 #include "spi.h"
-#include "gpio.h"
 
 #include "uhsdr_board.h"
 #include "flash_if.h"
@@ -24,6 +21,7 @@
 #include "fatfs.h"
 #include "usb_host.h"
 #include "bootloader_main.h"
+#include "bootloader_dfu.h"
 #include "ui_lcd_hy28.h"
 
 
@@ -32,6 +30,9 @@ FIL MyFile;                   /* 文件对象 */
 char USBDISKPath[4];          /* USB 主机逻辑驱动器路径 */
 
 bool boot_failed;
+static bool boot_enter_dfu;
+static bool usb_auto_download;
+static uint8_t current_line;
 
 extern USBH_HandleTypeDef hUsbHostHS;
 /**
@@ -45,80 +46,63 @@ static uint8_t Bootloader_USBConnected()
 }
 
 
-static const char*  bl_help[] =
+static const char* const bl_help[] =
 {
         TRX_NAME " Bootloader",
         "Firmware Name: " BASE_FILE,
-        "USB Drive Mode",
-        "Release Band- to skip firmware update",
+        "Type-C USB Drive Mode",
+        "Release Band- to skip update",
         "",
-        "DFU Update Mode",
-        "Keep Power pressed until finish.",
-        "Release Band+ to start DFU Mode.",
-        "Screen may go white. This is ok.",
-        "PC should recognize new USB device.",
+        "Type-C DFU / Auto-USB Mode",
+        "VID:0483 PID:DF11 (FW & BL)",
+        "Plug Type-C to PC or U-Drive",
+        "CubeProg / DfuSe / dfu-util",
+        "Power: Off  Band-: Commit BL",
 };
-
 
 /**
  * @brief 初始化引导加载程序所用的显示屏及背光
  */
 static void Bootloader_DisplayInit()
 {
-    MX_DMA_Init();
+    /* 仅开启 LCD 所需的 GPIO 端口时钟, 避免 MX_GPIO_Init() 注册无用的 EXTI 中断 */
+    __HAL_RCC_GPIOA_CLK_ENABLE();
+    __HAL_RCC_GPIOB_CLK_ENABLE();
+    __HAL_RCC_GPIOC_CLK_ENABLE();
+    __HAL_RCC_GPIOD_CLK_ENABLE();
+    __HAL_RCC_GPIOE_CLK_ENABLE();
+
     MX_SPI2_Init();
-    MX_GPIO_Init();
 
-    // 我们需要将触摸屏 CS 信号置为高电平,否则
-    // SPI 显示屏将无法被检测到
-    GPIO_InitTypeDef GPIO_InitStructure;
-
-    GPIO_InitStructure.Pull     = GPIO_PULLUP;
-    GPIO_InitStructure.Speed    = GPIO_SPEED_FREQ_VERY_HIGH;
-    GPIO_InitStructure.Mode     = GPIO_MODE_OUTPUT_PP;
-    GPIO_InitStructure.Pin = TP_CS;
-
-    HAL_GPIO_Init(TP_CS_PIO, &GPIO_InitStructure);
-
-    GPIO_SetBits(TP_CS_PIO, TP_CS);
+    // 我们需要将触摸屏 CS 信号置为高电平,否则 SPI 显示屏将无法被检测到
+    mchfBl_LEDInit(TPCS_PIN);
+    mchfBl_PinOn(TPCS_PIN);
 
     UiLcdHy28_Init();
     UiLcdHy28_LcdClear(Black);
+    current_line = 0U;
     mchfBl_PinOn(BACKLIGHT);
-
 }
 
-// bin 读写: 0 1 2 3 4
-// dfu     0 1 5 4 6 7 8 9
+static void Bootloader_PrintHelpSeq(const uint8_t* seq, uint8_t count)
+{
+    Bootloader_DisplayInit();
+    for (uint8_t i = 0U; i < count; i++)
+    {
+        Bootloader_PrintLine(bl_help[seq[i]]);
+    }
+}
 
-/**
- * @brief 显示 USB 驱动器模式的引导加载程序信息屏幕
- */
 static void Bootloader_InfoScreen()
 {
-    Bootloader_DisplayInit();
-    Bootloader_PrintLine(bl_help[0]);
-    Bootloader_PrintLine(bl_help[1]);
-    Bootloader_PrintLine(bl_help[2]);
-    Bootloader_PrintLine(bl_help[4]);
-    Bootloader_PrintLine(bl_help[3]);
-    Bootloader_PrintLine(bl_help[4]);
+    static const uint8_t seq[] = { 0, 1, 2, 4, 3, 4 };
+    Bootloader_PrintHelpSeq(seq, sizeof(seq));
 }
 
-/**
- * @brief 显示 DFU 更新模式的引导加载程序信息屏幕
- */
 static void Bootloader_InfoScreenDFU()
 {
-    Bootloader_DisplayInit();
-    Bootloader_PrintLine(bl_help[0]);
-    Bootloader_PrintLine(bl_help[1]);
-    Bootloader_PrintLine(bl_help[5]);
-    Bootloader_PrintLine(bl_help[4]);
-    Bootloader_PrintLine(bl_help[6]);
-    Bootloader_PrintLine(bl_help[7]);
-    Bootloader_PrintLine(bl_help[8]);
-    Bootloader_PrintLine(bl_help[9]);
+    static const uint8_t seq[] = { 0, 1, 5, 4, 6, 7, 8, 9 };
+    Bootloader_PrintHelpSeq(seq, sizeof(seq));
 }
 
 /**
@@ -170,9 +154,10 @@ static int Bootloader_UsbMSCDevice_Application(void)
     }
     else
     {
-        // 在开始之前,我们检查 BANDM 按键。
-        // 如果它仍被按住,我们将在读取内存之后把固件写入 Flash
-        __IO uint32_t was_download = (mchfBl_ButtonGetState(BUTTON_BANDM) == 0);
+        // 在开始之前,我们检查 BANDM 按键(或自动探测触发标志)。
+        // 如果按住 BAND- 或由 Type-C 自动探测进入,将在备份后写入新固件
+        __IO uint32_t was_download = usb_auto_download || (mchfBl_ButtonGetState(BUTTON_BANDM) == 0);
+        usb_auto_download = false;
         /* 读取整个 Flash 内存 */
 		if(was_download)
 		{
@@ -227,9 +212,6 @@ static int Bootloader_UsbMSCDevice_Application(void)
         COMMAND_ResetMCU(BOOT_REBOOT);
     }
 
-    // 下面是一个小技巧,用于让 sbrk() 在正确的时机被链接进来,
-    // 从而避免出现链接错误
-    sbrk(0);
     return(0);
 }
 
@@ -270,10 +252,28 @@ static const uint32_t linker_ram_start_addr = (uint32_t)&_linker_ram_start;
  */
 bool uhsdrBl_IsValidApplication(uint32_t ApplicationAddress)
 {
-    // TODO: 更好的检查
-    // 检查栈指针是否指向一个合理的 RAM 区域(常规 RAM 起始地址 + 1MB)
-    uint32_t* const APPLICATION_PTR = (uint32_t*)ApplicationAddress;
-    return  APPLICATION_PTR[0] <= (linker_ram_start_addr + (1024 * 1024)) && ( APPLICATION_PTR[0] >= linker_ram_start_addr);
+    const uint32_t* const APPLICATION_PTR = (const uint32_t*)ApplicationAddress;
+    uint32_t sp        = APPLICATION_PTR[0];
+    uint32_t reset_vec = APPLICATION_PTR[1];
+    uint32_t flash_end = USER_FLASH_STARTADDRESS + (STM32_GetFlashSize() * 1024U);
+
+    /* 校验主栈指针落在 STM32F407 128 KB 主 SRAM 内且 8 字节对齐 */
+    if (sp < linker_ram_start_addr ||
+        sp > (linker_ram_start_addr + (128U * 1024U)) ||
+        (sp & 7U) != 0U)
+    {
+        return false;
+    }
+
+    /* 校验复位向量带 Thumb 位且落在有效 Flash 区域内 */
+    if ((reset_vec & 1U) == 0U ||
+        reset_vec < ApplicationAddress ||
+        reset_vec >= flash_end)
+    {
+        return false;
+    }
+
+    return true;
 }
 
 /**
@@ -295,8 +295,11 @@ void UhsdrBl_JumpToApplication(uint32_t ApplicationAddress)
         // 禁用所有中断
         __disable_irq();
 
-        // 禁用 systick 中断
+        // 禁用 systick 中断并清零控制寄存器
         HAL_SuspendTick();
+        SysTick->CTRL = 0U;
+        SysTick->LOAD = 0U;
+        SysTick->VAL  = 0U;
 
         // 将时钟恢复到默认状态
         HAL_RCC_DeInit();
@@ -310,38 +313,258 @@ void UhsdrBl_JumpToApplication(uint32_t ApplicationAddress)
             NVIC->ICPR[i]=0xFFFFFFFF;
         }
 
-        // 重新使能所有中断
-        __enable_irq();
+        // 清除可能挂起的 SysTick / PendSV 系统异常
+        SCB->ICSR = SCB_ICSR_PENDSTCLR_Msk | SCB_ICSR_PENDSVCLR_Msk;
 
-        __set_MSP(APPLICATION_PTR[0]);
-        /* 跳转到用户应用程序 */
-        ((pFunction) APPLICATION_PTR[1])();
+        // 切换向量表到目标应用程序基地址
+        SCB->VTOR = ApplicationAddress;
+        __DSB();
+        __ISB();
+
+        // 先切换 MSP, 再开启中断并直接通过寄存器跳转, 避免旧栈帧/中途抢占问题
+        __asm volatile ("msr msp, %[stack]\n\t"
+                        "cpsie i\n\t"
+                        "bx %[entry]"
+                        :
+                        : [stack] "r" (APPLICATION_PTR[0]),
+                          [entry] "r" (APPLICATION_PTR[1])
+                        : "memory");
+        __builtin_unreachable();
     }
+}
+
+/**
+ * @brief 将十进制无符号数写入字符缓冲区(避免引入 stdio/snprintf 增加体积)
+ */
+static char* bl_append_u32(char* dst, uint32_t val)
+{
+    char tmp[10];
+    uint32_t n = 0U;
+    do
+    {
+        tmp[n++] = (char)('0' + (val % 10U));
+        val /= 10U;
+    } while (val != 0U);
+    while (n > 0U)
+    {
+        *dst++ = tmp[--n];
+    }
+    return dst;
+}
+
+/**
+ * @brief 在 DFU 界面固定行刷新状态文本(右补空格覆盖旧字符)
+ */
+static void Bootloader_DFU_ShowStatusLine(const char* text)
+{
+    char line[39];
+    uint32_t i = 0U;
+    while (i < (sizeof(line) - 1U) && text[i] != '\0')
+    {
+        line[i] = text[i];
+        i++;
+    }
+    while (i < (sizeof(line) - 1U))
+    {
+        line[i++] = ' ';
+    }
+    line[sizeof(line) - 1U] = '\0';
+    UiLcdHy28_PrintText(4, 4 + 9 * 16, line, White, Black, 0);
+}
+
+static void Bootloader_DFU_ShowStatusNum(const char* prefix, uint32_t val, const char* suffix)
+{
+    char msg[36];
+    char* p = msg;
+    while (*prefix != '\0') { *p++ = *prefix++; }
+    p = bl_append_u32(p, val);
+    while (*suffix != '\0') { *p++ = *suffix++; }
+    *p = '\0';
+    Bootloader_DFU_ShowStatusLine(msg);
+}
+
+static const char* const dfu_banner_text[] =
+{
+    "Waiting for USB...",
+    "USB Ready",
+    "Flash Erased",
+    "Done, rebooting...",
+    "Flashing BL! DO NOT OFF",
+    "BL RAM OK! Leave/Band-",
+    "No FW -> DFU Recovery",
+};
+
+/**
+ * @brief 运行板内软件 USB DFU 模式(不依赖 STM32 ROM 与 PA9 VBUS)
+ *
+ * 电源保持引脚在进入前已自锁, 无需一直按住电源键。
+ * 主机下发 Leave/Detach 后自动提交(若暂存了 BL)并复位; 空闲时按电源键关机。
+ */
+static void Bootloader_RunDFU(bool recovery_mode, bool display_ready)
+{
+    if (!display_ready)
+    {
+        Bootloader_InfoScreenDFU();
+    }
+    Bootloader_DFU_ShowStatusLine(dfu_banner_text[recovery_mode ? 6U : 0U]);
+    Bootloader_DFU_Start();
+
+    bool     power_was_up    = false;
+    bool     bandm_was_up    = false;
+    uint32_t blink_tick      = HAL_GetTick();
+    uint32_t last_written_kb = 0xFFFFFFFFU;
+    uint8_t  last_banner     = 0xFFU;
+
+    for (;;)
+    {
+        BootloaderDfuStatus_t st;
+        Bootloader_DFU_GetStatus(&st);
+
+        if (st.leaving && st.bl_staged && last_banner != 4U)
+        {
+            last_banner = 4U;
+            Bootloader_DFU_ShowStatusLine(dfu_banner_text[4]);
+        }
+
+        Bootloader_DFU_Task();
+        Bootloader_DFU_GetStatus(&st);
+
+        uint32_t now = HAL_GetTick();
+        if (!st.usb_configured)
+        {
+            if ((int32_t)(now - blink_tick) >= 0)
+            {
+                mchfBl_PinToggle(LEDGREEN);
+                blink_tick = now + 512U;
+            }
+        }
+        else
+        {
+            mchfBl_PinOn(LEDGREEN);
+        }
+
+        /* 根据状态变化刷新屏幕底部状态行 */
+        uint8_t banner = recovery_mode ? 6U : 0U;
+        if (st.leaving)                     { banner = st.bl_staged ? 4U : 3U; }
+        else if (st.last_status != 0U)      { banner = 8U; }
+        else if (st.bl_staged && !st.in_session) { banner = 5U; }
+        else if (st.bytes_written > 0U)     { banner = 7U; }
+        else if (st.sectors_erased > 0U)    { banner = 2U; }
+        else if (st.usb_configured)         { banner = 1U; }
+
+        uint32_t written_kb = st.bytes_written >> 10;
+        if (banner != last_banner || (banner == 7U && written_kb != last_written_kb))
+        {
+            last_banner     = banner;
+            last_written_kb = written_kb;
+            if (banner <= 6U)
+            {
+                Bootloader_DFU_ShowStatusLine(dfu_banner_text[banner]);
+            }
+            else if (banner == 7U)
+            {
+                Bootloader_DFU_ShowStatusNum(st.bl_staged ? "BL RAM: " : "Written: ", written_kb, " KB");
+            }
+            else
+            {
+                Bootloader_DFU_ShowStatusNum("DFU Error: ", st.last_status, "");
+            }
+        }
+
+        /* 若主机未发送 :leave, 允许空闲时按 Band- 手动提交已暂存的新 BL */
+        if (mchfBl_ButtonGetState(BUTTON_BANDM) == 0)
+        {
+            if (bandm_was_up && st.bl_staged && !st.in_session && !st.busy && !st.leaving)
+            {
+                Bootloader_DFU_ShowStatusLine(dfu_banner_text[4]);
+                if (!Bootloader_DFU_CommitStagedBL())
+                {
+                    Bootloader_DFU_ShowStatusLine("Invalid BL image!");
+                }
+                bandm_was_up = false;
+            }
+        }
+        else
+        {
+            bandm_was_up = true;
+        }
+
+        /* 仅在完全空闲(非下载会话、非擦写、非离开)状态下响应电源键关机 */
+        if (mchfBl_ButtonGetState(BUTTON_POWER) == 0)
+        {
+            if (power_was_up && !st.in_session && !st.busy && !st.leaving)
+            {
+                Bootloader_DFU_Stop();
+                mcHF_PowerOff();
+            }
+        }
+        else
+        {
+            power_was_up = true;
+        }
+    }
+}
+
+/**
+ * @brief 在 Type-C (USB_OTG_FS) 口先以 Host 模式探测 U 盘 2 秒
+ *
+ * 探测到 U 盘接入则返回 true (保持 Host 运行, 进入 U 盘自动升级);
+ * 超时未检测到 U 盘则硬件复位 USB_OTG_FS 并返回 false, 供随后切换软件 DFU。
+ */
+static bool Bootloader_ProbeUsbDrive(void)
+{
+    Bootloader_InfoScreenDFU();
+    Bootloader_DFU_ShowStatusLine("Probing USB Drive (2s)...");
+
+    MX_USB_HOST_Init();
+    uint32_t deadline = HAL_GetTick() + 2000U;
+    while ((int32_t)(HAL_GetTick() - deadline) < 0)
+    {
+        MX_USB_HOST_Process();
+        if (Bootloader_USBConnected() != 0U)
+        {
+            usb_auto_download = true;
+            UiLcdHy28_LcdClear(Black);
+            current_line = 0U;
+            Bootloader_PrintLine(bl_help[0]);
+            Bootloader_PrintLine("Type-C USB Drive Auto-Update");
+            Bootloader_PrintLine("");
+            return true;
+        }
+    }
+
+    MX_USB_HOST_DeInit();
+    return false;
 }
 
 /**
  * @brief 引导加载程序主入口
  *
- * 根据按键状态决定进入 DFU 模式、升级模式,或直接跳转到用户固件。
- *
- * @return 正常情况下返回 0
+ * 返回 1 表示 USB Host 已在探测阶段初始化完成, 0 表示需由 main() 初始化 USB Host。
  */
 int Bootloader_Main()
 {
-    double i,border;
-	/* 防止异常的启动死循环 */
-	if( *(__IO uint32_t*)(SRAM2_BASE) != BOOT_REBOOT)
-	{
-  	  border = 300000; // 固件之前未运行或处于关机状态时的长延迟
-  	}
-	else
-	{
-  	  border = 10; // 请求重启时的短延迟
+    volatile uint32_t i;
+    uint32_t border;
+    uint32_t boot_flag = *(__IO uint32_t*)(SRAM2_BASE);
+
+    /* 防止异常的启动死循环 */
+    if (boot_flag == BOOT_REBOOT || boot_enter_dfu)
+    {
+        if (boot_flag == BOOT_REBOOT)
+        {
+            *(__IO uint32_t*)(SRAM2_BASE) = BOOT_CLEARED;
+        }
+        border = 10U; // 请求重启或进入 DFU 时的短延迟
     }
-  	for (i = 0; i < border; i++)
-	{
-	  ;
-	}
+    else
+    {
+        border = 300000U; // 固件之前未运行或处于关机状态时的长延迟
+    }
+    for (i = 0U; i < border; i++)
+    {
+        __NOP();
+    }
 
     /* 初始化 */
     BSP_Init();
@@ -349,40 +572,38 @@ int Bootloader_Main()
     Bootloader_PowerHoldOn();
     HAL_Delay(50);
 
-    if (boot_failed == true)
+    if (boot_enter_dfu)
     {
-        BootFail_Handler(3);
+        /* 主固件主动软重启请求 DFU: 直接进入软件 USB DFU */
+        boot_enter_dfu = false;
+        Bootloader_RunDFU(false, false);
     }
-    else if (mchfBl_ButtonGetState(BUTTON_BANDP) == 0)
+
+    bool bandp_pressed = (mchfBl_ButtonGetState(BUTTON_BANDP) == 0U);
+    bool bandm_pressed = (mchfBl_ButtonGetState(BUTTON_BANDM) == 0U);
+
+    if (!boot_failed && !bandp_pressed && !bandm_pressed)
     {
-        Bootloader_InfoScreenDFU();
-        // BANDP 被按下,请求进入 DFU 启动
-        while (mchfBl_ButtonGetState(BUTTON_BANDP) == 0) {};
-        COMMAND_ResetMCU(BOOT_DFU);
-    }
-    /* 测试 mchf 上的 BAND- 按键是否未被按下 */
-    else if (mchfBl_ButtonGetState(BUTTON_BANDM) == 1)
-    {
-        /* 检查向量表:测试用户代码是否从地址
-           "APPLICATION_ADDRESS" 开始烧写。
-           我们通过读取存储在 APPLICATION_ADDRESS 处的栈指针值,
-           并粗略检查它是否指向 RAM 空间地址来判断
-         */
-        // 我们在这里走重启流程,以便关闭所有中断,让一切恢复到
-        // 复位后的原始状态,避免中断仍然使能等问题。
-        // 我们曾经遇到过,调试起来非常痛苦,参见 GitHub 上的 #1610!
         if (uhsdrBl_IsValidApplication(APPLICATION_ADDRESS))
         {
             UhsdrBl_JumpToApplication(APPLICATION_ADDRESS);
         }
-        else
-        {
-            BootFail_Handler(2);
-        }
-        // 永远不会执行到这里,因为是死循环
+        /* 无有效固件: 标记恢复模式, 落入下方统一自动探测/DFU 流程 */
+        boot_failed = true;
     }
 
-    /* 初始化升级模式显示 */
+    if (boot_failed || bandp_pressed)
+    {
+        /* 按住 Band+ 或无有效固件恢复: 先在 Type-C 口探测 U 盘 2s, 无盘自动切软件 DFU */
+        if (Bootloader_ProbeUsbDrive())
+        {
+            return 1;
+        }
+        Bootloader_RunDFU(boot_failed, true);
+    }
+
+    /* 按住 Band- 开机: 直接进入 Type-C U 盘升级模式 */
+    usb_auto_download = false;
     Bootloader_InfoScreen();
     mchfBl_PinOn(BACKLIGHT);
     // 现在给用户一个机会松开 BAND- 按键
@@ -430,46 +651,22 @@ void Bootloader_CheckAndGoForBootTarget()
     if(*(uint32_t*)(SRAM2_BASE) == BOOT_DFU)
     {
         *(uint32_t*)(SRAM2_BASE) = BOOT_CLEARED;
-#if defined(STM32F4)
-        __HAL_REMAPMEMORY_SYSTEMFLASH();
-
-        const uint32_t dfu_boot_start = 0x00000000;
-#elif defined(STM32F7)
-        const uint32_t dfu_boot_start = 0x1FF00000;
-        // 如果处于双启动模式(该模式是正常工作所必需的),
-        // 我们需要修正配置
-    #if defined (FLASH_OPTCR_nDBANK)
-        if ((FLASH->OPTCR & (FLASH_OPTCR_nDBANK_Msk|FLASH_OPTCR_nDBOOT_Msk)) != FLASH_OPTCR_nDBOOT)
-        {
-            if (HAL_FLASH_OB_Unlock() == HAL_OK)
-            {
-                FLASH->OPTCR |= FLASH_OPTCR_nDBOOT; // 置位 == 禁用双启动
-                FLASH->OPTCR &= ~FLASH_OPTCR_nDBANK; // 清零 == 使能双 bank 模式
-                HAL_FLASH_OB_Launch();
-                HAL_FLASH_OB_Lock();
-            }
-        }
-    #endif
-#elif defined(STM32H7)
-        const uint32_t dfu_boot_start = 0x1FF09800;
-#endif
-        UhsdrBl_JumpToApplication(dfu_boot_start);
-        // 在地址 dfu_boot_start 处启动 STM32Fxxx 引导加载程序;
+        /* 本板 PA9 未接 USB VBUS, 无法使用 STM32F407 内置 ROM DFU;
+         * 改为完成正常时钟初始化后进入板内软件 USB DFU (关 VBUS 检测)。 */
+        boot_enter_dfu = true;
+        return;
     }
 
     if(*(uint32_t*)(SRAM2_BASE) == BOOT_FIRMWARE)
     {
         *(uint32_t*)(SRAM2_BASE) = BOOT_CLEARED;
         UhsdrBl_JumpToApplication(APPLICATION_ADDRESS);
-        // 在地址 dfu_boot_start 处启动 STM32Fxxx 引导加载程序;
         boot_failed = true;
     }
 
 }
 
 #include "uhsdr_board_config.h"
-
-static uint8_t current_line;
 
 /**
  * @brief 在 LCD 上逐行打印引导加载程序信息

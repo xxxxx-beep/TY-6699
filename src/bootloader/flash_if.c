@@ -24,6 +24,7 @@
 #endif
 
 #include "flash_if.h"
+#include <string.h>
 
 
 #define FLASH_NO_SECTOR (0xFFFFFFFF)
@@ -51,19 +52,7 @@ static const flash_sectorinfo_t flash_sector_addr[] = {
 { 0x080A0000 }, /* 扇区 9 的基地址,128 Kbyte */
 { 0x080C0000 }, /* 扇区 10 的基地址,128 Kbyte */
 { 0x080E0000 }, /* 扇区 11 的基地址,128 Kbyte */
-{ 0x08100000 }, /* 扇区 12 的基地址,128 Kbyte */
-{ 0x08104000 }, /* 扇区 13 的基地址,16 Kbyte */
-{ 0x08108000 }, /* 扇区 14 的基地址,16 Kbyte */
-{ 0x0810C000 }, /* 扇区 15 的基地址,16 Kbyte */
-{ 0x08110000 }, /* 扇区 16 的基地址,64 Kbyte */
-{ 0x08120000 }, /* 扇区 17 的基地址,128 Kbyte */
-{ 0x08140000 }, /* 扇区 18 的基地址,128 Kbyte */
-{ 0x08160000 }, /* 扇区 19 的基地址,128 Kbyte */
-{ 0x08180000 }, /* 扇区 20 的基地址,128 Kbyte */
-{ 0x081A0000 }, /* 扇区 21 的基地址,128 Kbyte */
-{ 0x081C0000 }, /* 扇区 22 的基地址,128 Kbyte */
-{ 0x081E0000 }, /* 扇区 23 的基地址,128 Kbyte */
-{ 0x08200000 }, /* 扇区 23 的末尾+1 地址,128 Kbyte */
+{ 0x08100000 }, /* 扇区 11 的末尾+1 地址 (1 MB Flash 结束) */
 #elif defined(STM32H7)
 { 0x08000000 }, /* 扇区 0 的基地址,bank 1,128 Kbyte */
 { 0x08020000 }, /* 扇区 1 的基地址,128 Kbyte */
@@ -174,6 +163,9 @@ void flashIf_FlashLock()
  */
 FlagStatus flashIf_ReadOutProtectionStatus()
 {
+#if defined(STM32F4)
+    return (((FLASH->OPTCR & FLASH_OPTCR_RDP_Msk) >> FLASH_OPTCR_RDP_Pos) != OB_RDP_LEVEL_0) ? SET : RESET;
+#else
     FLASH_OBProgramInitTypeDef OBInit;
 
     HAL_FLASHEx_OBGetConfig(&OBInit);
@@ -188,6 +180,7 @@ FlagStatus flashIf_ReadOutProtectionStatus()
         readoutstatus = RESET;
     }
     return readoutstatus;
+#endif
 }
 
 /**
@@ -203,14 +196,27 @@ uint32_t flashIf_EraseSectors(uint32_t Address, uint32_t Length)
     FLASH_EraseInitTypeDef flashEraseOp;
     uint32_t sectorError = 0;
     uint32_t retval = HAL_ERROR;
+    uint32_t flash_end = USER_FLASH_STARTADDRESS + (STM32_GetFlashSize() * 1024U);
+
+    /* 边界校验: 禁止 0 长度、禁止越过物理 Flash 范围, 防止无符号下溢/溢出 */
+    if (Length == 0U ||
+        Address < APPLICATION_ADDRESS ||
+        Address >= flash_end ||
+        Length > (flash_end - Address))
+    {
+        return HAL_ERROR;
+    }
 
     /* 擦除 Flash 扇区 */
     uint32_t startsector = flashIf_GetSectorInfoIndex(Address);
-    uint32_t endsector = flashIf_GetSectorInfoIndex(Address+Length-1);
+    uint32_t endsector = flashIf_GetSectorInfoIndex(Address + Length - 1U);
 
     if (startsector != FLASH_NO_SECTOR && endsector != FLASH_NO_SECTOR)
-
     {
+#if defined(STM32F4)
+        __HAL_FLASH_CLEAR_FLAG(FLASH_FLAG_EOP | FLASH_FLAG_OPERR | FLASH_FLAG_WRPERR |
+                               FLASH_FLAG_PGAERR | FLASH_FLAG_PGPERR | FLASH_FLAG_PGSERR);
+#endif
         retval = HAL_OK;
 
         for (int idx = startsector; retval == HAL_OK && idx <= endsector; idx++)
@@ -236,17 +242,131 @@ uint32_t flashIf_EraseSectors(uint32_t Address, uint32_t Length)
   * @return FLASH 状态:返回值可以是:FLASH_ERROR_PG、
   * FLASH_ERROR_WRP、HAL_OK 或 FLASH_TIMEOUT。
   */
-HAL_StatusTypeDef flashIf_Program256Bit(uint32_t Address, uint32_t Data[8])
+HAL_StatusTypeDef flashIf_ProgramBuffer(uint32_t Address, const uint8_t* Data, uint32_t Length)
 {
     HAL_StatusTypeDef retval = HAL_OK;
-#ifndef STM32H7
-    for (int i=0; retval == HAL_OK && i < 8; i++)
+    uint32_t offset = 0;
+    uint32_t flash_end = USER_FLASH_STARTADDRESS + (STM32_GetFlashSize() * 1024U);
+
+    if (Length == 0U)
     {
-        retval = HAL_FLASH_Program(FLASH_TYPEPROGRAM_WORD,Address+(i*4), Data[i]);
+        return HAL_OK;
     }
-#else
-    retval = HAL_FLASH_Program(FLASH_TYPEPROGRAM_FLASHWORD,Address, (uint32_t)&Data[0]);
+    if (Data == NULL ||
+        Address < APPLICATION_ADDRESS ||
+        Address >= flash_end ||
+        Length > (flash_end - Address))
+    {
+        return HAL_ERROR;
+    }
+
+#if defined(STM32F4)
+    /* 编程前清除历史错误标志,避免前次异常阻塞本次写入 */
+    __HAL_FLASH_CLEAR_FLAG(FLASH_FLAG_EOP | FLASH_FLAG_OPERR | FLASH_FLAG_WRPERR |
+                           FLASH_FLAG_PGAERR | FLASH_FLAG_PGPERR | FLASH_FLAG_PGSERR);
 #endif
+
+    /* 先处理非 4 字节对齐的头部 */
+    while (retval == HAL_OK && offset < Length && ((Address + offset) & 3U) != 0U)
+    {
+        retval = HAL_FLASH_Program(FLASH_TYPEPROGRAM_BYTE, Address + offset, Data[offset]);
+        offset++;
+    }
+
+    /* 主体按 32 位字写入以提升烧录速度 */
+    while (retval == HAL_OK && (Length - offset) >= 4U)
+    {
+        uint32_t word = 0;
+        memcpy(&word, &Data[offset], sizeof(word));
+        retval = HAL_FLASH_Program(FLASH_TYPEPROGRAM_WORD, Address + offset, word);
+        offset += 4U;
+    }
+
+    /* 处理不足 4 字节的尾部 */
+    while (retval == HAL_OK && offset < Length)
+    {
+        retval = HAL_FLASH_Program(FLASH_TYPEPROGRAM_BYTE, Address + offset, Data[offset]);
+        offset++;
+    }
+
     return retval;
 }
+
+#if defined(STM32F4)
+void __attribute__((section(".ramfunc"), noinline, long_call, noreturn))
+flashIf_CommitBootloaderFromRam(const uint32_t* image_buf,
+                                uint32_t length,
+                                uint8_t sector_mask,
+                                uint32_t reset_code)
+{
+    /* 纯寄存器实现: 执行期间严禁访问任何位于内部 Flash 的代码或只读常量 */
+    if ((FLASH->CR & FLASH_CR_LOCK) != 0U)
+    {
+        FLASH->KEYR = 0x45670123U;
+        FLASH->KEYR = 0xCDEF89ABU;
+    }
+
+    while ((FLASH->SR & FLASH_SR_BSY) != 0U) {}
+    /* 清除全部状态与错误标志 (EOP/OPERR/WRPERR/PGAERR/PGPERR/PGSERR) */
+    FLASH->SR = 0x000000F3U;
+
+    /* 仅允许擦除 Sector 0 与 Sector 1 (0x08000000 - 0x08007FFF), 绝不触碰 Sector 2-3 EEPROM */
+    uint8_t mask = (uint8_t)(sector_mask & 0x03U);
+    if (length > 16384U)
+    {
+        mask |= 0x03U;
+    }
+    if (mask == 0U)
+    {
+        mask = 0x01U;
+    }
+
+    for (uint32_t sec = 0U; sec < 2U; sec++)
+    {
+        if ((mask & (1U << sec)) != 0U)
+        {
+            while ((FLASH->SR & FLASH_SR_BSY) != 0U) {}
+            FLASH->CR = FLASH_CR_SER | (sec << 3U) | FLASH_CR_PSIZE_1;
+            FLASH->CR |= FLASH_CR_STRT;
+            __DSB();
+            while ((FLASH->SR & FLASH_SR_BSY) != 0U) {}
+            FLASH->CR = 0U;
+        }
+    }
+
+    /* 按 32 位字将 SRAM 暂存镜像写入 0x08000000 */
+    uint32_t clamped = (length > BOOTLOADER_FLASH_SIZE) ? BOOTLOADER_FLASH_SIZE : length;
+    uint32_t words   = (clamped + 3U) >> 2U;
+    volatile uint32_t* dst = (volatile uint32_t*)USER_FLASH_STARTADDRESS;
+
+    FLASH->CR = FLASH_CR_PG | FLASH_CR_PSIZE_1;
+    for (uint32_t i = 0U; i < words; i++)
+    {
+        dst[i] = image_buf[i];
+        __DSB();
+        while ((FLASH->SR & FLASH_SR_BSY) != 0U) {}
+    }
+
+    FLASH->CR = FLASH_CR_LOCK;
+
+    /* 复位指令与数据缓存, 确保重启后取到新镜像 */
+    FLASH->ACR &= ~(FLASH_ACR_ICEN | FLASH_ACR_DCEN);
+    FLASH->ACR |= (FLASH_ACR_ICRST | FLASH_ACR_DCRST);
+    FLASH->ACR &= ~(FLASH_ACR_ICRST | FLASH_ACR_DCRST);
+    __DSB();
+    __ISB();
+
+    /* 写入启动标记并执行硬件软件复位 (SCB->AIRCR.SYSRESETREQ) */
+    *(__IO uint32_t*)SRAM2_BASE = reset_code;
+    __DSB();
+    SCB->AIRCR = (0x5FAUL << SCB_AIRCR_VECTKEY_Pos) |
+                 (SCB->AIRCR & SCB_AIRCR_PRIGROUP_Msk) |
+                 SCB_AIRCR_SYSRESETREQ_Msk;
+    __DSB();
+    for (;;)
+    {
+        __NOP();
+    }
+}
+#endif
 

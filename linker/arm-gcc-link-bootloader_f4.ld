@@ -66,6 +66,8 @@ SECTIONS
 		
 		*(vtable)
 		*(.data*)
+		. = ALIGN(4);
+		*(.ramfunc*)
 		
 		. = ALIGN(4);
 		/* preinit data */

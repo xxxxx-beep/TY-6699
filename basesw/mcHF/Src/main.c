@@ -115,7 +115,7 @@ int main(void)
   /* Initialize all configured peripherals */
 
 #ifdef BOOTLOADER_BUILD
-  Bootloader_Main();
+  int usb_host_ready = Bootloader_Main();
 #else
   MX_GPIO_Init();
   MX_DMA_Init();
@@ -133,9 +133,15 @@ int main(void)
   MX_TIM8_Init();
   MX_USB_DEVICE_Init();
 #endif
-#if defined(USE_USBHOST) || defined(BOOTLOADER_BUILD)
+#if defined(BOOTLOADER_BUILD)
+  if (usb_host_ready == 0)
+  {
+    MX_USB_HOST_Init();
+  }
+  MX_FATFS_Init();
+#elif defined(USE_USBHOST)
   MX_USB_HOST_Init();
-#if defined(USE_USBDRIVE) || defined(BOOTLOADER_BUILD)
+#if defined(USE_USBDRIVE)
   MX_FATFS_Init();
 #endif  // MX_FSMC_Init();
 #endif
@@ -169,9 +175,11 @@ int main(void)
 void SystemClock_Config(void)
 {
 
-  RCC_OscInitTypeDef RCC_OscInitStruct;
-  RCC_ClkInitTypeDef RCC_ClkInitStruct;
-  RCC_PeriphCLKInitTypeDef PeriphClkInitStruct;
+  RCC_OscInitTypeDef RCC_OscInitStruct = {0};
+  RCC_ClkInitTypeDef RCC_ClkInitStruct = {0};
+#ifndef BOOTLOADER_BUILD
+  RCC_PeriphCLKInitTypeDef PeriphClkInitStruct = {0};
+#endif
 
     /**Configure the main internal regulator output voltage 
     */
@@ -183,7 +191,9 @@ void SystemClock_Config(void)
     */
   RCC_OscInitStruct.OscillatorType = RCC_OSCILLATORTYPE_HSE;
   RCC_OscInitStruct.HSEState = RCC_HSE_ON;
+#ifndef BOOTLOADER_BUILD
   RCC_OscInitStruct.LSEState = RCC_LSE_ON;
+#endif
   RCC_OscInitStruct.PLL.PLLState = RCC_PLL_ON;
   RCC_OscInitStruct.PLL.PLLSource = RCC_PLLSOURCE_HSE;
   RCC_OscInitStruct.PLL.PLLM = 10;
@@ -209,6 +219,7 @@ void SystemClock_Config(void)
     Error_Handler();
   }
 
+#ifndef BOOTLOADER_BUILD
   PeriphClkInitStruct.PeriphClockSelection = RCC_PERIPHCLK_I2S|RCC_PERIPHCLK_I2S
                               |RCC_PERIPHCLK_RTC;
   PeriphClkInitStruct.PLLI2S.PLLI2SN = 192;
@@ -220,6 +231,7 @@ void SystemClock_Config(void)
   }
 
   HAL_RCC_MCOConfig(RCC_MCO2, RCC_MCO2SOURCE_PLLI2SCLK, RCC_MCODIV_5);
+#endif
 
     /**Configure the Systick interrupt time 
     */

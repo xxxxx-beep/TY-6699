@@ -104,9 +104,16 @@
   #define   USBH_PROCESS_STACK_SIZE    ((uint16_t)0)
 #endif    
 
- /* Memory management macros */   
+ /* Memory management macros */
+#ifdef BOOTLOADER_BUILD
+void* USBH_BlMalloc(size_t size);
+void  USBH_BlFree(void* ptr);
+#define USBH_malloc               USBH_BlMalloc
+#define USBH_free                 USBH_BlFree
+#else
 #define USBH_malloc               malloc
 #define USBH_free                 free
+#endif
 #define USBH_memset               memset
 #define USBH_memcpy               memcpy
     

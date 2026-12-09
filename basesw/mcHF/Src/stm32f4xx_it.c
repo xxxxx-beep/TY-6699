@@ -347,6 +347,7 @@ void SysTick_Handler(void)
 /* please refer to the startup file (startup_stm32f4xx.s).                    */
 /******************************************************************************/
 
+#ifndef BOOTLOADER_BUILD
 /**
 * @brief This function handles EXTI line0 interrupt.
 */
@@ -388,7 +389,6 @@ void DMA1_Stream2_IRQHandler(void)
 
   /* USER CODE END DMA1_Stream2_IRQn 1 */
 }
-
 /**
 * @brief This function handles DMA1 stream4 global interrupt.
 */
@@ -444,11 +444,25 @@ void EXTI15_10_IRQHandler(void)
 
   /* USER CODE END EXTI15_10_IRQn 1 */
 }
+#endif
 
 /**
 * @brief This function handles USB On The Go FS global interrupt.
 */
-#ifndef BOOTLOADER_BUILD
+#ifdef BOOTLOADER_BUILD
+extern volatile uint8_t bl_usb_fs_is_host;
+void OTG_FS_IRQHandler(void)
+{
+  if (bl_usb_fs_is_host != 0U)
+  {
+    HAL_HCD_IRQHandler(&hhcd_USB_OTG_HS);
+  }
+  else
+  {
+    HAL_PCD_IRQHandler(&hpcd_USB_OTG_FS);
+  }
+}
+#else
 void OTG_FS_IRQHandler(void)
 {
   /* USER CODE BEGIN OTG_FS_IRQn 0 */
@@ -460,7 +474,7 @@ void OTG_FS_IRQHandler(void)
   /* USER CODE END OTG_FS_IRQn 1 */
 }
 #endif
-#if defined(USE_USBHOST) || defined(BOOTLOADER_BUILD)
+#if defined(USE_USBHOST) && !defined(BOOTLOADER_BUILD)
 /**
 * @brief This function handles USB On The Go HS global interrupt.
 */

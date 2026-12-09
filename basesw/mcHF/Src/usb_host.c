@@ -99,6 +99,22 @@ void MX_USB_HOST_Process(void)
   /* USB Host Background task */
     USBH_Process(&hUsbHostHS); 						
 }
+
+#ifdef BOOTLOADER_BUILD
+extern volatile uint8_t bl_usb_fs_is_host;
+void MX_USB_HOST_DeInit(void)
+{
+    /* 关闭 OTG_FS 中断并直接硬件复位整个 USB_OTG_FS 外设, 彻底清除 Host 模式 FHMOD/通道/FIFO */
+    HAL_NVIC_DisableIRQ(OTG_FS_IRQn);
+    bl_usb_fs_is_host = 0U;
+    __HAL_RCC_USB_OTG_FS_FORCE_RESET();
+    HAL_Delay(2);
+    __HAL_RCC_USB_OTG_FS_RELEASE_RESET();
+    __HAL_RCC_USB_OTG_FS_CLK_DISABLE();
+    Appli_state = APPLICATION_IDLE;
+    HAL_Delay(25);
+}
+#endif
 /*
  * user callbak definition
 */ 

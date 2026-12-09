@@ -22,8 +22,6 @@ static GPIO_TypeDef* BUTTON_PORT[BUTTONn] = {BANDM_BUTTON_GPIO_PORT,POWER_BUTTON
 
 static const uint16_t BUTTON_PIN[BUTTONn] = {BANDM_BUTTON_PIN,POWER_BUTTON_PIN, BANDP_BUTTON_PIN};
 
-static const uint8_t BUTTON_IRQn[BUTTONn] = {BANDM_BUTTON_EXTI_IRQn,POWER_BUTTON_EXTI_IRQn,BANDP_BUTTON_EXTI_IRQn};
-
 /**
  * @brief 使能指定 GPIO 端口的时钟
  *
@@ -72,20 +70,20 @@ void mchfBl_PortClock(uint32_t port)
  *
  * @param Led 要初始化的 LED/输出引脚标识
  */
+static void mchfBl_GpioConfig(GPIO_TypeDef* port, uint16_t pin, uint32_t mode)
+{
+    GPIO_InitTypeDef GPIO_InitStructure;
+    mchfBl_PortClock((uint32_t)port);
+    GPIO_InitStructure.Pin   = pin;
+    GPIO_InitStructure.Mode  = mode;
+    GPIO_InitStructure.Pull  = GPIO_PULLUP;
+    GPIO_InitStructure.Speed = GPIO_SPEED_FREQ_HIGH;
+    HAL_GPIO_Init(port, &GPIO_InitStructure);
+}
+
 void mchfBl_LEDInit(Led_TypeDef Led)
 {
-    GPIO_InitTypeDef  GPIO_InitStructure;
-
-    mchfBl_PortClock((uint32_t)GPIO_PORT[Led]);
-    /* 使能 GPIO_LED 时钟 */
-
-    /* 配置 GPIO_LED 引脚 */
-    GPIO_InitStructure.Pin = GPIO_PIN[Led];
-    GPIO_InitStructure.Mode = GPIO_MODE_OUTPUT_PP;
-    GPIO_InitStructure.Pull = GPIO_PULLUP;
-    GPIO_InitStructure.Speed = GPIO_SPEED_FREQ_HIGH;
-
-    HAL_GPIO_Init(GPIO_PORT[Led], &GPIO_InitStructure);
+    mchfBl_GpioConfig(GPIO_PORT[Led], GPIO_PIN[Led], GPIO_MODE_OUTPUT_PP);
 }
 
 /**
@@ -122,31 +120,12 @@ void mchfBl_PinToggle(Led_TypeDef Led)
  * @brief 初始化指定按键的 GPIO 引脚
  *
  * @param Button 要初始化的按键标识
- * @param Button_Mode 按键工作模式(GPIO 轮询模式或 EXTI 中断模式)
+ * @param Button_Mode 按键工作模式(引导程序仅使用 GPIO 轮询模式)
  */
 void mchfBl_ButtonInit(Button_TypeDef Button, ButtonMode_TypeDef Button_Mode)
 {
-    GPIO_InitTypeDef GPIO_InitStructure;
-
-    mchfBl_PortClock((uint32_t)BUTTON_PORT[Button]);
-
-    /* 配置按键引脚为输入 */
-    GPIO_InitStructure.Mode = GPIO_MODE_INPUT;
-    GPIO_InitStructure.Pull = GPIO_PULLUP;
-    GPIO_InitStructure.Pin = BUTTON_PIN[Button];
-    GPIO_InitStructure.Speed = GPIO_SPEED_FREQ_HIGH;
-
-    if (Button_Mode == BUTTON_MODE_EXTI)
-    {
-        /* 配置按键 EXTI 线 */
-        GPIO_InitStructure.Mode = GPIO_MODE_EVT_FALLING;
-
-
-        /* 使能按键 EXTI 中断并将其设置为最低优先级 */
-        HAL_NVIC_EnableIRQ(BUTTON_IRQn[Button]);
-        HAL_NVIC_SetPriority(BUTTON_IRQn[Button],15,0);
-    }
-    HAL_GPIO_Init(BUTTON_PORT[Button], &GPIO_InitStructure);
+    (void)Button_Mode;
+    mchfBl_GpioConfig(BUTTON_PORT[Button], BUTTON_PIN[Button], GPIO_MODE_INPUT);
 }
 
 /**
@@ -167,14 +146,7 @@ uint32_t mchfBl_ButtonGetState(Button_TypeDef Button)
  */
 void mcHF_PowerOff()
 {
-    GPIO_InitTypeDef GPIO_InitStructure;
-
-    GPIO_InitStructure.Mode = GPIO_MODE_INPUT;
-    GPIO_InitStructure.Pull = GPIO_PULLUP;
-    GPIO_InitStructure.Pin = GPIO_PIN[PWR_HOLD];
-    GPIO_InitStructure.Speed = GPIO_SPEED_FREQ_HIGH;
-
-    HAL_GPIO_Init(GPIO_PORT[PWR_HOLD], &GPIO_InitStructure);
+    mchfBl_GpioConfig(GPIO_PORT[PWR_HOLD], GPIO_PIN[PWR_HOLD], GPIO_MODE_INPUT);
 
     while(1) { asm("nop"); }
     // 永远不会执行到这里

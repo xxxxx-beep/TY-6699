@@ -21,6 +21,14 @@ extern "C" {
 #endif
 
 
+#include <stdbool.h>
+#include <stdint.h>
+
+/**
+ * @brief 检查给定地址是否指向一个有效的应用程序中断向量表
+ */
+bool uhsdrBl_IsValidApplication(uint32_t ApplicationAddress);
+
 /**
  * @brief USB 主机应用状态机处理,根据 USB 主机应用状态执行相应操作
  */

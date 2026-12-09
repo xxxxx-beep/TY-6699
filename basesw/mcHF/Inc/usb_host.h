@@ -62,6 +62,9 @@ typedef enum {
 		
 void MX_USB_HOST_Init(void);
 void MX_USB_HOST_Process(void);
+#ifdef BOOTLOADER_BUILD
+void MX_USB_HOST_DeInit(void);
+#endif
 
 #ifdef __cplusplus
 }

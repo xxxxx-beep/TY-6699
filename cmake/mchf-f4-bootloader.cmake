@@ -5,9 +5,11 @@ include(cmake/mchf-f4-bootloader-sources.cmake)
 
 set(MCHF_F4_BOOTLOADER_OPTIONS
     ${MCHF_F4_CPU_OPTIONS}
-    -Os
+    -Oz
     -ffunction-sections
     -fdata-sections
+    -fno-unwind-tables
+    -fno-asynchronous-unwind-tables
     -flto
     -Wall
     -g3
@@ -19,7 +21,9 @@ set(MCHF_F4_BOOTLOADER_OPTIONS
 function(mchf_apply_bootloader_options target)
     target_compile_definitions(${target} PRIVATE
         ${MCHF_F4_DEFINITIONS}
-        BOOTLOADER_BUILD)
+        BOOTLOADER_BUILD
+        EXTERNAL_USE_GFX_CONFIG
+        USE_GFX_ST7789V)
     target_include_directories(${target} PRIVATE
         ${MCHF_F4_INCLUDE_DIRS}
         "${CMAKE_CURRENT_SOURCE_DIR}/src/bootloader")
@@ -38,7 +42,7 @@ mchf_apply_bootloader_options(bl-mchf)
 
 set_target_properties(bl-mchf PROPERTIES
     SUFFIX .elf
-    LINKER_LANGUAGE CXX)
+    LINKER_LANGUAGE C)
 
 set_property(TARGET bl-mchf APPEND PROPERTY LINK_DEPENDS
     ${MCHF_F4_BOOTLOADER_LINKER_SCRIPT})
@@ -47,7 +51,7 @@ target_link_libraries(bl-mchf PRIVATE m)
 
 target_link_options(bl-mchf PRIVATE
     ${MCHF_F4_CPU_OPTIONS}
-    -Os
+    -Oz
     -ffunction-sections
     -fdata-sections
     -flto

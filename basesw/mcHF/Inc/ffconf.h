@@ -58,7 +58,11 @@
 / Functions and Buffer Configurations
 /-----------------------------------------------------------------------------*/
 
+#ifdef BOOTLOADER_BUILD
+#define _FS_TINY             1      /* 引导程序按顺序单文件访问, 使用 Tiny 模式省 Flash 与 RAM */
+#else
 #define _FS_TINY             0      /* 0:Normal or 1:Tiny */
+#endif
 /* This option switches tiny buffer configuration. (0:Normal or 1:Tiny)
 /  At the tiny configuration, size of the file object (FIL) is reduced _MAX_SS
 /  bytes. Instead of private sector buffer eliminated from the file object,
@@ -80,7 +84,11 @@
 /   2: f_opendir(), f_readdir() and f_closedir() are removed in addition to 1.
 /   3: f_lseek() function is removed in addition to 2. */
 
+#ifdef BOOTLOADER_BUILD
+#define _USE_STRFUNC         0      /* 引导程序不需要字符串读写函数 */
+#else
 #define _USE_STRFUNC         2      /* 0:Disable or 1-2:Enable */
+#endif
 /* This option switches string functions, f_gets(), f_putc(), f_puts() and
 /  f_printf().
 /
@@ -92,10 +100,15 @@
 /* This option switches filtered directory read feature and related functions,
 /  f_findfirst() and f_findnext(). (0:Disable or 1:Enable) */
 
+#ifdef BOOTLOADER_BUILD
+#define _USE_MKFS            0
+#define _USE_FASTSEEK        0
+#else
 #define _USE_MKFS            1
 /* This option switches f_mkfs() function. (0:Disable or 1:Enable) */
 
 #define _USE_FASTSEEK        1
+#endif
 /* This option switches fast seek feature. (0:Disable or 1:Enable) */
 
 #define _USE_LABEL           0
@@ -229,7 +242,11 @@
 /  To enable Trim feature, also CTRL_TRIM command should be implemented to the
 /  disk_ioctl() function. */
 
+#ifdef BOOTLOADER_BUILD
+#define _FS_NOFSINFO    3 /* 引导程序无需维护 FAT32 FSINFO 扇区 */
+#else
 #define _FS_NOFSINFO    0 /* 0,1,2 or 3 */
+#endif
 /* If you need to know correct free space on the FAT32 volume, set bit 0 of this
 /  option, and f_getfree() function at first time after volume mount will force
 /  a full FAT scan. Bit 1 controls the use of last allocated cluster number.
@@ -244,7 +261,11 @@
 / System Configurations
 /----------------------------------------------------------------------------*/
 
+#ifdef BOOTLOADER_BUILD
+#define _FS_NORTC	1
+#else
 #define _FS_NORTC	0
+#endif
 #define _NORTC_MON	6
 #define _NORTC_MDAY	4
 #define _NORTC_YEAR	2015
@@ -257,7 +278,11 @@
 /  _NORTC_MDAY and _NORTC_YEAR have no effect. 
 /  These options have no effect at read-only configuration (_FS_READONLY == 1). */
 
+#ifdef BOOTLOADER_BUILD
+#define _FS_LOCK    0     /* 引导程序按顺序单文件读写, 无需文件锁表 */
+#else
 #define _FS_LOCK    2     /* 0:Disable or >=1:Enable */
+#endif
 /* The _FS_LOCK option switches file lock feature to control duplicated file open
 /  and illegal operation to open objects. This option must be 0 when _FS_READONLY
 /  is 1.

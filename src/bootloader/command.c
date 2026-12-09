@@ -34,7 +34,9 @@
 
 /* 私有宏 ------------------------------------------------------------*/
 /* 私有变量 ---------------------------------------------------------*/
-static uint8_t RAM_Buf[BUFFER_SIZE] __attribute__ ((aligned (4)));
+/* 32 KB 共享缓冲: U 盘模式下用于读写固件文件, DFU 模式下用于暂存新 Bootloader 镜像 */
+uint8_t bl_shared_32k_buf[BUFFER_SIZE] __attribute__ ((aligned (4)));
+#define RAM_Buf bl_shared_32k_buf
 
 static FIL file;
 static FIL fileR;
@@ -167,17 +169,17 @@ mchf_bootloader_error_t COMMAND_ProgramFlashMemory()
                 readflag = FALSE;
             }
 
-            /* 对 Flash 存储器编程 */
-            for (   uint32_t programcounter = 0;
-                    programcounter < BytesRead;
-                    programcounter+=32,LastPGAddress += 32)
+            /* 按实际读到的 BytesRead 编程(避免文件末尾残留垃圾写入 Flash), 首次失败立即中止 */
+            if (BytesRead > 0U)
             {
-                uint32_t* RAM_Address = (uint32_t*)&RAM_Buf[programcounter];
-
-                if (flashIf_Program256Bit(LastPGAddress,    RAM_Address) != HAL_OK)
+                if (flashIf_ProgramBuffer(LastPGAddress, RAM_Buf, BytesRead) != HAL_OK)
                 {
                     /* Flash 编程错误 */
                     retval = BL_ERR_FLASHPROG;
+                }
+                else
+                {
+                    LastPGAddress += BytesRead;
                 }
             }
         }

@@ -55,6 +55,9 @@ typedef enum {
 #define VERSION                    "Version: "UHSDR_BOOT_VER
 #define AUTHOR                     "Author: DF8OE"
 /* 导出函数 ------------------------------------------------------- */
+/* 32 KB 共享工作缓冲(U 盘读写与 DFU Bootloader 暂存互斥复用) */
+extern uint8_t bl_shared_32k_buf[512U * 64U];
+
 /**
  * @brief 读取 Flash 内容并将其写入磁盘上的镜像文件
  */

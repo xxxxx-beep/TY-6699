@@ -165,6 +165,10 @@ static USBH_StatusTypeDef USBH_MSC_InterfaceInit (USBH_HandleTypeDef *phost)
     
     phost->pActiveClass->pData = (MSC_HandleTypeDef *)USBH_malloc (sizeof(MSC_HandleTypeDef));
     MSC_Handle =  (MSC_HandleTypeDef *) phost->pActiveClass->pData;
+    if (MSC_Handle == NULL)
+    {
+      return USBH_FAIL;
+    }
     
     if(phost->device.CfgDesc.Itf_Desc[phost->device.current_interface].Ep_Desc[0].bEndpointAddress & 0x80)
     {
@@ -290,7 +294,12 @@ static USBH_StatusTypeDef USBH_MSC_ClassRequest(USBH_HandleTypeDef *phost)
     
     if(status == USBH_OK)
     {
+      uint32_t max_units = sizeof(MSC_Handle->unit) / sizeof(MSC_Handle->unit[0]);
       MSC_Handle->max_lun = (uint8_t )(MSC_Handle->max_lun) + 1;
+      if (MSC_Handle->max_lun > max_units)
+      {
+        MSC_Handle->max_lun = max_units;
+      }
       USBH_UsrLog ("Number of supported LUN: %lu", (int32_t)(MSC_Handle->max_lun));
       
       for(i = 0; i < MSC_Handle->max_lun; i++)
